@@ -1,0 +1,285 @@
+
+{% extends "base.html" %}
+
+{% block title %}Activate Cycle {{ cycle.cycle_number }} | Digital Ajo{% endblock %}
+
+{% block content %}
+
+<section class="workspace-page">
+
+    <div class="workspace-breadcrumb">
+        <a href="{% url 'groups:group_workspace' group.id %}">
+            ← {{ group.name }}
+        </a>
+        <span>/</span>
+        <a href="{% url 'groups:cycle_overview' group.id %}">
+            Cycles
+        </a>
+        <span>/</span>
+        <span>Activate cycle</span>
+    </div>
+
+    <div class="page-heading-row">
+        <div>
+            <span class="section-eyebrow">FINAL SETUP</span>
+            <h1 class="page-title">Activate Cycle {{ cycle.cycle_number }}</h1>
+            <p class="page-description">
+                Review the payout arrangement and confirm when the first
+                payout is scheduled.
+            </p>
+        </div>
+
+        <span class="status-pill status-info">
+            {{ cycle.get_status_display }}
+        </span>
+    </div>
+
+    <div class="activation-layout">
+
+        <div class="activation-main">
+
+            <section class="workspace-section">
+
+                <div class="workspace-section-heading">
+                    <div>
+                        <span class="section-eyebrow">CYCLE DETAILS</span>
+                        <h2>Review cycle information</h2>
+                    </div>
+                </div>
+
+                <div class="workspace-metrics">
+                    <article class="workspace-metric">
+                        <span>Contribution per member</span>
+                        <strong>₦{{ cycle.contribution_amount|floatformat:2 }}</strong>
+                        <small>{{ cycle.get_frequency_display }}</small>
+                    </article>
+
+                    <article class="workspace-metric">
+                        <span>Participants</span>
+                        <strong>{{ participants|length }}</strong>
+                        <small>Approved cycle participants</small>
+                    </article>
+
+                    <article class="workspace-metric">
+                        <span>Payout method</span>
+                        <strong>{{ cycle.get_payout_method_display }}</strong>
+                        <small>Confirmed arrangement</small>
+                    </article>
+                </div>
+
+            </section>
+
+            <section class="workspace-section">
+
+                <div class="workspace-section-heading">
+                    <div>
+                        <span class="section-eyebrow">CONFIRMED ARRANGEMENT</span>
+                        <h2>Payout order</h2>
+                        <p>
+                            This is the order in which members are scheduled
+                            to receive their payouts.
+                        </p>
+                    </div>
+
+                    <span class="status-pill status-success">
+                        Rotation confirmed
+                    </span>
+                </div>
+
+                <div class="activation-participant-list">
+
+                    {% for participant in participants %}
+                        <div class="activation-participant">
+                            <div class="activation-participant-identity">
+
+                                <span class="activation-position">
+                                    {{ participant.payout_position }}
+                                </span>
+
+                                <div>
+                                    <strong>
+                                        {{ participant.membership.user.full_name|default:participant.membership.user.email }}
+                                    </strong>
+                                    <small>
+                                        {{ participant.membership.user.email }}
+                                    </small>
+                                </div>
+
+                            </div>
+
+                            {% if forloop.first %}
+                                <span class="status-pill status-info">
+                                    First payout
+                                </span>
+                            {% endif %}
+                        </div>
+                    {% empty %}
+                        <p class="text-muted mb-0">
+                            No participants are available.
+                        </p>
+                    {% endfor %}
+
+                </div>
+
+            </section>
+
+            <section class="workspace-section">
+
+                <div class="workspace-section-heading">
+                    <div>
+                        <span class="section-eyebrow">SCHEDULE</span>
+                        <h2>First scheduled payout</h2>
+                        <p>
+                            Select the date the first member is expected
+                            to receive their payout.
+                        </p>
+                    </div>
+                </div>
+
+                <form method="POST" id="activationForm" novalidate>
+
+                    {% csrf_token %}
+
+                    {% if form.non_field_errors %}
+                        <div class="alert alert-danger" role="alert">
+                            {{ form.non_field_errors }}
+                        </div>
+                    {% endif %}
+
+                    <div class="activation-date-field">
+
+                        <label class="form-label fw-semibold"
+                               for="{{ form.first_payout_date.id_for_label }}">
+                            First payout date
+                        </label>
+
+                        {{ form.first_payout_date }}
+
+                        {% for error in form.first_payout_date.errors %}
+                            <div class="field-error">{{ error }}</div>
+                        {% endfor %}
+
+                        <div class="form-text">
+                            The date must be today or a future date.
+                        </div>
+
+                    </div>
+
+                    <div class="activation-explanation">
+                        <strong>Understand what activation means</strong>
+
+                        <ul>
+                            <li>The cycle becomes active.</li>
+                            <li>All payout rounds are created in the confirmed order.</li>
+                            <li>The first round becomes available for contribution tracking.</li>
+                            <li>Actual payout completion is recorded separately.</li>
+                        </ul>
+                    </div>
+
+                    <div class="form-actions">
+                        <a href="{% url 'groups:group_workspace' group.id %}"
+                           class="btn btn-light">
+                            Cancel
+                        </a>
+
+                        <button
+                            type="button"
+                            class="btn btn-brand"
+                            data-bs-toggle="modal"
+                            data-bs-target="#activateCycleModal"
+                            {% if not participants %}disabled{% endif %}
+                        >
+                            Review activation →
+                        </button>
+                    </div>
+
+                    <div class="modal fade"
+                         id="activateCycleModal"
+                         tabindex="-1"
+                         aria-labelledby="activateCycleModalLabel"
+                         aria-hidden="true">
+
+                        <div class="modal-dialog modal-dialog-centered">
+
+                            <div class="modal-content">
+
+                                <div class="modal-header">
+                                    <h2 class="modal-title fs-5"
+                                        id="activateCycleModalLabel">
+                                        Activate this cycle?
+                                    </h2>
+
+                                    <button type="button"
+                                            class="btn-close"
+                                            data-bs-dismiss="modal"
+                                            aria-label="Close"></button>
+                                </div>
+
+                                <div class="modal-body">
+                                    <p>
+                                        You are about to activate
+                                        <strong>{{ group.name }} — Cycle {{ cycle.cycle_number }}</strong>.
+                                    </p>
+
+                                    <p class="mb-0">
+                                        The confirmed payout order will be used
+                                        to create the cycle's rounds. Check the
+                                        first scheduled payout date before proceeding.
+                                    </p>
+                                </div>
+
+                                <div class="modal-footer">
+                                    <button type="button"
+                                            class="btn btn-light"
+                                            data-bs-dismiss="modal">
+                                        Go back
+                                    </button>
+
+                                    <button type="submit"
+                                            form="activationForm"
+                                            class="btn btn-brand">
+                                        Confirm and activate
+                                    </button>
+                                </div>
+
+                            </div>
+                        </div>
+                    </div>
+
+                </form>
+
+            </section>
+
+        </div>
+
+        <aside class="activation-aside">
+
+            <section class="workspace-aside-card">
+                <span class="section-eyebrow">IMPORTANT</span>
+                <h2>Before you activate</h2>
+
+                <ul class="activation-checklist">
+                    <li>All participants are correct.</li>
+                    <li>The payout order has been agreed and confirmed.</li>
+                    <li>The first payout date is correct.</li>
+                    <li>Members understand the contribution arrangement.</li>
+                </ul>
+            </section>
+
+            <section class="workspace-aside-card workspace-security-note">
+                <span class="section-eyebrow">FINANCIAL RECORDS</span>
+                <strong>Activation does not mean a payout has happened.</strong>
+                <p>
+                    A scheduled payout date is a plan. Actual payout completion
+                    must be recorded separately when the recipient receives
+                    the funds.
+                </p>
+            </section>
+
+        </aside>
+
+    </div>
+
+</section>
+
+{% endblock %}

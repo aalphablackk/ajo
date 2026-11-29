@@ -1,6 +1,6 @@
 from django import forms
 from .models import AjoGroup, AjoCycle, GroupMembership
-
+from django.utils import timezone
 class AjoGroupForm(forms.ModelForm):
 
     class Meta:
@@ -134,3 +134,26 @@ class AjoCycleForm(forms.ModelForm):
             )
 
         return participants
+
+class ActivateNewCycleForm(forms.Form):
+    first_payout_date = forms.DateField(
+        label="First scheduled payout date",
+        required=True,
+        widget=forms.DateInput(attrs={
+            "class": "form-control",
+            "type": "date",
+        }),
+        help_text=(
+            "Choose today or a future date for the first scheduled payout."
+        ),
+    )
+
+    def clean_first_payout_date(self):
+        first_payout_date = self.cleaned_data["first_payout_date"]
+
+        if first_payout_date < timezone.localdate():
+            raise forms.ValidationError(
+                "The first payout date cannot be in the past."
+            )
+
+        return first_payout_date

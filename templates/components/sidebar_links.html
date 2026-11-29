@@ -1,0 +1,34 @@
+
+<nav class="sidebar-navigation" aria-label="Main navigation">
+
+    <p class="sidebar-section-label">WORKSPACE</p>
+
+    <a
+        class="sidebar-link {% if request.resolver_match.namespace == 'accounts' and request.resolver_match.url_name == 'dashboard' %}active{% endif %}"
+        href="{% url 'accounts:dashboard' %}"
+    >
+        <span class="sidebar-link-icon" aria-hidden="true">⌂</span>
+        <span>Dashboard</span>
+    </a>
+
+    <a
+        class="sidebar-link {% if request.resolver_match.namespace == 'groups' and request.resolver_match.url_name in 'my_groups create_group' %}active{% endif %}"
+        href="{% url 'groups:my_groups' %}"
+    >
+        <span class="sidebar-link-icon" aria-hidden="true">▦</span>
+        <span>My Ajo Groups</span>
+    </a>
+
+    <div class="sidebar-divider"></div>
+
+    <p class="sidebar-section-label">ACCOUNT</p>
+
+    <form method="POST" action="{% url 'accounts:logout' %}">
+        {% csrf_token %}
+        <button type="submit" class="sidebar-link sidebar-logout">
+            <span class="sidebar-link-icon" aria-hidden="true">↪</span>
+            <span>Sign out</span>
+        </button>
+    </form>
+
+</nav>

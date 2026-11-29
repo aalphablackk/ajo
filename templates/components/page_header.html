@@ -1,32 +1,26 @@
-<div class="mb-4">
 
-    <div class="d-flex justify-content-between align-items-start">
+<div class="page-heading">
 
-        <div>
+    <div class="page-heading-copy">
 
-            <h2 class="mb-1">
-                {{ title }}
-            </h2>
+        {% if eyebrow %}
+            <p class="page-eyebrow">{{ eyebrow }}</p>
+        {% endif %}
 
-            {% if description %}
-                <p class="text-muted mb-0">
-                    {{ description }}
-                </p>
-            {% endif %}
+        <h1 class="page-title">{{ title }}</h1>
 
-        </div>
-
-        {% if action_url and action_label %}
-
-            <a href="{{ action_url }}"
-               class="btn btn-primary">
-
-                {{ action_label }}
-
-            </a>
-
+        {% if description %}
+            <p class="page-description">{{ description }}</p>
         {% endif %}
 
     </div>
+
+    {% if action_url and action_label %}
+        <div class="page-heading-action">
+            <a href="{{ action_url }}" class="btn btn-brand">
+                {{ action_label }}
+            </a>
+        </div>
+    {% endif %}
 
 </div>

@@ -6,6 +6,7 @@ app_name = "groups"
 urlpatterns = [
     path("create/", views.create_group, name="create_group"),
     path("my-groups/", views.my_groups, name="my_groups"),
+    path("<int:group_id>/", views.group_workspace, name="group_workspace"),
     path("<int:group_id>/cycles/",views.cycle_overview,name="cycle_overview"),
     path("<int:group_id>/cycles/create/",views.create_cycle,name="create_cycle"),
     path("<int:group_id>/edit/",views.edit_group,name="edit_group"),
@@ -24,4 +25,5 @@ urlpatterns = [
     path("<int:group_id>/cycles/<int:cycle_id>/rotation/",views.manage_rotation,name="manage_rotation"),
     path("<int:group_id>/cycles/<int:cycle_id>/rotation/random/",views.generate_random_rotation,name="generate_random_rotation"),
     path("<int:group_id>/cycles/<int:cycle_id>/rotation/confirm/",views.confirm_rotation,name="confirm_rotation"),
+    path("<int:group_id>/cycles/<int:cycle_id>/activate/",views.activate_cycle,name="activate_cycle",),
 ]

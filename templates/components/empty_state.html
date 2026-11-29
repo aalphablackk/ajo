@@ -1,24 +1,20 @@
-<div class="card border-0 shadow-sm">
 
-    <div class="card-body text-center py-5">
+<div class="empty-state">
 
-        <h5>{{ title|default:"Nothing here yet" }}</h5>
+    <div class="empty-state-icon" aria-hidden="true">↗</div>
 
-        <p class="text-muted mb-0">
-            {{ description|default:"There is currently no information to display." }}
-        </p>
+    <h2 class="empty-state-title">
+        {{ title|default:"Nothing here yet" }}
+    </h2>
 
-        {% if action_url and action_label %}
+    <p class="empty-state-description">
+        {{ description|default:"There is currently no information to display." }}
+    </p>
 
-            <a href="{{ action_url }}"
-               class="btn btn-primary mt-3">
-
-                {{ action_label }}
-
-            </a>
-
-        {% endif %}
-
-    </div>
+    {% if action_url and action_label %}
+        <a href="{{ action_url }}" class="btn btn-brand mt-3">
+            {{ action_label }}
+        </a>
+    {% endif %}
 
 </div>

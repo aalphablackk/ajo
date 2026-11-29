@@ -1,113 +1,135 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Join Ajo Group | Digital Ajo</title>
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/css/bootstrap.min.css" rel="stylesheet">
-</head>
-<body class="bg-light">
 
-<div class="container py-5">
-    <div class="row justify-content-center">
-        <div class="col-lg-6">
+{% extends "public_base.html" %}
 
-            <div class="card border-0 shadow-sm">
-    <div class="card-body p-4">
+{% block title %}Join {{ group.name }} | Digital Ajo{% endblock %}
 
-        <h2>{{ group.name }}</h2>
+{% block content %}
 
-        {% if invitation_available %}
+<section class="invitation-page">
+    <div class="container">
 
-            <p class="text-muted">
-                {{ group.description|default:"You have been invited to join this Ajo group." }}
-            </p>
+        <div class="invitation-card">
 
-            <hr>
+            <div class="invitation-brand">
+                <span class="app-brand-mark">A</span>
+                <strong>Digital Ajo</strong>
+            </div>
 
-            <p>
-                <strong>Contribution:</strong>
-                ₦{{ group.contribution_amount }}
-            </p>
+            <div class="invitation-heading">
+                <span class="section-eyebrow">YOU'RE INVITED</span>
 
-            <p>
-                <strong>Frequency:</strong>
-                {{ group.get_frequency_display }}
-            </p>
+                <h1>{{ group.name }}</h1>
 
-            <p>
-                <strong>Maximum members:</strong>
-                {{ group.max_members }}
-            </p>
+                {% if invitation_available %}
+                    <p>
+                        You've been invited to join this savings group.
+                        Review its details before requesting membership.
+                    </p>
+                {% else %}
+                    <p>
+                        This invitation is currently unavailable.
+                    </p>
+                {% endif %}
+            </div>
 
-            <p>
-                <strong>Start date:</strong>
-                {{ group.start_date|default:"To be announced" }}
-            </p>
+            {% if invitation_available %}
 
-            <p>
-                <strong>Group owner:</strong>
-                {{ group.owner.full_name }}
-            </p>
+                <p class="invitation-description">
+                    {{ group.description|default:"Join this Ajo group and organise your savings with other members." }}
+                </p>
 
-            <hr>
+                <div class="invitation-details">
 
-            {% if messages %}
-                {% for message in messages %}
-                    <div class="alert alert-info">
-                        {{ message }}
+                    <div class="invitation-detail">
+                        <span>Contribution per member</span>
+                        <strong>₦{{ group.contribution_amount|floatformat:2 }}</strong>
                     </div>
-                {% endfor %}
-            {% endif %}
 
-            {% if request.user.is_authenticated %}
+                    <div class="invitation-detail">
+                        <span>Contribution frequency</span>
+                        <strong>{{ group.get_frequency_display }}</strong>
+                    </div>
 
-                <form method="POST"
-                      action="{% url 'groups:request_to_join' group.invitation_token %}">
-                    {% csrf_token %}
+                    <div class="invitation-detail">
+                        <span>Maximum members</span>
+                        <strong>{{ group.max_members }}</strong>
+                    </div>
 
-                    <button type="submit" class="btn btn-success w-100">
-                        Request to Join
-                    </button>
-                </form>
+                    <div class="invitation-detail">
+                        <span>Start date</span>
+                        <strong>{{ group.start_date|date:"M d, Y"|default:"To be announced" }}</strong>
+                    </div>
+
+                    <div class="invitation-detail invitation-detail-wide">
+                        <span>Group owner</span>
+                        <strong>{{ group.owner.full_name }}</strong>
+                    </div>
+
+                </div>
+
+                <div class="invitation-notice">
+                    <strong>Before you request membership</strong>
+                    <p>
+                        Review the contribution amount and frequency.
+                        Your membership request will be sent to the group owner
+                        for approval.
+                    </p>
+                </div>
+
+                {% if request.user.is_authenticated %}
+
+                    <form method="POST"
+                          action="{% url 'groups:request_to_join' group.invitation_token %}">
+                        {% csrf_token %}
+
+                        <button type="submit" class="btn btn-brand w-100">
+                            Request to join
+                            <span aria-hidden="true">&rarr;</span>
+                        </button>
+                    </form>
+
+                {% else %}
+
+                    <a href="{% url 'accounts:login' %}?next={{ request.path|urlencode }}"
+                       class="btn btn-brand w-100">
+                        Sign in to request membership
+                    </a>
+
+                    <p class="invitation-auth-note">
+                        Don't have an account?
+                        <a href="{% url 'accounts:register' %}">Create an account</a>
+                    </p>
+
+                {% endif %}
 
             {% else %}
 
-                <a href="{% url 'accounts:login' %}?next={{ request.path|urlencode }}"
-                   class="btn btn-success w-100">
-                    Login to Request Membership
-                </a>
+                <div class="invitation-unavailable">
+                    <div class="invitation-unavailable-icon">!</div>
 
-                <p class="text-center mt-3 mb-0">
-                    Don't have an account?
-                    <a href="{% url 'accounts:register' %}">Create one</a>
-                </p>
+                    <h2>Invitation unavailable</h2>
+
+                    <p>{{ unavailable_message }}</p>
+
+                    <p class="small">
+                        If you believe this is a mistake, please contact the group owner.
+                    </p>
+
+                    <a href="{% url 'accounts:login' %}"
+                       class="btn btn-light w-100">
+                        Return to sign in
+                    </a>
+                </div>
 
             {% endif %}
 
-        {% else %}
-
-            <div class="alert alert-warning mt-3">
-                <h5>Invitation unavailable</h5>
-                <p class="mb-0">{{ unavailable_message }}</p>
-            </div>
-
-            <p class="text-muted small">
-                If you believe this is a mistake, please contact the group owner.
-            </p>
-
-            <a href="{% url 'accounts:login' %}" class="btn btn-outline-secondary w-100">
-                Return to Login
-            </a>
-
-        {% endif %}
-
-    </div>
-</div>
-
         </div>
-    </div>
-</div>
 
-</body>
-</html>
+        <p class="invitation-footer">
+            Group savings, organised with Digital Ajo.
+        </p>
+
+    </div>
+</section>
+
+{% endblock %}

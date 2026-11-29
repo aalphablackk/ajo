@@ -1,0 +1,236 @@
+
+<section class="workspace-section">
+
+    <div class="workspace-section-heading">
+        <div>
+            <span class="section-eyebrow">AT A GLANCE</span>
+            <h2>Group overview</h2>
+        </div>
+
+        {% if is_owner %}
+            <a href="{% url 'groups:group_workspace' group.id %}?tab=settings"
+               class="btn btn-light btn-sm">
+                Edit group
+            </a>
+        {% endif %}
+    </div>
+
+    <div class="workspace-metrics">
+
+        <article class="workspace-metric">
+            <span>Approved members</span>
+            <strong>{{ approved_member_count }}</strong>
+            <small>of {{ group.max_members }} maximum</small>
+        </article>
+
+        <article class="workspace-metric">
+            <span>Contribution</span>
+            <strong>₦{{ group.contribution_amount|floatformat:2 }}</strong>
+            <small>{{ group.get_frequency_display }}</small>
+        </article>
+
+        <article class="workspace-metric">
+            <span>Total cycles</span>
+            <strong>{{ cycles|length }}</strong>
+            <small>Visible to you</small>
+        </article>
+
+    </div>
+
+</section>
+
+
+<section class="workspace-section">
+
+    <div class="workspace-section-heading">
+
+        <div>
+            <span class="section-eyebrow">SAVINGS ACTIVITY</span>
+            <h2>Cycles</h2>
+            <p>Manage the Ajo arrangements belonging to this group.</p>
+        </div>
+
+        <a href="{% url 'groups:group_workspace' group.id %}?tab=cycles"
+           class="text-link">
+            View all cycles →
+        </a>
+
+    </div>
+
+
+    {% if latest_cycle %}
+
+        <article class="workspace-cycle-card">
+
+            <div class="workspace-cycle-card-heading">
+
+                <div>
+                    <span class="text-muted small">LATEST CYCLE</span>
+                    <h3>Cycle {{ latest_cycle.cycle_number }}</h3>
+                </div>
+
+                <span class="status-pill
+                    {% if latest_cycle.status == 'active' %}
+                        status-success
+                    {% elif latest_cycle.status == 'ready' %}
+                        status-info
+                    {% elif latest_cycle.status == 'completed' %}
+                        status-neutral
+                    {% else %}
+                        status-warning
+                    {% endif %}">
+                    {{ latest_cycle.get_status_display }}
+                </span>
+
+            </div>
+
+
+            <div class="workspace-cycle-facts">
+
+                <div>
+                    <span>Contribution</span>
+                    <strong>
+                        ₦{{ latest_cycle.contribution_amount|floatformat:2 }}
+                    </strong>
+                </div>
+
+                <div>
+                    <span>Frequency</span>
+                    <strong>{{ latest_cycle.get_frequency_display }}</strong>
+                </div>
+
+                <div>
+                    <span>Participants</span>
+                    <strong>{{ latest_cycle.active_participant_count }}</strong>
+                </div>
+
+            </div>
+
+
+            {% if is_owner and latest_cycle.status == "ready" and latest_cycle.rotation_confirmed_at %}
+
+                <div class="workspace-next-action">
+
+                    <div>
+                        <strong>
+                            Rotation confirmed. Your next step is activation.
+                        </strong>
+
+                        <p>
+                            Review the first scheduled payout date and activate this cycle.
+                        </p>
+                    </div>
+
+                    <a href="{% url 'groups:activate_cycle' group.id latest_cycle.id %}"
+                       class="btn btn-brand btn-sm">
+                        Review and activate →
+                    </a>
+
+                </div>
+
+            {% elif is_owner and latest_cycle.status == "draft" %}
+
+                <div class="workspace-next-action">
+
+                    <div>
+                        <strong>Continue setting up this cycle</strong>
+
+                        <p>
+                            Choose participants and prepare the payout rotation.
+                        </p>
+                    </div>
+
+                    <a href="{% url 'groups:manage_rotation' group.id latest_cycle.id %}"
+                       class="btn btn-brand btn-sm">
+                        Manage rotation →
+                    </a>
+
+                </div>
+
+            {% else %}
+
+                <div class="workspace-cycle-footer">
+
+                    <a href="{% url 'groups:group_workspace' group.id %}?tab=cycles"
+                       class="btn btn-outline-brand btn-sm">
+                        Open cycle overview
+                    </a>
+
+                </div>
+
+            {% endif %}
+
+        </article>
+
+    {% else %}
+
+        <div class="workspace-empty-state">
+
+            <div class="group-empty-icon">↗</div>
+
+            <h3>No cycles available yet</h3>
+
+            <p>
+                {% if is_owner %}
+                    Create a cycle to begin organising this group's payout rotation.
+                {% else %}
+                    The group owner has not made a cycle available yet.
+                {% endif %}
+            </p>
+
+            {% if is_owner %}
+                <a href="{% url 'groups:create_cycle' group.id %}"
+                   class="btn btn-brand btn-sm">
+                    Create a cycle
+                </a>
+            {% endif %}
+
+        </div>
+
+    {% endif %}
+
+</section>
+
+
+<section class="workspace-section">
+
+    <div class="workspace-section-heading">
+
+        <div>
+            <span class="section-eyebrow">GROUP INFORMATION</span>
+            <h2>About this group</h2>
+        </div>
+
+    </div>
+
+    <p class="workspace-group-description">
+        {{ group.description|default:"No description has been added for this group." }}
+    </p>
+
+    <div class="workspace-detail-list">
+
+        <div>
+            <span>Group owner</span>
+            <strong>
+                {{ group.owner.full_name|default:group.owner.email }}
+            </strong>
+        </div>
+
+        <div>
+            <span>Payout method</span>
+            <strong>{{ group.get_payout_method_display }}</strong>
+        </div>
+
+        <div>
+            <span>Member limit</span>
+            <strong>{{ group.max_members }}</strong>
+        </div>
+
+        <div>
+            <span>Group created</span>
+            <strong>{{ group.created_at|date:"M d, Y" }}</strong>
+        </div>
+
+    </div>
+
+</section>

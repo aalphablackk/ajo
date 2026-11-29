@@ -1,237 +1,225 @@
 
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>My Groups | Digital Ajo</title>
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/css/bootstrap.min.css" rel="stylesheet">
-</head>
-<body class="bg-light">
+{% extends "base.html" %}
 
-<div class="container py-5">
+{% block title %}My Groups | Digital Ajo{% endblock %}
 
-    <div class="d-flex justify-content-between align-items-center mb-4">
+{% block content %}
+
+<section class="workspace-page">
+
+    <div class="page-heading-row">
         <div>
-            <h2>My Ajo Groups</h2>
-            <p class="text-muted">Manage your savings groups.</p>
+            <span class="section-eyebrow">YOUR AJO SPACE</span>
+            <h1 class="page-title">My Groups</h1>
+            <p class="page-description">
+                All your savings groups, together in one place.
+            </p>
         </div>
 
-        <a href="{% url 'groups:create_group' %}" class="btn btn-success">
-            Create Group
+        <a href="{% url 'groups:create_group' %}" class="btn btn-brand">
+            <span aria-hidden="true">+</span> Create a group
         </a>
     </div>
 
-    {% if messages %}
-        {% for message in messages %}
-            <div class="alert alert-{{ message.tags|default:'info' }}">
-                {{ message }}
-            </div>
-        {% endfor %}
-    {% endif %}
+    <div class="group-directory-toolbar">
+        <div class="group-directory-search">
+            <span aria-hidden="true">⌕</span>
+            <input
+                type="search"
+                id="groupSearch"
+                class="form-control"
+                placeholder="Search your groups..."
+                aria-label="Search groups"
+            >
+        </div>
 
-    {% for membership in memberships %}
-        <div class="card border-0 shadow-sm mb-3">
-            <div class="card-body">
+        <select id="groupStatusFilter"
+                class="form-select"
+                aria-label="Filter groups by status">
+            <option value="all">All groups</option>
+            <option value="draft">Draft</option>
+            <option value="open">Open</option>
+            <option value="closed">Closed</option>
+            <option value="ready">Ready</option>
+            <option value="active">Active</option>
+            <option value="completed">Completed</option>
+            <option value="cancelled">Cancelled</option>
+        </select>
+    </div>
 
-                <div class="d-flex justify-content-between align-items-start">
-                    <div>
-                        <h5>{{ membership.group.name }}</h5>
+    <div class="group-directory" id="groupDirectory">
 
-                        <p class="mb-1">
-                            Contribution:
-                            ₦{{ membership.group.contribution_amount }}
-                        </p>
+        {% for membership in memberships %}
+            <article
+                class="group-directory-card"
+                data-group-name="{{ membership.group.name|lower }}"
+                data-group-status="{{ membership.group.status }}"
+            >
+                <div class="group-directory-card-top">
 
-                        <p class="mb-1">
-                            Frequency:
-                            {{ membership.group.get_frequency_display }}
-                        </p>
-
-                        <p class="mb-1">
-                            Role: {{ membership.get_role_display }}
-                        </p>
-
-                        <p class="mb-0">
-                            Membership: {{ membership.get_status_display }}
-                        </p>
-                    </div>
-
-                    <span class="badge bg-secondary">
-                        {{ membership.group.get_status_display }}
-                    </span>
-                </div>
-
-                {% if membership.role == "owner" %}
-
-                    <hr>
-
-                    <div class="d-flex gap-2 flex-wrap">
-                        <a href="{% url 'groups:manage_members' membership.group.id %}"
-   class="btn btn-outline-primary btn-sm">
-    Manage Members
-</a>
-                        {% if membership.group.status == "draft" %}
-
-    <form method="POST"
-          action="{% url 'groups:delete_group' membership.group.id %}"
-          onsubmit="return confirm('Are you sure you want to permanently delete this draft group?');">
-        {% csrf_token %}
-        <button type="submit" class="btn btn-outline-danger btn-sm">
-            Delete Group
-        </button>
-    </form>
-    
-
-{% elif membership.group.status == "open" %}
-
-    <form method="POST"
-          action="{% url 'groups:close_group' membership.group.id %}"
-          onsubmit="return confirm('Close this group to new members?');">
-        {% csrf_token %}
-        <button type="submit" class="btn btn-outline-danger btn-sm">
-            Close Group
-        </button>
-    </form>
-
-{% elif membership.group.status == "closed" %}
-
-    <form method="POST"
-          action="{% url 'groups:reopen_group' membership.group.id %}"
-          onsubmit="return confirm('Reopen this group for membership requests?');">
-        {% csrf_token %}
-        <button type="submit" class="btn btn-outline-success btn-sm">
-            Reopen Group
-        </button>
-    </form>
-
-{% endif %}
-                        <a href="{% url 'groups:cycle_overview' membership.group.id %}"
-                        class="btn btn-outline-success btn-sm">
-                            View Cycles
-                        </a>
-                        {% if membership.group.status == "draft" or membership.group.status == "open" %}
-                            {% if membership.group.status == "draft" %}
-                                <form method="POST"
-                                    action="{% url 'groups:publish_group' membership.group.id %}">
-                                    {% csrf_token %}
-
-                                    <button type="submit" class="btn btn-success btn-sm">
-                                        Publish Group
-                                    </button>
-                                </form>
-                            {% endif %}
-
-                            <a href="{% url 'groups:edit_group' membership.group.id %}"
-                               class="btn btn-outline-success btn-sm">
-                                Edit Group
-                            </a>
-
-                            <form method="POST"
-                                  action="{% url 'groups:toggle_invitation' membership.group.id %}">
-                                {% csrf_token %}
-
-                                <button type="submit"
-                                        class="btn btn-sm {% if membership.group.invitation_active %}btn-outline-danger{% else %}btn-outline-success{% endif %}">
-                                    {% if membership.group.invitation_active %}
-                                        Deactivate Invitation
-                                    {% else %}
-                                        Activate Invitation
-                                    {% endif %}
-                                </button>
-                            </form>
-
-                        {% endif %}
-
-                    </div>
-
-                    {% if membership.group.status == "open" and membership.group.invitation_active %}
-
-                        {% url 'groups:invitation_detail' membership.group.invitation_token as invitation_path %}
-
-                        <div class="mt-3">
-                            <label class="form-label fw-semibold">
-                                Group Invitation Link
-                            </label>
-
-                            <div class="input-group">
-                                <input
-                                    type="text"
-                                    class="form-control"
-                                    id="invite-{{ membership.group.id }}"
-                                    value="{{ request.scheme }}://{{ request.get_host }}{{ invitation_path }}"
-                                    readonly
-                                >
-
-                                <button
-                                    type="button"
-                                    class="btn btn-success"
-                                    onclick="copyInvitation('invite-{{ membership.group.id }}', this)">
-                                    Copy Link
-                                </button>
-                            </div>
-
-                            <small class="text-muted">
-                                Share this link with people you want to invite.
-                            </small>
+                    <div class="group-directory-identity">
+                        <div class="group-avatar">
+                            {{ membership.group.name|first|upper }}
                         </div>
 
-                    {% elif membership.group.status == "draft" %}
+                        <div class="min-width-0">
+                            <h2>{{ membership.group.name }}</h2>
+                            <span>{{ membership.get_role_display }}</span>
+                        </div>
+                    </div>
 
-                        <p class="text-muted small mt-3">
-                            Your group is still a draft. Open the group before sharing its invitation link.
-                        </p>
+                    <span class="status-pill
+                        {% if membership.group.status == 'active' or membership.group.status == 'open' %}
+                            status-success
+                        {% elif membership.group.status == 'ready' %}
+                            status-info
+                        {% elif membership.group.status == 'draft' %}
+                            status-neutral
+                        {% elif membership.group.status == 'closed' or membership.group.status == 'cancelled' %}
+                            status-danger
+                        {% else %}
+                            status-neutral
+                        {% endif %}">
+                        {{ membership.group.get_status_display }}
+                    </span>
 
-                    {% elif not membership.group.invitation_active %}
+                </div>
 
-                        <p class="text-danger small mt-3">
-                            This invitation link is currently inactive.
-                        </p>
+                <p class="group-directory-description">
+                    {{ membership.group.description|default:"Your group savings space."|truncatechars:105 }}
+                </p>
 
+                <div class="group-directory-facts">
+                    <div>
+                        <span>Contribution</span>
+                        <strong>₦{{ membership.group.contribution_amount|floatformat:2 }}</strong>
+                    </div>
+
+                    <div>
+                        <span>Frequency</span>
+                        <strong>{{ membership.group.get_frequency_display }}</strong>
+                    </div>
+
+                    <div>
+                        <span>Member limit</span>
+                        <strong>{{ membership.group.max_members }}</strong>
+                    </div>
+                </div>
+
+                <div class="group-directory-footer">
+
+                    <div class="group-membership-status">
+                        <span class="status-dot
+                            {% if membership.status == 'approved' %}status-dot-success
+                            {% elif membership.status == 'pending' %}status-dot-warning
+                            {% else %}status-dot-muted{% endif %}">
+                        </span>
+                        {{ membership.get_status_display }}
+                    </div>
+
+                    {% if membership.status == "approved" %}
+                        <a
+                            href="{% url 'groups:group_workspace' membership.group.id %}"
+                            class="btn btn-brand btn-sm"
+                        >
+                            Open group <span aria-hidden="true">→</span>
+                        </a>
+                    {% else %}
+                        <span class="text-muted small">
+                            Workspace unavailable
+                        </span>
                     {% endif %}
 
+                </div>
+
+                {% if membership.role == "owner" and membership.group.status == "open" and membership.group.invitation_active %}
+                    {% url 'groups:invitation_detail' membership.group.invitation_token as invitation_path %}
+
+                    <div class="group-invitation-quick-share">
+                        <label for="invite-{{ membership.group.id }}">
+                            Invitation link
+                        </label>
+
+                        <div class="input-group">
+                            <input
+                                type="text"
+                                class="form-control"
+                                id="invite-{{ membership.group.id }}"
+                                value="{{ request.scheme }}://{{ request.get_host }}{{ invitation_path }}"
+                                readonly
+                            >
+                            <button
+                                type="button"
+                                class="btn btn-light"
+                                data-copy-target="invite-{{ membership.group.id }}"
+                            >
+                                Copy
+                            </button>
+                        </div>
+                    </div>
                 {% endif %}
 
-            </div>
-        </div>
+            </article>
 
-    {% empty %}
+        {% empty %}
 
-        <div class="card border-0 shadow-sm">
-            <div class="card-body text-center py-5">
-                <h5>No groups yet</h5>
-                <p class="text-muted">
-                    Create your first Ajo group to get started.
+            <div class="group-directory-empty">
+                <div class="group-empty-icon">+</div>
+                <h2>Your Ajo space starts here</h2>
+                <p>
+                    Create your first group or join one through an invitation.
                 </p>
+                <a href="{% url 'groups:create_group' %}" class="btn btn-brand">
+                    Create your first group
+                </a>
             </div>
+
+        {% endfor %}
+
+        <div id="groupSearchEmpty" class="group-directory-empty d-none">
+            <h2>No matching groups</h2>
+            <p>Try another name or change the status filter.</p>
         </div>
 
-    {% endfor %}
+    </div>
 
-</div>
+</section>
 
+{% endblock %}
+
+{% block extra_js %}
 <script>
-function copyInvitation(inputId, button) {
-    const input = document.getElementById(inputId);
+document.addEventListener("DOMContentLoaded", function () {
+    const search = document.getElementById("groupSearch");
+    const filter = document.getElementById("groupStatusFilter");
+    const cards = Array.from(
+        document.querySelectorAll(".group-directory-card")
+    );
+    const empty = document.getElementById("groupSearchEmpty");
 
-    navigator.clipboard.writeText(input.value)
-        .then(() => {
-            const originalText = button.textContent;
-            button.textContent = "Copied!";
+    function filterGroups() {
+        const term = search.value.trim().toLowerCase();
+        const status = filter.value;
+        let visible = 0;
 
-            setTimeout(() => {
-                button.textContent = originalText;
-            }, 2000);
-        })
-        .catch(() => {
-            input.select();
-            input.setSelectionRange(0, 99999);
-            document.execCommand("copy");
+        cards.forEach(function (card) {
+            const matchesName = card.dataset.groupName.includes(term);
+            const matchesStatus =
+                status === "all" || card.dataset.groupStatus === status;
 
-            button.textContent = "Copied!";
+            const show = matchesName && matchesStatus;
+            card.classList.toggle("d-none", !show);
+
+            if (show) visible += 1;
         });
-}
-</script>
 
-</body>
-</html>
+        if (empty) {
+            empty.classList.toggle("d-none", visible !== 0);
+        }
+    }
+
+    search.addEventListener("input", filterGroups);
+    filter.addEventListener("change", filterGroups);
+});
+</script>
+{% endblock %}

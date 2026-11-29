@@ -1,0 +1,648 @@
+
+{# Membership metrics #}
+<div class="row g-3 mb-4">
+
+    <div class="col-sm-6 col-xl-4">
+        <div class="metric-card">
+            <span class="metric-label">Approved members</span>
+            <strong class="metric-value">
+                {{ approved_member_count }}
+                <small>/ {{ group.max_members }}</small>
+            </strong>
+            <span class="metric-caption">Current approved membership</span>
+        </div>
+    </div>
+
+    <div class="col-sm-6 col-xl-4">
+        <div class="metric-card">
+            <span class="metric-label">Pending requests</span>
+            <strong class="metric-value">{{ pending_members|length }}</strong>
+            <span class="metric-caption">Awaiting your review</span>
+        </div>
+    </div>
+
+    <div class="col-sm-6 col-xl-4">
+        <div class="metric-card">
+            <span class="metric-label">Available slots</span>
+            <strong class="metric-value">{{ available_slots }}</strong>
+            <span class="metric-caption">Remaining group capacity</span>
+        </div>
+    </div>
+
+</div>
+
+
+{# Pending membership requests #}
+<section class="app-card mb-4">
+
+    <div class="section-card-heading">
+        <div>
+            <h2>Pending requests</h2>
+            <p>Review people who have requested to join this group.</p>
+        </div>
+
+        <span class="status-pill status-warning">
+            {{ pending_members|length }} pending
+        </span>
+    </div>
+
+    <div class="member-list">
+
+        {% for membership in pending_members %}
+
+            <div class="member-row">
+
+                <div class="member-identity">
+
+                    <div class="member-avatar">
+                        {{ membership.user.full_name|default:membership.user.email|first|upper }}
+                    </div>
+
+                    <div>
+                        <strong>{{ membership.user.full_name }}</strong>
+                        <span>{{ membership.user.email }}</span>
+
+                        <small>
+                            Phone:
+                            {{ membership.user.phone_number|default:"Not provided" }}
+                        </small>
+
+                        <small>
+                            Requested {{ membership.joined_at|date:"M d, Y · h:i A" }}
+                        </small>
+                    </div>
+
+                </div>
+
+                <div class="member-actions">
+
+                    {% if available_slots > 0 %}
+
+                        <form method="POST"
+                              action="{% url 'groups:approve_member' group.id membership.id %}?tab=members">
+                            {% csrf_token %}
+
+                            <button type="submit" class="btn btn-brand btn-sm">
+                                Approve
+                            </button>
+                        </form>
+
+                    {% else %}
+
+                        <button type="button"
+                                class="btn btn-brand btn-sm"
+                                disabled>
+                            Group full
+                        </button>
+
+                    {% endif %}
+
+
+                    <button type="button"
+                            class="btn btn-outline-danger btn-sm"
+                            data-bs-toggle="modal"
+                            data-bs-target="#rejectMemberModal{{ membership.id }}">
+                        Reject
+                    </button>
+
+                </div>
+
+            </div>
+
+
+            {# Reject confirmation modal #}
+            <div class="modal fade"
+                 id="rejectMemberModal{{ membership.id }}"
+                 tabindex="-1"
+                 aria-labelledby="rejectMemberLabel{{ membership.id }}"
+                 aria-hidden="true">
+
+                <div class="modal-dialog modal-dialog-centered">
+
+                    <div class="modal-content">
+
+                        <div class="modal-header">
+                            <h5 class="modal-title"
+                                id="rejectMemberLabel{{ membership.id }}">
+                                Reject membership request?
+                            </h5>
+
+                            <button type="button"
+                                    class="btn-close"
+                                    data-bs-dismiss="modal"
+                                    aria-label="Close">
+                            </button>
+                        </div>
+
+                        <div class="modal-body">
+                            Are you sure you want to reject
+                            <strong>{{ membership.user.full_name }}</strong>'s
+                            request to join this group?
+
+                            <p class="text-muted small mt-2 mb-0">
+                                This action will update their membership status.
+                            </p>
+                        </div>
+
+                        <div class="modal-footer">
+
+                            <button type="button"
+                                    class="btn btn-light"
+                                    data-bs-dismiss="modal">
+                                Cancel
+                            </button>
+
+                            <form method="POST"
+                                  action="{% url 'groups:reject_member' group.id membership.id %}?tab=members">
+                                {% csrf_token %}
+
+                                <button type="submit"
+                                        class="btn btn-danger">
+                                    Reject request
+                                </button>
+                            </form>
+
+                        </div>
+
+                    </div>
+
+                </div>
+
+            </div>
+
+        {% empty %}
+
+            <div class="section-empty">
+                <span class="section-empty-icon">✓</span>
+                <strong>No pending requests</strong>
+                <p>There are no membership requests waiting for review.</p>
+            </div>
+
+        {% endfor %}
+
+    </div>
+
+</section>
+
+
+{# Approved members #}
+<section class="app-card mb-4">
+
+    <div class="section-card-heading">
+        <div>
+            <h2>Approved members</h2>
+            <p>People currently approved to participate in the group.</p>
+        </div>
+
+        <span class="status-pill status-success">
+            {{ approved_member_count }} approved
+        </span>
+    </div>
+
+    <div class="member-list">
+
+        {% for membership in approved_members %}
+
+            <div class="member-row">
+
+                <div class="member-identity">
+
+                    <div class="member-avatar">
+                        {{ membership.user.full_name|default:membership.user.email|first|upper }}
+                    </div>
+
+                    <div>
+
+                        <strong>{{ membership.user.full_name }}</strong>
+
+                        {% if membership.role == "owner" %}
+                            <span class="status-pill status-info">
+                                Group owner
+                            </span>
+                        {% endif %}
+
+                        <span>{{ membership.user.email }}</span>
+
+                        <small>
+                            Phone:
+                            {{ membership.user.phone_number|default:"Not provided" }}
+                        </small>
+
+                    </div>
+
+                </div>
+
+                <div class="member-actions">
+
+                    <span class="status-pill status-success">
+                        Approved
+                    </span>
+
+                    {% if membership.role == "member" and group.status != "active" and group.status != "completed" and group.status != "cancelled" %}
+
+                        <button type="button"
+                                class="btn btn-outline-danger btn-sm"
+                                data-bs-toggle="modal"
+                                data-bs-target="#removeMemberModal{{ membership.id }}">
+                            Remove member
+                        </button>
+
+                    {% endif %}
+
+                </div>
+
+            </div>
+
+
+            {# Remove member confirmation modal #}
+            {% if membership.role == "member" and group.status != "active" and group.status != "completed" and group.status != "cancelled" %}
+
+                <div class="modal fade"
+                     id="removeMemberModal{{ membership.id }}"
+                     tabindex="-1"
+                     aria-labelledby="removeMemberLabel{{ membership.id }}"
+                     aria-hidden="true">
+
+                    <div class="modal-dialog modal-dialog-centered">
+
+                        <div class="modal-content">
+
+                            <form method="POST"
+                                  action="{% url 'groups:remove_member' group.id membership.id %}?tab=members">
+
+                                {% csrf_token %}
+
+                                <div class="modal-header">
+
+                                    <h5 class="modal-title"
+                                        id="removeMemberLabel{{ membership.id }}">
+                                        Remove group member?
+                                    </h5>
+
+                                    <button type="button"
+                                            class="btn-close"
+                                            data-bs-dismiss="modal"
+                                            aria-label="Close">
+                                    </button>
+
+                                </div>
+
+                                <div class="modal-body">
+
+                                    <p>
+                                        You are about to remove
+                                        <strong>{{ membership.user.full_name }}</strong>
+                                        from this group.
+                                    </p>
+
+                                    <div class="mb-3">
+
+                                        <label for="removalReason{{ membership.id }}"
+                                               class="form-label">
+                                            Reason for removal
+                                            <span class="text-muted">(optional)</span>
+                                        </label>
+
+                                        <textarea
+                                            name="removal_reason"
+                                            id="removalReason{{ membership.id }}"
+                                            class="form-control"
+                                            maxlength="255"
+                                            rows="3"
+                                            placeholder="Enter a reason">
+                                        </textarea>
+
+                                    </div>
+
+                                    <p class="text-muted small mb-0">
+                                        The removal will be recorded in the group's
+                                        membership history.
+                                    </p>
+
+                                </div>
+
+                                <div class="modal-footer">
+
+                                    <button type="button"
+                                            class="btn btn-light"
+                                            data-bs-dismiss="modal">
+                                        Cancel
+                                    </button>
+
+                                    <button type="submit"
+                                            class="btn btn-danger">
+                                        Remove member
+                                    </button>
+
+                                </div>
+
+                            </form>
+
+                        </div>
+
+                    </div>
+
+                </div>
+
+            {% endif %}
+
+        {% empty %}
+
+            <div class="section-empty">
+                <strong>No approved members</strong>
+                <p>No members have been approved yet.</p>
+            </div>
+
+        {% endfor %}
+
+    </div>
+
+</section>
+
+
+{# Rejected membership requests #}
+<section class="app-card mb-4">
+
+    <div class="section-card-heading">
+        <div>
+            <h2>Rejected requests</h2>
+            <p>Membership requests that were previously rejected.</p>
+        </div>
+    </div>
+
+    <div class="member-list">
+
+        {% for membership in rejected_members %}
+
+            <div class="member-row">
+
+                <div class="member-identity">
+
+                    <div class="member-avatar member-avatar-muted">
+                        {{ membership.user.full_name|default:membership.user.email|first|upper }}
+                    </div>
+
+                    <div>
+
+                        <strong>{{ membership.user.full_name }}</strong>
+                        <span>{{ membership.user.email }}</span>
+
+                        <small>
+                            Phone:
+                            {{ membership.user.phone_number|default:"Not provided" }}
+                        </small>
+
+                        {% if membership.reviewed_by %}
+                            <small>
+                                Reviewed by {{ membership.reviewed_by.full_name }}
+                            </small>
+                        {% endif %}
+
+                    </div>
+
+                </div>
+
+                <span class="status-pill status-danger">
+                    Rejected
+                </span>
+
+            </div>
+
+        {% empty %}
+
+            <div class="section-empty">
+                <p>No rejected membership requests.</p>
+            </div>
+
+        {% endfor %}
+
+    </div>
+
+</section>
+
+
+{# Removed members #}
+<section class="app-card mb-4">
+
+    <div class="section-card-heading">
+        <div>
+            <h2>Removed members</h2>
+            <p>Members removed from the group, including the recorded reason.</p>
+        </div>
+    </div>
+
+    <div class="member-list">
+
+        {% for membership in removed_members %}
+
+            <div class="member-row member-row-stacked">
+
+                <div class="member-row-top">
+
+                    <div class="member-identity">
+
+                        <div class="member-avatar member-avatar-muted">
+                            {{ membership.user.full_name|default:membership.user.email|first|upper }}
+                        </div>
+
+                        <div>
+                            <strong>{{ membership.user.full_name }}</strong>
+                            <span>{{ membership.user.email }}</span>
+
+                            <small>
+                                Phone:
+                                {{ membership.user.phone_number|default:"Not provided" }}
+                            </small>
+                        </div>
+
+                    </div>
+
+                    <span class="status-pill status-danger">
+                        Removed
+                    </span>
+
+                </div>
+
+                <div class="member-record-details">
+
+                    <span>
+                        Removed by:
+                        <strong>
+                            {{ membership.removed_by.full_name|default:"Unknown" }}
+                        </strong>
+                    </span>
+
+                    <span>
+                        Date:
+                        <strong>
+                            {{ membership.removed_at|date:"M d, Y · h:i A" }}
+                        </strong>
+                    </span>
+
+                    {% if membership.removal_reason %}
+                        <span>
+                            Reason:
+                            <strong>{{ membership.removal_reason }}</strong>
+                        </span>
+                    {% endif %}
+
+                </div>
+
+
+                {% if group.status == "draft" or group.status == "open" or group.status == "closed" or group.status == "ready" %}
+
+                    <button type="button"
+                            class="btn btn-outline-brand btn-sm align-self-start"
+                            data-bs-toggle="modal"
+                            data-bs-target="#readdMemberModal{{ membership.id }}">
+                        Re-add member
+                    </button>
+
+
+                    {# Re-add confirmation modal #}
+                    <div class="modal fade"
+                         id="readdMemberModal{{ membership.id }}"
+                         tabindex="-1"
+                         aria-labelledby="readdMemberLabel{{ membership.id }}"
+                         aria-hidden="true">
+
+                        <div class="modal-dialog modal-dialog-centered">
+
+                            <div class="modal-content">
+
+                                <div class="modal-header">
+
+                                    <h5 class="modal-title"
+                                        id="readdMemberLabel{{ membership.id }}">
+                                        Re-add member?
+                                    </h5>
+
+                                    <button type="button"
+                                            class="btn-close"
+                                            data-bs-dismiss="modal"
+                                            aria-label="Close">
+                                    </button>
+
+                                </div>
+
+                                <div class="modal-body">
+
+                                    Are you sure you want to re-add
+                                    <strong>{{ membership.user.full_name }}</strong>
+                                    to this group?
+
+                                    <p class="text-muted small mt-2 mb-0">
+                                        Their previous membership history will be preserved.
+                                        Their old payout position will not be restored.
+                                    </p>
+
+                                </div>
+
+                                <div class="modal-footer">
+
+                                    <button type="button"
+                                            class="btn btn-light"
+                                            data-bs-dismiss="modal">
+                                        Cancel
+                                    </button>
+
+                                    <form method="POST"
+                                          action="{% url 'groups:readd_member' group.id membership.id %}?tab=members">
+                                        {% csrf_token %}
+
+                                        <button type="submit"
+                                                class="btn btn-brand">
+                                            Re-add member
+                                        </button>
+                                    </form>
+
+                                </div>
+
+                            </div>
+
+                        </div>
+
+                    </div>
+
+                {% endif %}
+
+            </div>
+
+        {% empty %}
+
+            <div class="section-empty">
+                <p>No members have been removed.</p>
+            </div>
+
+        {% endfor %}
+
+    </div>
+
+</section>
+
+
+{# Membership activity history #}
+<section class="app-card">
+
+    <div class="section-card-heading">
+        <div>
+            <h2>Membership activity history</h2>
+            <p>A record of member removal and rejoining events.</p>
+        </div>
+    </div>
+
+    <div class="activity-list">
+
+        {% for event in membership_history %}
+
+            <div class="activity-row">
+
+                <div class="activity-marker
+                    {% if event.event_type == 'removed' %}
+                        activity-marker-danger
+                    {% else %}
+                        activity-marker-success
+                    {% endif %}">
+
+                    {% if event.event_type == "removed" %}
+                        −
+                    {% else %}
+                        +
+                    {% endif %}
+
+                </div>
+
+                <div class="flex-grow-1">
+
+                    <strong>{{ event.membership.user.full_name }}</strong>
+
+                    {% if event.event_type == "removed" %}
+                        <span class="status-pill status-danger">Removed</span>
+                    {% else %}
+                        <span class="status-pill status-success">Rejoined</span>
+                    {% endif %}
+
+                    <p>
+                        By {{ event.performed_by.full_name|default:"Unknown" }}
+                        · {{ event.created_at|date:"M d, Y · h:i A" }}
+                    </p>
+
+                    {% if event.reason %}
+                        <small>Reason: {{ event.reason }}</small>
+                    {% endif %}
+
+                </div>
+
+            </div>
+
+        {% empty %}
+
+            <div class="section-empty">
+                <p>No membership activity has been recorded yet.</p>
+            </div>
+
+        {% endfor %}
+
+    </div>
+
+</section>

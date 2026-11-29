@@ -6,10 +6,18 @@ from django.contrib.auth.forms import AuthenticationForm
 from django.contrib.auth.decorators import login_required
 from django.views.decorators.http import require_POST
 
+from django.db.models import Count, Q
+
+from groups.models import AjoGroup, GroupMembership, CycleParticipant, AjoCycle
+
 from .forms import RegistrationForm
 
 
+
 def register_view(request):
+    if request.user.is_authenticated:
+        return redirect("accounts:dashboard")
+
     if request.method == "POST":
         form = RegistrationForm(request.POST)
 
@@ -29,6 +37,9 @@ def register_view(request):
 
 
 def login_view(request):
+    if request.user.is_authenticated:
+        return redirect("accounts:dashboard")
+
     if request.method == "POST":
         form = AuthenticationForm(request, data=request.POST)
 
@@ -53,6 +64,47 @@ def logout_view(request):
     return redirect("accounts:login")
 
 
+
 @login_required
 def dashboard_view(request):
-    return render(request, "accounts/dashboard.html")
+    memberships = (
+        GroupMembership.objects
+        .filter(
+            user=request.user,
+            status=GroupMembership.Status.APPROVED,
+        )
+        .select_related("group")
+        .order_by("-joined_at")
+    )
+
+    owned_groups = AjoGroup.objects.filter(owner=request.user)
+
+    pending_requests = GroupMembership.objects.filter(
+        group__owner=request.user,
+        status=GroupMembership.Status.PENDING,
+    ).count()
+
+    active_cycle_count = (
+        CycleParticipant.objects
+        .filter(
+            membership__user=request.user,
+            membership__status=GroupMembership.Status.APPROVED,
+            status=CycleParticipant.Status.ACTIVE,
+            cycle__status=AjoCycle.Status.ACTIVE,
+        )
+        .values("cycle_id")
+        .distinct()
+        .count()
+    )
+
+    recent_groups = memberships[:4]
+
+    context = {
+        "total_groups": memberships.count(),
+        "owned_group_count": owned_groups.count(),
+        "pending_requests": pending_requests,
+        "active_cycle_count": active_cycle_count,
+        "recent_groups": recent_groups,
+    }
+
+    return render(request, "accounts/dashboard.html", context)

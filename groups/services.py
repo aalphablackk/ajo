@@ -2,6 +2,7 @@ from django.core.exceptions import ValidationError
 from django.db import transaction
 
 from .models import (
+    AjoGroup,
     AjoCycle,
     AjoRound,
     CycleParticipant,
@@ -9,7 +10,11 @@ from .models import (
     HistoricalContribution,
     HistoricalImportBatch,
 )
+from datetime import date, datetime
 
+from django.utils import timezone
+
+from .scheduling import calculate_payout_dates
 
 @transaction.atomic
 def create_historical_import_batch(
@@ -350,3 +355,173 @@ def create_historical_contribution(
     contribution.save()
 
     return contribution
+
+
+@transaction.atomic
+def activate_new_cycle(*, cycle_id, actor, first_payout_date):
+    """
+    Activate a new Ajo cycle and create its platform-managed payout rounds.
+
+    The first payout date is explicitly confirmed by the group owner.
+    All changes are atomic: if any round cannot be created, the cycle
+    remains unactivated and no partial set of rounds is retained.
+    """
+
+    if not actor or not actor.is_authenticated:
+        raise ValidationError("Authentication is required.")
+
+    # Read the immutable group relationship first so we can follow
+    # the project's established lock order: group, then cycle.
+    cycle_reference = (
+        AjoCycle.objects
+        .only("group_id")
+        .filter(pk=cycle_id)
+        .first()
+    )
+
+    if cycle_reference is None:
+        raise ValidationError("The selected Ajo cycle does not exist.")
+
+    group = (
+        AjoGroup.objects
+        .select_for_update()
+        .filter(pk=cycle_reference.group_id)
+        .first()
+    )
+
+    if group is None:
+        raise ValidationError("The selected Ajo group does not exist.")
+
+    if group.owner_id != actor.pk:
+        raise ValidationError("Only the group owner can activate this cycle.")
+
+    cycle = (
+        AjoCycle.objects
+        .select_for_update()
+        .filter(pk=cycle_id, group=group)
+        .first()
+    )
+
+    if cycle is None:
+        raise ValidationError("The selected Ajo cycle does not exist.")
+
+    if cycle.onboarding_type != AjoCycle.OnboardingType.NEW:
+        raise ValidationError(
+            "This activation process is only for new Ajo cycles."
+        )
+
+    if cycle.status != AjoCycle.Status.READY:
+        raise ValidationError(
+            "The cycle must be ready before it can be activated."
+        )
+
+    if not cycle.rotation_confirmed_at or not cycle.rotation_confirmed_by_id:
+        raise ValidationError(
+            "The payout rotation must be confirmed before activation."
+        )
+
+    # A date is required, not a datetime.
+    if (
+        not isinstance(first_payout_date, date)
+        or isinstance(first_payout_date, datetime)
+    ):
+        raise ValidationError("A valid first payout date is required.")
+
+    if first_payout_date < timezone.localdate():
+        raise ValidationError(
+            "The first payout date cannot be in the past."
+        )
+
+    participants = list(
+        CycleParticipant.objects
+        .select_for_update()
+        .select_related("membership")
+        .filter(
+            cycle=cycle,
+            status=CycleParticipant.Status.ACTIVE,
+        )
+        .order_by("payout_position")
+    )
+
+    participant_count = len(participants)
+
+    if participant_count < 2:
+        raise ValidationError(
+            "At least two active participants are required."
+        )
+
+    if any(
+        participant.membership.group_id != cycle.group_id
+        for participant in participants
+    ):
+        raise ValidationError(
+            "All cycle participants must belong to the cycle's group."
+        )
+
+    if any(
+        participant.membership.status != GroupMembership.Status.APPROVED
+        for participant in participants
+    ):
+        raise ValidationError(
+            "All active participants must have approved group memberships."
+        )
+
+    positions = [
+        participant.payout_position
+        for participant in participants
+    ]
+
+    expected_positions = list(range(1, participant_count + 1))
+
+    if positions != expected_positions:
+        raise ValidationError(
+            "The payout order must have consecutive positions "
+            "before the cycle can be activated."
+        )
+
+    if AjoRound.objects.filter(cycle=cycle).exists():
+        raise ValidationError(
+            "Payout rounds already exist for this cycle."
+        )
+
+    payout_dates = calculate_payout_dates(
+        start_date=first_payout_date,
+        frequency=cycle.frequency,
+        number_of_rounds=participant_count,
+    )
+
+    created_rounds = []
+
+    for index, participant in enumerate(participants):
+        ajo_round = AjoRound(
+            cycle=cycle,
+            round_number=index + 1,
+            participant=participant,
+            record_source=AjoRound.RecordSource.PLATFORM,
+            scheduled_date=payout_dates[index],
+            payout_date=None,
+            status=(
+                AjoRound.Status.ACTIVE
+                if index == 0
+                else AjoRound.Status.UPCOMING
+            ),
+        )
+
+        # Model.clean() checks that the participant belongs to this cycle.
+        # full_clean() also runs field and constraint validation.
+        ajo_round.full_clean()
+        ajo_round.save()
+
+        created_rounds.append(ajo_round)
+
+    # Persist the owner-confirmed date and activate only after every
+    # round has been created successfully.
+    cycle.start_date = first_payout_date
+    cycle.status = AjoCycle.Status.ACTIVE
+    cycle.save(update_fields=[
+        "start_date",
+        "status",
+        "updated_at",
+    ])
+
+    return created_rounds

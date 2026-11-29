@@ -1,21 +1,78 @@
 
-<h1>Login to Your Account</h1>
+{% extends "public_base.html" %}
+{% load crispy_forms_tags %}
+{% block title %}Sign in | Digital Ajo{% endblock %}
 
-{% if messages %}
-    {% for message in messages %}
-        <p>{{ message }}</p>
-    {% endfor %}
-{% endif %}
+{% block content %}
 
-<form method="POST">
+<section class="auth-section">
+    <div class="container">
+        <div class="auth-layout">
+
+            <div class="auth-introduction">
+                <span class="section-eyebrow">WELCOME BACK</span>
+
+                <h1>Welcome back.</h1>
+
+                <p>
+                    Sign in to manage your Ajo groups, keep track of
+                    contributions and follow your group's progress.
+                </p>
+
+                <div class="auth-benefit-list">
+                    <div>
+                        <span>✓</span>
+                        Keep your group records organised
+                    </div>
+                    <div>
+                        <span>✓</span>
+                        Follow your agreed payout rotation
+                    </div>
+                    <div>
+                        <span>✓</span>
+                        Stay informed about group activity
+                    </div>
+                </div>
+            </div>
+
+            <div class="auth-card">
+
+                <div class="auth-card-heading">
+                    <div class="auth-icon">A</div>
+
+                    <h2>Sign in to your account</h2>
+
+                    <p>Enter your account details to continue.</p>
+                </div>
+
+                <form method="POST" novalidate>
     {% csrf_token %}
 
-    {{ form.as_p }}
+    {{ form|crispy }}
 
-    <button type="submit">Login</button>
+    <button
+        type="submit"
+        class="btn btn-brand w-100 mt-3"
+    >
+        Sign in
+        <span aria-hidden="true">&rarr;</span>
+    </button>
 </form>
 
-<p>
-    Don't have an account?
-    <a href="{% url 'accounts:register' %}">Register</a>
-</p>
+                <div class="auth-divider">
+                    <span>NEW TO DIGITAL AJO?</span>
+                </div>
+
+                <p class="auth-switch">
+                    Don't have an account?
+                    <a href="{% url 'accounts:register' %}">
+                        Create an account
+                    </a>
+                </p>
+
+            </div>
+        </div>
+    </div>
+</section>
+
+{% endblock %}

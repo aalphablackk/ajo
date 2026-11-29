@@ -1,63 +1,53 @@
-<nav class="navbar navbar-expand-lg navbar-dark bg-dark">
 
-    <div class="container">
+<header class="mobile-header d-lg-none">
 
-        <a class="navbar-brand fw-bold"
-           href="{% url 'groups:my_groups' %}">
-            Digital Ajo
+    <a class="app-brand" href="{% url 'home' %}">
+        <span class="app-brand-mark">A</span>
+        <span class="app-brand-name">Digital Ajo</span>
+    </a>
+
+    <button
+        class="mobile-menu-button"
+        type="button"
+        data-bs-toggle="offcanvas"
+        data-bs-target="#mobileNavigation"
+        aria-controls="mobileNavigation"
+        aria-label="Open navigation menu"
+    >
+        <span></span>
+        <span></span>
+        <span></span>
+    </button>
+
+</header>
+
+<div
+    class="offcanvas offcanvas-start mobile-offcanvas d-lg-none"
+    tabindex="-1"
+    id="mobileNavigation"
+    aria-labelledby="mobileNavigationLabel"
+>
+    <div class="offcanvas-header">
+
+        <a
+            class="app-brand"
+            href="{% url 'home' %}"
+            id="mobileNavigationLabel"
+        >
+            <span class="app-brand-mark">A</span>
+            <span class="app-brand-name">Digital Ajo</span>
         </a>
 
         <button
-            class="navbar-toggler"
             type="button"
-            data-bs-toggle="collapse"
-            data-bs-target="#mainNavbar">
-
-            <span class="navbar-toggler-icon"></span>
-
-        </button>
-
-        <div class="collapse navbar-collapse" id="mainNavbar">
-
-            {% if request.user.is_authenticated %}
-
-                <ul class="navbar-nav ms-auto">
-
-                    <li class="nav-item">
-                        <a class="nav-link"
-                           href="{% url 'groups:my_groups' %}">
-                            My Groups
-                        </a>
-                    </li>
-
-                    <li class="nav-item">
-                        <a class="nav-link"
-                           href="{% url 'accounts:dashboard' %}">
-                            Dashboard
-                        </a>
-                    </li>
-
-                    <li class="nav-item">
-
-                        <form method="POST"
-                              action="{% url 'accounts:logout' %}">
-
-                            {% csrf_token %}
-
-                            <button class="btn btn-outline-light btn-sm mt-1">
-                                Logout
-                            </button>
-
-                        </form>
-
-                    </li>
-
-                </ul>
-
-            {% endif %}
-
-        </div>
+            class="btn-close"
+            data-bs-dismiss="offcanvas"
+            aria-label="Close navigation"
+        ></button>
 
     </div>
 
-</nav>
+    <div class="offcanvas-body">
+        {% include "components/sidebar_links.html" %}
+    </div>
+</div>

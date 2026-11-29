@@ -1,78 +1,91 @@
+
 {% extends "base.html" %}
+{% load crispy_forms_tags %}
 
 {% block title %}Create Ajo Group | Digital Ajo{% endblock %}
 
 {% block content %}
 
-<div class="row justify-content-center">
-    <div class="col-lg-8">
+<div class="form-page">
 
-        {% include "components/page_header.html" with title="Create an Ajo Group" description="Set up your savings group and choose how you want to get started." %}
+    {% include "components/page_header.html" with eyebrow="NEW GROUP" title="Create an Ajo group" description="Set up your savings group and choose how you want to get started." %}
 
-        <div class="card shadow-sm border-0">
-            <div class="card-body p-4 p-md-5">
+    <div class="form-page-layout">
 
-                <form method="POST">
-                    {% csrf_token %}
+        <div class="app-card form-main-card">
 
-                    {% if form.non_field_errors %}
-                        <div class="alert alert-danger">
-                            {{ form.non_field_errors }}
-                        </div>
-                    {% endif %}
-
-                    <h5 class="mb-3">Getting Started</h5>
-
-                    <div class="alert alert-info">
-                        <strong>Already running an Ajo?</strong>
-                        <p class="mb-0 small">
-                            You can bring an existing savings arrangement to Digital Ajo
-                            without restarting its rotation or losing its previous records.
-                        </p>
-                    </div>
-
-                    {% for field in form %}
-                        <div class="mb-4">
-
-                            <label class="form-label fw-semibold"
-                                   for="{{ field.id_for_label }}">
-                                {{ field.label }}
-                            </label>
-
-                            {{ field }}
-
-                            {% if field.help_text %}
-                                <div class="form-text">
-                                    {{ field.help_text }}
-                                </div>
-                            {% endif %}
-
-                            {% for error in field.errors %}
-                                <div class="text-danger small mt-1">
-                                    {{ error }}
-                                </div>
-                            {% endfor %}
-
-                        </div>
-                    {% endfor %}
-
-                    <div class="d-grid gap-2 mt-4">
-                        <button type="submit" class="btn btn-success btn-lg">
-                            Continue
-                        </button>
-
-                        <a href="{% url 'groups:my_groups' %}"
-                           class="btn btn-outline-secondary">
-                            Cancel
-                        </a>
-                    </div>
-
-                </form>
-
+            <div class="form-card-heading">
+                <span class="section-eyebrow">GROUP DETAILS</span>
+                <h2>Tell us about your group</h2>
+                <p>These details establish the initial terms of your group.</p>
             </div>
+
+            <div class="alert alert-info d-flex gap-3 align-items-start">
+                <span class="info-symbol" aria-hidden="true">i</span>
+                <div>
+                    <strong>Already running an Ajo?</strong>
+                    <p class="mb-0 mt-1">
+                        You can bring an existing savings arrangement to Digital Ajo.
+                        Its previous rounds and records can be set up separately.
+                    </p>
+                </div>
+            </div>
+
+            <form method="POST" novalidate>
+                {% csrf_token %}
+
+                {{ form|crispy }}
+
+                <div class="form-actions mt-4">
+                    <button type="submit" class="btn btn-brand">
+                        Continue
+                        <span aria-hidden="true">&rarr;</span>
+                    </button>
+
+                    <a href="{% url 'groups:my_groups' %}"
+                       class="btn btn-light">
+                        Cancel
+                    </a>
+                </div>
+            </form>
+
         </div>
 
+        <aside class="form-guidance-card">
+            <span class="section-eyebrow">BEFORE YOU CONTINUE</span>
+            <h3>Plan your group setup</h3>
+
+            <div class="guidance-item">
+                <span>01</span>
+                <div>
+                    <strong>Choose your contribution</strong>
+                    <p>Set the amount each participating member is expected to contribute.</p>
+                </div>
+            </div>
+
+            <div class="guidance-item">
+                <span>02</span>
+                <div>
+                    <strong>Set the frequency</strong>
+                    <p>Choose how often members contribute and payout turns occur.</p>
+                </div>
+            </div>
+
+            <div class="guidance-item">
+                <span>03</span>
+                <div>
+                    <strong>Choose your starting arrangement</strong>
+                    <p>Tell us whether this is a new group or an existing Ajo.</p>
+                </div>
+            </div>
+
+            <p class="guidance-footnote">
+                You can review your group information before sharing invitations.
+            </p>
+        </aside>
+
     </div>
+
 </div>
 
 {% endblock %}

@@ -1,0 +1,355 @@
+
+{% extends "base.html" %}
+
+{% block title %}{{ group.name }} | Digital Ajo{% endblock %}
+
+{% block content %}
+
+<section class="workspace-page">
+
+    <div class="workspace-breadcrumb">
+        <a href="{% url 'groups:my_groups' %}">← My Groups</a>
+        <span>/</span>
+        <span>{{ group.name }}</span>
+    </div>
+
+    <div class="group-workspace-heading">
+
+        <div class="group-workspace-identity">
+            <div class="group-workspace-avatar">
+                {{ group.name|first|upper }}
+            </div>
+
+            <div>
+                <span class="section-eyebrow">GROUP WORKSPACE</span>
+                <h1>{{ group.name }}</h1>
+                <div class="group-workspace-meta">
+                    <span>{{ group.get_frequency_display }}</span>
+                    <span>·</span>
+                    <span>₦{{ group.contribution_amount|floatformat:2 }} per member</span>
+                    <span>·</span>
+                    <span>{{ membership.get_role_display }}</span>
+                </div>
+            </div>
+        </div>
+
+        <span class="status-pill
+            {% if group.status == 'active' or group.status == 'open' %}
+                status-success
+            {% elif group.status == 'ready' %}
+                status-info
+            {% elif group.status == 'draft' %}
+                status-neutral
+            {% elif group.status == 'closed' or group.status == 'cancelled' %}
+                status-danger
+            {% else %}
+                status-neutral
+            {% endif %}">
+            {{ group.get_status_display }}
+        </span>
+
+    </div>
+
+    <nav class="group-workspace-nav"
+     aria-label="Group sections">
+
+    {% for tab in workspace_tabs %}
+        <a
+            href="{% url 'groups:group_workspace' group.id %}?tab={{ tab.id }}"
+            class="workspace-tab {% if active_tab == tab.id %}active{% endif %}"
+            {% if active_tab == tab.id %}aria-current="page"{% endif %}>
+
+            {{ tab.label }}
+
+            {% if tab.id == "members" and tab.count %}
+                <span class="nav-count">{{ tab.count }}</span>
+            {% endif %}
+        </a>
+    {% endfor %}
+
+    <span class="workspace-nav-disabled workspace-tab-disabled"
+          aria-disabled="true"
+          title="This feature is not available yet">
+        Contributions
+    </span>
+
+    <span class="workspace-nav-disabled workspace-tab-disabled"
+          aria-disabled="true"
+          title="This feature is not available yet">
+        Payouts
+    </span>
+
+    <span class="workspace-nav-disabled workspace-tab-disabled"
+          aria-disabled="true"
+          title="This feature is not available yet">
+        Activity
+    </span>
+
+</nav>
+
+    <div class="group-workspace-content">
+
+        <div class="group-workspace-main">
+
+    {% if is_owner and pending_member_count and active_tab == "overview" %}
+        <div class="workspace-notice workspace-notice-warning">
+            <div>
+                <strong>
+                    {{ pending_member_count }}
+                    membership request{{ pending_member_count|pluralize }} waiting
+                </strong>
+                <p>Review new requests to bring members into this group.</p>
+            </div>
+
+            <a href="{% url 'groups:group_workspace' group.id %}?tab=members"
+               class="btn btn-sm btn-outline-brand">
+                Review requests
+            </a>
+        </div>
+    {% endif %}
+
+    {% if active_tab == "overview" %}
+        {% include "groups/partials/overview_panel.html" %}
+
+    {% elif active_tab == "members" and is_owner %}
+        {% include "groups/partials/members_panel.html" %}
+
+    {% elif active_tab == "cycles" %}
+        {% include "groups/partials/cycles_panel.html" %}
+
+    {% elif active_tab == "settings" and is_owner %}
+        {% include "groups/partials/settings_panel.html" %}
+    {% endif %}
+
+</div>
+
+        <aside class="group-workspace-aside">
+            <aside class="form-guidance-card">
+
+            <span class="section-eyebrow">GROUP INFORMATION</span>
+
+            <h3>Keep your group details accurate</h3>
+
+            <p>
+                Make sure the contribution amount, frequency and member limit
+                reflect the agreement shared with your members.
+            </p>
+
+
+            <div class="detail-summary">
+
+                <span>Current group status</span>
+
+                <strong>{{ group.get_status_display }}</strong>
+
+            </div>
+
+
+            <div class="detail-summary">
+
+                <span>Created</span>
+
+                <strong>{{ group.created_at|date:"M d, Y" }}</strong>
+
+            </div>
+
+
+            <div class="detail-summary">
+
+                <span>Current contribution</span>
+
+                <strong>
+                    ₦{{ group.contribution_amount|floatformat:2 }}
+                </strong>
+
+            </div>
+
+        </aside>
+
+            <section class="workspace-aside-card">
+                <h2>Quick actions</h2>
+
+                {% comment %} {% if is_owner %}
+                    <a href="{% url 'groups:manage_members' group.id %}"
+                       class="workspace-action-link">
+                        <span class="workspace-action-icon">♧</span>
+                        <span>
+                            <strong>Manage members</strong>
+                            <small>Membership and requests</small>
+                        </span>
+                        <span aria-hidden="true">→</span>
+                    </a>
+
+                    <a href="{% url 'groups:cycle_overview' group.id %}"
+                       class="workspace-action-link">
+                        <span class="workspace-action-icon">↻</span>
+                        <span>
+                            <strong>Manage cycles</strong>
+                            <small>Rotations and cycle progress</small>
+                        </span>
+                        <span aria-hidden="true">→</span>
+                    </a>
+
+                    <a href="{% url 'groups:edit_group' group.id %}"
+                       class="workspace-action-link">
+                        <span class="workspace-action-icon">⚙</span>
+                        <span>
+                            <strong>Group settings</strong>
+                            <small>Details and group preferences</small>
+                        </span>
+                        <span aria-hidden="true">→</span>
+                    </a>
+                {% else %}
+                    <a href="{% url 'groups:cycle_overview' group.id %}"
+                       class="workspace-action-link">
+                        <span class="workspace-action-icon">↻</span>
+                        <span>
+                            <strong>View cycles</strong>
+                            <small>See your Ajo arrangements</small>
+                        </span>
+                        <span aria-hidden="true">→</span>
+                    </a>
+                {% endif %} {% endcomment %}
+
+
+{% if is_owner %}
+
+    <div class="workspace-management-actions">
+        <span class="section-eyebrow">GROUP CONTROLS</span>
+
+        {% if group.status == "draft" %}
+            <form method="POST" action="{% url 'groups:publish_group' group.id %}">
+                {% csrf_token %}
+                <button type="submit" class="btn btn-brand btn-sm w-100">
+                    Publish group
+                </button>
+            </form>
+
+            <button
+                type="button"
+                class="btn btn-outline-danger btn-sm w-100"
+                data-bs-toggle="modal"
+                data-bs-target="#deleteGroupModal">
+                Delete draft group
+            </button>
+
+        {% elif group.status == "open" %}
+            <form method="POST" action="{% url 'groups:close_group' group.id %}">
+                {% csrf_token %}
+                <button type="submit"
+                        class="btn btn-outline-danger btn-sm w-100">
+                    Close to new members
+                </button>
+            </form>
+
+        {% elif group.status == "closed" %}
+            <form method="POST" action="{% url 'groups:reopen_group' group.id %}">
+                {% csrf_token %}
+                <button type="submit" class="btn btn-outline-brand btn-sm w-100">
+                    Reopen group
+                </button>
+            </form>
+        {% endif %}
+
+        {% if group.status == "draft" or group.status == "open" %}
+            <form method="POST"
+                  action="{% url 'groups:toggle_invitation' group.id %}">
+                {% csrf_token %}
+                <button type="submit" class="btn btn-light btn-sm w-100">
+                    {% if group.invitation_active %}
+                        Deactivate invitation
+                    {% else %}
+                        Activate invitation
+                    {% endif %}
+                </button>
+            </form>
+        {% endif %}
+    </div>
+
+{% endif %}
+
+            </section>
+
+            {% if is_owner and group.status == "open" and group.invitation_active %}
+                {% url 'groups:invitation_detail' group.invitation_token as invitation_path %}
+
+                <section class="workspace-aside-card">
+                    <h2>Invite members</h2>
+                    <p>Share this link with people you want to invite.</p>
+
+                    <div class="input-group">
+                        <input
+                            type="text"
+                            id="workspaceInviteLink"
+                            class="form-control"
+                            value="{{ request.scheme }}://{{ request.get_host }}{{ invitation_path }}"
+                            readonly
+                            aria-label="Group invitation link"
+                        >
+                        <button type="button"
+                                class="btn btn-brand"
+                                data-copy-target="workspaceInviteLink">
+                            Copy
+                        </button>
+                    </div>
+                </section>
+            {% endif %}
+
+            <section class="workspace-aside-card workspace-security-note">
+                <span class="section-eyebrow">YOUR RECORDS</span>
+                <strong>Keep your Ajo transparent.</strong>
+                <p>
+                    Use the group workspace to follow membership,
+                    rotation and group activity in one place.
+                </p>
+            </section>
+
+        </aside>
+
+    </div>
+
+</section>
+
+{% if is_owner and group.status == "draft" %}
+<div class="modal fade" id="deleteGroupModal" tabindex="-1"
+     aria-labelledby="deleteGroupModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+
+            <div class="modal-header">
+                <h2 class="modal-title fs-5" id="deleteGroupModalLabel">
+                    Delete draft group?
+                </h2>
+                <button type="button" class="btn-close"
+                        data-bs-dismiss="modal"
+                        aria-label="Close"></button>
+            </div>
+
+            <div class="modal-body">
+                <p class="mb-0">
+                    This will permanently delete <strong>{{ group.name }}</strong>
+                    and its associated draft records. This action cannot be undone.
+                </p>
+            </div>
+
+            <div class="modal-footer">
+                <button type="button" class="btn btn-light"
+                        data-bs-dismiss="modal">
+                    Keep group
+                </button>
+
+                <form method="POST"
+                      action="{% url 'groups:delete_group' group.id %}">
+                    {% csrf_token %}
+                    <button type="submit" class="btn btn-danger">
+                        Delete group
+                    </button>
+                </form>
+            </div>
+
+        </div>
+    </div>
+</div>
+{% endif %}
+
+{% endblock %}

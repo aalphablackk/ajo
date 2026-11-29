@@ -5,11 +5,12 @@ from django.db import transaction
 from django.utils import timezone
 from django.urls import reverse
 from django.views.decorators.http import require_POST
-from .forms import AjoGroupForm, AjoCycleForm, AjoGroupCreationForm
+from .forms import AjoGroupForm, AjoCycleForm, AjoGroupCreationForm, ActivateNewCycleForm
 from .models import AjoGroup, GroupMembership, GroupMembershipHistory,AjoCycle,CycleParticipant
 from django.db.models import Count, Q
 import random
-
+from django.core.exceptions import ValidationError
+from .services import activate_new_cycle
 
 @login_required
 def create_group(request):
@@ -66,7 +67,7 @@ def create_group(request):
                     "Your new Ajo group and first cycle have been created successfully."
                 )
 
-            return redirect("groups:my_groups")
+            return redirect("groups:group_workspace", group_id=group.id)
 
     else:
         form = AjoGroupCreationForm()
@@ -91,6 +92,203 @@ def my_groups(request):
         "groups/my_groups.html",
         {"memberships": memberships}
     )
+
+
+@login_required
+def group_workspace(request, group_id):
+    group = get_object_or_404(AjoGroup, pk=group_id)
+
+    membership = get_object_or_404(
+        GroupMembership.objects.select_related("group", "user"),
+        group=group,
+        user=request.user,
+        status=GroupMembership.Status.APPROVED,
+    )
+
+    is_owner = membership.role == GroupMembership.Role.OWNER
+
+    # ---------------------------------------------------------
+    # MEMBERSHIP DATA
+    # ---------------------------------------------------------
+    approved_members = (
+        group.memberships
+        .filter(status=GroupMembership.Status.APPROVED)
+        .select_related("user")
+    )
+
+    pending_members = group.memberships.none()
+    rejected_members = group.memberships.none()
+    removed_members = group.memberships.none()
+    membership_history = GroupMembershipHistory.objects.none()
+
+    if is_owner:
+        pending_members = (
+            group.memberships
+            .filter(
+                role=GroupMembership.Role.MEMBER,
+                status=GroupMembership.Status.PENDING,
+            )
+            .select_related("user")
+        )
+
+        rejected_members = (
+            group.memberships
+            .filter(
+                role=GroupMembership.Role.MEMBER,
+                status=GroupMembership.Status.REJECTED,
+            )
+            .select_related("user", "reviewed_by")
+        )
+
+        removed_members = (
+            group.memberships
+            .filter(
+                role=GroupMembership.Role.MEMBER,
+                status=GroupMembership.Status.REMOVED,
+            )
+            .select_related("user", "removed_by")
+        )
+
+        membership_history = (
+            GroupMembershipHistory.objects
+            .filter(membership__group=group)
+            .select_related("membership__user", "performed_by")
+        )
+
+    approved_member_count = approved_members.count()
+    pending_member_count = pending_members.count()
+
+    # ---------------------------------------------------------
+    # CYCLE DATA
+    # ---------------------------------------------------------
+    cycles = group.cycles.all()
+
+    if not is_owner:
+        cycles = cycles.filter(
+            participants__membership=membership,
+            participants__status=CycleParticipant.Status.ACTIVE,
+        )
+
+    cycles = (
+        cycles
+        .annotate(
+            active_participant_count=Count(
+                "participants",
+                filter=Q(
+                    participants__status=CycleParticipant.Status.ACTIVE
+                ),
+                distinct=True,
+            )
+        )
+        .prefetch_related(
+            "participants__membership__user"
+        )
+        .order_by("-cycle_number")
+        .distinct()
+    )
+
+    latest_cycle = cycles.first()
+
+    # ---------------------------------------------------------
+    # WORKSPACE TABS
+    # ---------------------------------------------------------
+    active_tab = request.GET.get("tab", "overview")
+
+    allowed_tabs = {"overview", "cycles"}
+
+    if is_owner:
+        allowed_tabs.update({"members", "settings"})
+
+    if active_tab not in allowed_tabs:
+        active_tab = "overview"
+
+    workspace_tabs = [
+        {"id": "overview", "label": "Overview"},
+        {"id": "cycles", "label": "Cycles"},
+    ]
+
+    if is_owner:
+        workspace_tabs.insert(
+            1,
+            {
+                "id": "members",
+                "label": "Members",
+                "count": pending_member_count,
+            },
+        )
+        workspace_tabs.append(
+            {"id": "settings", "label": "Settings"}
+        )
+
+    # ---------------------------------------------------------
+    # SETTINGS FORM
+    # ---------------------------------------------------------
+    form = None
+
+    if is_owner:
+        if request.method == "POST" and request.POST.get("workspace_action") == "update_settings":
+            active_tab = "settings"
+
+            if group.status not in [
+                AjoGroup.Status.DRAFT,
+                AjoGroup.Status.OPEN,
+            ]:
+                messages.error(
+                    request,
+                    "This group can no longer be edited.",
+                )
+                return redirect(
+                    f"{reverse('groups:group_workspace', args=[group.id])}?tab=settings"
+                )
+
+            form = AjoGroupForm(
+                request.POST,
+                instance=group,
+            )
+
+            if form.is_valid():
+                form.save()
+
+                messages.success(
+                    request,
+                    "Your Ajo group has been updated.",
+                )
+
+                return redirect(
+                    f"{reverse('groups:group_workspace', args=[group.id])}?tab=settings"
+                )
+
+        elif active_tab == "settings":
+            form = AjoGroupForm(instance=group)
+
+    context = {
+        "group": group,
+        "membership": membership,
+        "is_owner": is_owner,
+        "approved_members": approved_members,
+        "pending_members": pending_members,
+        "rejected_members": rejected_members,
+        "removed_members": removed_members,
+        "membership_history": membership_history,
+        "approved_member_count": approved_member_count,
+        "pending_member_count": pending_member_count,
+        "available_slots": max(
+            group.max_members - approved_member_count,
+            0,
+        ),
+        "cycles": cycles,
+        "latest_cycle": latest_cycle,
+        "active_tab": active_tab,
+        "workspace_tabs": workspace_tabs,
+        "form": form,
+    }
+
+    return render(
+        request,
+        "groups/group_overview.html",
+        context,
+    )
+
 
 @login_required
 def cycle_overview(request, group_id):
@@ -166,7 +364,7 @@ def edit_group(request, group_id):
             request,
             "This group can no longer be edited."
         )
-        return redirect("groups:my_groups")
+        return redirect("groups:group_workspace", group_id=group.id)
 
     if request.method == "POST":
         form = AjoGroupForm(request.POST, instance=group)
@@ -179,7 +377,7 @@ def edit_group(request, group_id):
                 "Your Ajo group has been updated."
             )
 
-            return redirect("groups:my_groups")
+            return redirect("groups:group_workspace", group_id=group.id)
 
     else:
         form = AjoGroupForm(instance=group)
@@ -253,7 +451,7 @@ def toggle_invitation(request, group_id):
             request,
             "Invitation settings cannot be changed for this group."
         )
-        return redirect("groups:my_groups")
+        return redirect("groups:group_workspace", group_id=group.id)
 
     group.invitation_active = not group.invitation_active
     group.save(update_fields=["invitation_active"])
@@ -263,7 +461,7 @@ def toggle_invitation(request, group_id):
     else:
         messages.success(request, "Invitation link deactivated.")
 
-    return redirect("groups:my_groups")
+    return redirect("groups:group_workspace", group_id=group.id)
 
 @login_required
 @require_POST
@@ -280,7 +478,7 @@ def publish_group(request, group_id):
             request,
             "Only draft groups can be published."
         )
-        return redirect("groups:my_groups")
+        return redirect("groups:group_workspace", group_id=group.id)
 
     with transaction.atomic():
         group.status = AjoGroup.Status.OPEN
@@ -294,7 +492,7 @@ def publish_group(request, group_id):
         f"{group.name} is now open for membership requests."
     )
 
-    return redirect("groups:my_groups")
+    return redirect("groups:group_workspace", group_id=group.id)
 
 @login_required
 @require_POST
@@ -308,7 +506,7 @@ def close_group(request, group_id):
 
     if group.status != AjoGroup.Status.OPEN:
         messages.error(request, "Only open groups can be closed.")
-        return redirect("groups:my_groups")
+        return redirect("groups:group_workspace", group_id=group.id)
 
     group.status = AjoGroup.Status.CLOSED
     group.invitation_active = False
@@ -321,7 +519,7 @@ def close_group(request, group_id):
 
     messages.success(request, "Your group has been closed.")
 
-    return redirect("groups:my_groups")
+    return redirect("groups:group_workspace", group_id=group.id)
 
 @login_required
 @require_POST
@@ -335,7 +533,7 @@ def reopen_group(request, group_id):
 
     if group.status != AjoGroup.Status.CLOSED:
         messages.error(request, "Only closed groups can be reopened.")
-        return redirect("groups:my_groups")
+        return redirect("groups:group_workspace", group_id=group.id)
 
     group.status = AjoGroup.Status.OPEN
     group.invitation_active = True
@@ -348,7 +546,7 @@ def reopen_group(request, group_id):
 
     messages.success(request, "Your group is open again.")
 
-    return redirect("groups:my_groups")
+    return redirect("groups:group_workspace", group_id=group.id)
 
 @login_required
 @require_POST
@@ -376,7 +574,7 @@ def delete_group(request, group_id):
                 request,
                 "This group cannot be deleted because it has membership history."
             )
-            return redirect("groups:my_groups")
+            return redirect("groups:group_workspace", group_id=group.id)
 
         group_name = group.name
         group.delete()
@@ -619,7 +817,9 @@ def approve_member(request, group_id, membership_id):
                 f"{membership.user.full_name} has been approved."
             )
 
-    return redirect("groups:manage_members", group_id=group.id)
+    return redirect(
+    f"{reverse('groups:group_workspace', args=[group.id])}?tab=members"
+)
 
 
 @login_required
@@ -657,7 +857,9 @@ def reject_member(request, group_id, membership_id):
             f"{membership.user.full_name}'s request has been rejected."
         )
 
-    return redirect("groups:manage_members", group_id=group.id)
+    return redirect(
+    f"{reverse('groups:group_workspace', args=[group.id])}?tab=members"
+)
 
 @login_required
 @require_POST
@@ -691,7 +893,9 @@ def remove_member(request, group_id, membership_id):
                 request,
                 "Members cannot be removed after an Ajo cycle has started."
             )
-            return redirect("groups:manage_members", group_id=group.id)
+            return redirect(
+    f"{reverse('groups:group_workspace', args=[group.id])}?tab=members"
+)
 
         membership = get_object_or_404(
             GroupMembership.objects.select_for_update(),
@@ -777,7 +981,9 @@ def remove_member(request, group_id, membership_id):
             f"{member_name} has been removed from the group."
         )
 
-    return redirect("groups:manage_members", group_id=group.id)
+    return redirect(
+    f"{reverse('groups:group_workspace', args=[group.id])}?tab=members"
+)
 
 @login_required
 @require_POST
@@ -811,7 +1017,9 @@ def readd_member(request, group_id, membership_id):
                 request,
                 "Members cannot be re-added after an Ajo cycle has started."
             )
-            return redirect("groups:manage_members", group_id=group.id)
+            return redirect(
+    f"{reverse('groups:group_workspace', args=[group.id])}?tab=members"
+)
 
         membership = get_object_or_404(
             GroupMembership.objects.select_for_update(),
@@ -830,7 +1038,9 @@ def readd_member(request, group_id, membership_id):
                 request,
                 "Your group is full. You cannot re-add this member yet."
             )
-            return redirect("groups:manage_members", group_id=group.id)
+            return redirect(
+    f"{reverse('groups:group_workspace', args=[group.id])}?tab=members"
+)
 
         member_name = membership.user.full_name
 
@@ -911,7 +1121,9 @@ def readd_member(request, group_id, membership_id):
             f"{member_name} has been added back to the group."
         )
 
-    return redirect("groups:manage_members", group_id=group.id)
+    return redirect(
+    f"{reverse('groups:group_workspace', args=[group.id])}?tab=members"
+)
 
 @login_required
 def create_cycle(request, group_id):
@@ -1316,4 +1528,89 @@ def confirm_rotation(request, group_id, cycle_id):
     return redirect(
         "groups:cycle_overview",
         group_id=group.id
+    )
+
+@login_required
+def activate_cycle(request, group_id, cycle_id):
+    group = get_object_or_404(
+        AjoGroup,
+        id=group_id,
+        owner=request.user,
+    )
+
+    cycle = get_object_or_404(
+        AjoCycle,
+        id=cycle_id,
+        group=group,
+    )
+
+    # Only a new cycle with a confirmed rotation can be activated.
+    if (
+        cycle.onboarding_type != AjoCycle.OnboardingType.NEW
+        or cycle.status != AjoCycle.Status.READY
+        or not cycle.rotation_confirmed_at
+    ):
+        messages.error(
+            request,
+            "This cycle is not eligible for activation.",
+        )
+        return redirect(
+            "groups:cycle_overview",
+            group_id=group.id,
+        )
+
+    participants = (
+        CycleParticipant.objects
+        .filter(
+            cycle=cycle,
+            status=CycleParticipant.Status.ACTIVE,
+        )
+        .select_related("membership__user")
+        .order_by("payout_position")
+    )
+
+    if request.method == "POST":
+        form = ActivateNewCycleForm(request.POST)
+
+        if form.is_valid():
+            try:
+                activate_new_cycle(
+                    cycle_id=cycle.id,
+                    actor=request.user,
+                    first_payout_date=form.cleaned_data[
+                        "first_payout_date"
+                    ],
+                )
+
+            except ValidationError as exc:
+                for error in exc.messages:
+                    form.add_error(None, error)
+
+            else:
+                messages.success(
+                    request,
+                    f"Cycle {cycle.cycle_number} has been activated successfully.",
+                )
+
+                return redirect(
+                    "groups:cycle_overview",
+                    group_id=group.id,
+                )
+
+    else:
+        form = ActivateNewCycleForm(
+            initial={
+                "first_payout_date": cycle.start_date,
+            }
+        )
+
+    return render(
+        request,
+        "groups/activate_cycle.html",
+        {
+            "group": group,
+            "cycle": cycle,
+            "form": form,
+            "participants": participants,
+        },
     )

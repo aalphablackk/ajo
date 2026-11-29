@@ -1,5 +1,5 @@
 from decimal import Decimal
-
+from unittest.mock import patch
 from django.test import TestCase
 from django.contrib.auth import get_user_model
 from django.urls import reverse
@@ -17,11 +17,14 @@ from .models import (
     AjoRound,
     HistoricalContribution,
 )
+from datetime import date, timedelta
+from .services import activate_new_cycle
+from .scheduling import calculate_payout_dates
 from django.core.exceptions import ValidationError
 from .services import create_historical_import_batch
 from .services import create_historical_rounds
 from .services import create_historical_contribution
-
+from django.http import HttpResponse
 
 User = get_user_model()
 
@@ -171,10 +174,12 @@ class MembershipManagementTests(GroupTestBase):
             self.owner
         )
 
-        self.assertRedirects(
-            response,
-            reverse("groups:manage_members", args=[self.group.id])
+        expected_url = (
+            f"{reverse('groups:group_workspace', args=[self.group.id])}"
+            "?tab=members"
         )
+
+        self.assertRedirects(response, expected_url)
 
         participant = CycleParticipant.objects.get(
             cycle=self.cycle,
@@ -1716,3 +1721,590 @@ class HistoricalContributionServiceTests(GroupTestBase):
             HistoricalContribution.objects.count(),
             0,
         )
+
+
+class PayoutSchedulingTests(TestCase):
+
+    def test_daily_schedule(self):
+        dates = calculate_payout_dates(
+            start_date=date(2027, 1, 1),
+            frequency=AjoGroup.Frequency.DAILY,
+            number_of_rounds=3,
+        )
+
+        self.assertEqual(
+            dates,
+            [
+                date(2027, 1, 1),
+                date(2027, 1, 2),
+                date(2027, 1, 3),
+            ],
+        )
+
+    def test_weekly_schedule(self):
+        dates = calculate_payout_dates(
+            start_date=date(2027, 1, 1),
+            frequency=AjoGroup.Frequency.WEEKLY,
+            number_of_rounds=3,
+        )
+
+        self.assertEqual(
+            dates,
+            [
+                date(2027, 1, 1),
+                date(2027, 1, 8),
+                date(2027, 1, 15),
+            ],
+        )
+
+    def test_biweekly_schedule(self):
+        dates = calculate_payout_dates(
+            start_date=date(2027, 1, 1),
+            frequency=AjoGroup.Frequency.BIWEEKLY,
+            number_of_rounds=3,
+        )
+
+        self.assertEqual(
+            dates,
+            [
+                date(2027, 1, 1),
+                date(2027, 1, 15),
+                date(2027, 1, 29),
+            ],
+        )
+
+    def test_monthly_schedule_preserves_original_day(self):
+        dates = calculate_payout_dates(
+            start_date=date(2027, 1, 31),
+            frequency=AjoGroup.Frequency.MONTHLY,
+            number_of_rounds=3,
+        )
+
+        self.assertEqual(
+            dates,
+            [
+                date(2027, 1, 31),
+                date(2027, 2, 28),
+                date(2027, 3, 31),
+            ],
+        )
+
+    def test_monthly_schedule_handles_leap_year(self):
+        dates = calculate_payout_dates(
+            start_date=date(2028, 1, 31),
+            frequency=AjoGroup.Frequency.MONTHLY,
+            number_of_rounds=3,
+        )
+
+        self.assertEqual(
+            dates,
+            [
+                date(2028, 1, 31),
+                date(2028, 2, 29),
+                date(2028, 3, 31),
+            ],
+        )
+
+    def test_monthly_schedule_crosses_year_boundary(self):
+        dates = calculate_payout_dates(
+            start_date=date(2027, 11, 30),
+            frequency=AjoGroup.Frequency.MONTHLY,
+            number_of_rounds=4,
+        )
+
+        self.assertEqual(
+            dates,
+            [
+                date(2027, 11, 30),
+                date(2027, 12, 30),
+                date(2028, 1, 30),
+                date(2028, 2, 29),
+            ],
+        )
+
+    def test_rejects_zero_rounds(self):
+        with self.assertRaises(ValidationError):
+            calculate_payout_dates(
+                start_date=date(2027, 1, 1),
+                frequency=AjoGroup.Frequency.WEEKLY,
+                number_of_rounds=0,
+            )
+
+    def test_rejects_unsupported_frequency(self):
+        with self.assertRaises(ValidationError):
+            calculate_payout_dates(
+                start_date=date(2027, 1, 1),
+                frequency="yearly",
+                number_of_rounds=3,
+            )
+
+
+class NewCycleActivationTests(GroupTestBase):
+
+    def setUp(self):
+        super().setUp()
+
+        # Approve the second member and add them to this cycle.
+        self.member_membership.status = GroupMembership.Status.APPROVED
+        self.member_membership.reviewed_by = self.owner
+        self.member_membership.reviewed_at = timezone.now()
+        self.member_membership.save()
+
+        self.second_participant = CycleParticipant.objects.create(
+            cycle=self.cycle,
+            membership=self.member_membership,
+            status=CycleParticipant.Status.ACTIVE,
+            payout_position=2,
+        )
+
+        owner_participant = CycleParticipant.objects.get(
+            cycle=self.cycle,
+            membership=self.owner_membership,
+        )
+        owner_participant.payout_position = 1
+        owner_participant.save(update_fields=["payout_position"])
+
+        self.cycle.status = AjoCycle.Status.READY
+        self.cycle.rotation_confirmed_at = timezone.now()
+        self.cycle.rotation_confirmed_by = self.owner
+        self.cycle.save(update_fields=[
+            "status",
+            "rotation_confirmed_at",
+            "rotation_confirmed_by",
+            "updated_at",
+        ])
+
+        self.first_payout_date = timezone.localdate() + timedelta(days=1)
+
+    def activate(self, **overrides):
+        data = {
+            "cycle_id": self.cycle.id,
+            "actor": self.owner,
+            "first_payout_date": self.first_payout_date,
+        }
+        data.update(overrides)
+        return activate_new_cycle(**data)
+
+    def test_activates_cycle_and_creates_platform_rounds(self):
+        rounds = self.activate()
+
+        self.cycle.refresh_from_db()
+
+        self.assertEqual(self.cycle.status, AjoCycle.Status.ACTIVE)
+        self.assertEqual(self.cycle.start_date, self.first_payout_date)
+        self.assertEqual(len(rounds), 2)
+
+        first_round = rounds[0]
+        second_round = rounds[1]
+
+        self.assertEqual(first_round.round_number, 1)
+        self.assertEqual(first_round.participant.payout_position, 1)
+        self.assertEqual(first_round.status, AjoRound.Status.ACTIVE)
+
+        self.assertEqual(second_round.round_number, 2)
+        self.assertEqual(second_round.participant.payout_position, 2)
+        self.assertEqual(second_round.status, AjoRound.Status.UPCOMING)
+
+        for ajo_round in rounds:
+            self.assertEqual(
+                ajo_round.record_source,
+                AjoRound.RecordSource.PLATFORM,
+            )
+            self.assertIsNone(ajo_round.payout_date)
+
+    def test_rejects_non_owner(self):
+        with self.assertRaises(ValidationError):
+            self.activate(actor=self.other_user)
+
+        self.cycle.refresh_from_db()
+        self.assertEqual(self.cycle.status, AjoCycle.Status.READY)
+        self.assertEqual(self.cycle.rounds.count(), 0)
+
+    def test_rejects_cycle_that_is_not_ready(self):
+        self.cycle.status = AjoCycle.Status.SETUP
+        self.cycle.save(update_fields=["status"])
+
+        with self.assertRaises(ValidationError):
+            self.activate()
+
+        self.assertEqual(self.cycle.rounds.count(), 0)
+
+    def test_rejects_unconfirmed_rotation(self):
+        self.cycle.rotation_confirmed_at = None
+        self.cycle.rotation_confirmed_by = None
+        self.cycle.save(update_fields=[
+            "rotation_confirmed_at",
+            "rotation_confirmed_by",
+        ])
+
+        with self.assertRaises(ValidationError):
+            self.activate()
+
+        self.assertEqual(self.cycle.rounds.count(), 0)
+
+    def test_rejects_past_first_payout_date(self):
+        past_date = timezone.localdate() - timedelta(days=1)
+
+        with self.assertRaises(ValidationError):
+            self.activate(first_payout_date=past_date)
+
+        self.assertEqual(self.cycle.rounds.count(), 0)
+
+    def test_rejects_unapproved_participant_membership(self):
+        self.member_membership.status = GroupMembership.Status.PENDING
+        self.member_membership.save(update_fields=["status"])
+
+        with self.assertRaises(ValidationError):
+            self.activate()
+
+        self.assertEqual(self.cycle.rounds.count(), 0)
+
+    def test_rejects_non_consecutive_positions(self):
+        self.second_participant.payout_position = 3
+        self.second_participant.save(update_fields=["payout_position"])
+
+        with self.assertRaises(ValidationError):
+            self.activate()
+
+        self.assertEqual(self.cycle.rounds.count(), 0)
+
+    def test_rejects_historical_cycle(self):
+        self.cycle.onboarding_type = AjoCycle.OnboardingType.EXISTING
+        self.cycle.save(update_fields=["onboarding_type"])
+
+        with self.assertRaises(ValidationError):
+            self.activate()
+
+        self.assertEqual(self.cycle.rounds.count(), 0)
+
+    def test_round_creation_failure_rolls_back_activation(self):
+        original_start_date = self.cycle.start_date
+        original_save = AjoRound.save
+        save_calls = 0
+
+        def fail_on_second_save(round_instance, *args, **kwargs):
+            nonlocal save_calls
+            save_calls += 1
+
+            if save_calls == 2:
+                raise RuntimeError("Simulated round creation failure.")
+
+            return original_save(round_instance, *args, **kwargs)
+
+        with patch.object(
+            AjoRound,
+            "save",
+            autospec=True,
+            side_effect=fail_on_second_save,
+        ):
+            with self.assertRaises(RuntimeError):
+                self.activate()
+
+        self.cycle.refresh_from_db()
+
+        self.assertEqual(save_calls, 2)
+        self.assertEqual(self.cycle.status, AjoCycle.Status.READY)
+        self.assertEqual(self.cycle.start_date, original_start_date)
+        self.assertEqual(self.cycle.rounds.count(), 0)
+
+    def test_rejects_duplicate_activation(self):
+        self.activate()
+
+        with self.assertRaises(ValidationError):
+            self.activate()
+
+        self.assertEqual(self.cycle.rounds.count(), 2)
+
+    def test_rejects_participant_from_another_group(self):
+        other_group = AjoGroup.objects.create(
+            owner=self.other_user,
+            name="Another Ajo Group",
+            contribution_amount=Decimal("10000.00"),
+            frequency=AjoGroup.Frequency.MONTHLY,
+            max_members=3,
+            payout_method=AjoGroup.PayoutMethod.MANUAL,
+            status=AjoGroup.Status.OPEN,
+        )
+
+        foreign_membership = GroupMembership.objects.create(
+            group=other_group,
+            user=self.other_user,
+            role=GroupMembership.Role.OWNER,
+            status=GroupMembership.Status.APPROVED,
+            reviewed_by=self.other_user,
+            reviewed_at=timezone.now(),
+        )
+
+        CycleParticipant.objects.create(
+            cycle=self.cycle,
+            membership=foreign_membership,
+            status=CycleParticipant.Status.ACTIVE,
+            payout_position=3,
+        )
+
+        with self.assertRaises(ValidationError):
+            self.activate()
+
+        self.cycle.refresh_from_db()
+        self.assertEqual(self.cycle.status, AjoCycle.Status.READY)
+        self.assertEqual(self.cycle.rounds.count(), 0)
+
+
+    def test_rejects_fewer_than_two_active_participants(self):
+        self.second_participant.status = CycleParticipant.Status.WITHDRAWN
+        self.second_participant.payout_position = None
+        self.second_participant.save(
+            update_fields=["status", "payout_position"]
+        )
+
+        with self.assertRaises(ValidationError):
+            self.activate()
+
+        self.cycle.refresh_from_db()
+        self.assertEqual(self.cycle.status, AjoCycle.Status.READY)
+        self.assertEqual(self.cycle.rounds.count(), 0)
+
+
+    def test_rejects_invalid_first_payout_date_values(self):
+        invalid_values = [
+            None,
+            timezone.now(),
+            "not-a-date",
+        ]
+
+        for invalid_value in invalid_values:
+            with self.subTest(value=invalid_value):
+                with self.assertRaises(ValidationError):
+                    self.activate(first_payout_date=invalid_value)
+
+                self.cycle.refresh_from_db()
+                self.assertEqual(self.cycle.status, AjoCycle.Status.READY)
+                self.assertEqual(self.cycle.rounds.count(), 0)
+
+
+    def test_existing_rounds_prevent_activation_without_changing_cycle(self):
+        original_start_date = self.cycle.start_date
+
+        AjoRound.objects.create(
+            cycle=self.cycle,
+            round_number=1,
+            participant=CycleParticipant.objects.get(
+                cycle=self.cycle,
+                membership=self.owner_membership,
+            ),
+            record_source=AjoRound.RecordSource.PLATFORM,
+            scheduled_date=self.first_payout_date,
+            status=AjoRound.Status.UPCOMING,
+        )
+
+        with self.assertRaises(ValidationError):
+            self.activate()
+
+        self.cycle.refresh_from_db()
+
+        self.assertEqual(self.cycle.status, AjoCycle.Status.READY)
+        self.assertEqual(self.cycle.start_date, original_start_date)
+        self.assertEqual(self.cycle.rounds.count(), 1)
+
+
+class ActivateCycleViewTests(GroupTestBase):
+
+    def setUp(self):
+        super().setUp()
+
+        # Approve the second member.
+        self.member_membership.status = GroupMembership.Status.APPROVED
+        self.member_membership.reviewed_by = self.owner
+        self.member_membership.reviewed_at = timezone.now()
+        self.member_membership.save()
+
+        # Add the second cycle participant.
+        self.second_participant = CycleParticipant.objects.create(
+            cycle=self.cycle,
+            membership=self.member_membership,
+            status=CycleParticipant.Status.ACTIVE,
+            payout_position=2,
+        )
+
+        # Assign the owner's payout position.
+        owner_participant = CycleParticipant.objects.get(
+            cycle=self.cycle,
+            membership=self.owner_membership,
+        )
+        owner_participant.payout_position = 1
+        owner_participant.save(update_fields=["payout_position"])
+
+        # Prepare a confirmed, ready new cycle.
+        self.cycle.status = AjoCycle.Status.READY
+        self.cycle.rotation_confirmed_at = timezone.now()
+        self.cycle.rotation_confirmed_by = self.owner
+        self.cycle.save(update_fields=[
+            "status",
+            "rotation_confirmed_at",
+            "rotation_confirmed_by",
+            "updated_at",
+        ])
+
+        self.first_payout_date = timezone.localdate() + timedelta(days=1)
+
+        self.activation_url = reverse(
+            "groups:activate_cycle",
+            args=[self.group.id, self.cycle.id],
+        )
+
+    def test_non_owner_cannot_access_activation_page(self):
+        self.client.force_login(self.member)
+
+        response = self.client.get(self.activation_url)
+
+        self.assertEqual(response.status_code, 404)
+
+    def test_owner_can_view_activation_page(self):
+        with patch(
+            "groups.views.render",
+            return_value=HttpResponse("Activation page"),
+        ) as mock_render:
+
+            response = self.client.get(self.activation_url)
+
+        self.assertEqual(response.status_code, 200)
+
+        mock_render.assert_called_once()
+
+        args = mock_render.call_args.args
+
+        self.assertEqual(
+            args[1],
+            "groups/activate_cycle.html",
+        )
+
+        context = args[2]
+
+        self.assertEqual(context["group"], self.group)
+        self.assertEqual(context["cycle"], self.cycle)
+        self.assertIn("form", context)
+        self.assertIn("participants", context)
+
+    def test_invalid_date_form_does_not_activate_cycle(self):
+        with patch(
+            "groups.views.render",
+            return_value=HttpResponse("Activation page"),
+        ) as mock_render, patch(
+            "groups.views.activate_new_cycle"
+        ) as mock_activate:
+
+            response = self.client.post(
+                self.activation_url,
+                {"first_payout_date": ""},
+            )
+
+        self.assertEqual(response.status_code, 200)
+        mock_activate.assert_not_called()
+
+        form = mock_render.call_args.args[2]["form"]
+
+        self.assertTrue(form.errors)
+        self.assertIn("first_payout_date", form.errors)
+
+        self.cycle.refresh_from_db()
+
+        self.assertEqual(
+            self.cycle.status,
+            AjoCycle.Status.READY,
+        )
+        self.assertEqual(self.cycle.rounds.count(), 0)
+
+    def test_owner_can_activate_cycle_with_valid_date(self):
+        with patch(
+            "groups.views.activate_new_cycle",
+            return_value=[],
+        ) as mock_activate:
+
+            response = self.client.post(
+                self.activation_url,
+                {
+                    "first_payout_date": (
+                        self.first_payout_date.isoformat()
+                    ),
+                },
+            )
+
+        self.assertEqual(response.status_code, 302)
+
+        self.assertRedirects(
+            response,
+            reverse(
+                "groups:cycle_overview",
+                args=[self.group.id],
+            ),
+        )
+
+        mock_activate.assert_called_once()
+
+        kwargs = mock_activate.call_args.kwargs
+
+        self.assertEqual(kwargs["cycle_id"], self.cycle.id)
+        self.assertEqual(kwargs["actor"], self.owner)
+        self.assertEqual(
+            kwargs["first_payout_date"],
+            self.first_payout_date,
+        )
+
+    def test_service_validation_error_is_returned_to_owner(self):
+        with patch(
+            "groups.views.render",
+            return_value=HttpResponse("Activation page"),
+        ) as mock_render, patch(
+            "groups.views.activate_new_cycle",
+            side_effect=ValidationError(
+                "The payout rotation is no longer valid."
+            ),
+        ):
+
+            response = self.client.post(
+                self.activation_url,
+                {
+                    "first_payout_date": (
+                        self.first_payout_date.isoformat()
+                    ),
+                },
+            )
+
+        self.assertEqual(response.status_code, 200)
+
+        form = mock_render.call_args.args[2]["form"]
+
+        self.assertIn(
+            "The payout rotation is no longer valid.",
+            form.non_field_errors(),
+        )
+
+        self.cycle.refresh_from_db()
+
+        self.assertEqual(
+            self.cycle.status,
+            AjoCycle.Status.READY,
+        )
+        self.assertEqual(self.cycle.rounds.count(), 0)
+
+    def test_ineligible_cycle_cannot_be_activated(self):
+        self.cycle.status = AjoCycle.Status.SETUP
+        self.cycle.save(update_fields=["status"])
+
+        with patch(
+            "groups.views.activate_new_cycle"
+        ) as mock_activate:
+
+            response = self.client.get(self.activation_url)
+
+        self.assertEqual(response.status_code, 302)
+
+        self.assertRedirects(
+            response,
+            reverse(
+                "groups:cycle_overview",
+                args=[self.group.id],
+            ),
+        )
+
+        mock_activate.assert_not_called()

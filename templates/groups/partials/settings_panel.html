@@ -1,0 +1,39 @@
+{% load crispy_forms_tags %}
+
+<div class="form-page">
+    <div class="app-card form-main-card">
+
+        <div class="form-card-heading">
+            <span class="section-eyebrow">EDITING GROUP</span>
+
+            <h2>{{ group.name }}</h2>
+
+            <p>
+                Changes will be saved to this group's information.
+            </p>
+        </div>
+
+        <form method="POST"
+              action="{% url 'groups:group_workspace' group.id %}?tab=settings"
+              class="workspace-settings-form"
+              novalidate>
+
+            {% csrf_token %}
+            <input type="hidden" name="workspace_action" value="update_settings">
+
+            {{ form|crispy }}
+
+            <div class="form-actions mt-4">
+                <button type="submit" class="btn btn-brand">
+                    Save changes
+                </button>
+
+                <a href="{% url 'groups:group_workspace' group.id %}"
+                   class="btn btn-light">
+                    Cancel
+                </a>
+            </div>
+
+        </form>
+    </div>
+</div>

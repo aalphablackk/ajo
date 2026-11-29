@@ -1,54 +1,71 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Edit Ajo Group | Digital Ajo</title>
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/css/bootstrap.min.css" rel="stylesheet">
-</head>
-<body class="bg-light">
 
-<div class="container py-5">
-    <div class="row justify-content-center">
-        <div class="col-lg-7">
+{% extends "base.html" %}
+{% load crispy_forms_tags %}
 
-            <div class="card border-0 shadow-sm">
-                <div class="card-body p-4">
+{% block title %}Edit {{ group.name }} | Digital Ajo{% endblock %}
 
-                    <h2>Edit {{ group.name }}</h2>
-                    <p class="text-muted">Update your group information.</p>
+{% block content %}
 
-                    <form method="POST">
-                        {% csrf_token %}
+<div class="form-page">
 
-                        {% for field in form %}
-                            <div class="mb-3">
-                                <label class="form-label">
-                                    {{ field.label }}
-                                </label>
+    {% include "components/page_header.html" with eyebrow="GROUP SETTINGS" title="Edit group details" description="Update the information for this Ajo group." %}
 
-                                {{ field }}
+    <div class="form-page-layout">
 
-                                {% for error in field.errors %}
-                                    <div class="text-danger small">
-                                        {{ error }}
-                                    </div>
-                                {% endfor %}
-                            </div>
-                        {% endfor %}
+        <div class="app-card form-main-card">
 
-                        <button class="btn btn-success w-100" type="submit">
-                            Save Changes
-                        </button>
-
-                    </form>
-
-                </div>
+            <div class="form-card-heading">
+                <span class="section-eyebrow">EDITING GROUP</span>
+                <h2>{{ group.name }}</h2>
+                <p>Changes will be saved to this group's information.</p>
             </div>
 
+            <form method="POST" novalidate>
+                {% csrf_token %}
+
+                {{ form|crispy }}
+
+                <div class="form-actions mt-4">
+                    <button type="submit" class="btn btn-brand">
+                        Save changes
+                    </button>
+
+                    <a href="{% url 'groups:group_workspace' group.id %}"
+   class="btn btn-light">
+    Cancel
+</a>
+                </div>
+            </form>
+
         </div>
+
+        <aside class="form-guidance-card">
+            <span class="section-eyebrow">GROUP INFORMATION</span>
+            <h3>Keep your group details accurate</h3>
+
+            <p>
+                Make sure the contribution amount, frequency and member limit
+                reflect the agreement shared with your members.
+            </p>
+
+            <div class="detail-summary">
+                <span>Current group status</span>
+                <strong>{{ group.get_status_display }}</strong>
+            </div>
+
+            <div class="detail-summary">
+                <span>Created</span>
+                <strong>{{ group.created_at|date:"M d, Y" }}</strong>
+            </div>
+
+            <div class="detail-summary">
+                <span>Current contribution</span>
+                <strong>₦{{ group.contribution_amount|floatformat:2 }}</strong>
+            </div>
+        </aside>
+
     </div>
+
 </div>
 
-</body>
-</html>
+{% endblock %}
