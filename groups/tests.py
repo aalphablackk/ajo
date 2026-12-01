@@ -16,15 +16,31 @@ from .models import (
     HistoricalRecordReviewEvent,
     AjoRound,
     HistoricalContribution,
+    GroupPaymentDetails,
+    GroupPaymentDetailsHistory,
+    GroupNotification,
+    ContributionSubmission,
+    ContributionReviewEvent
 )
 from datetime import date, timedelta
-from .services import activate_new_cycle
+from .services import (
+    activate_new_cycle,
+    update_group_payment_details,
+    notify_group_members,
+    notify_cycle_participants,
+    submit_contribution,
+    verify_contribution_submission,
+    reject_contribution_submission,
+)
 from .scheduling import calculate_payout_dates
 from django.core.exceptions import ValidationError
 from .services import create_historical_import_batch
 from .services import create_historical_rounds
 from .services import create_historical_contribution
 from django.http import HttpResponse
+from django.core.files.uploadedfile import SimpleUploadedFile
+from .forms import ContributionSubmissionForm
+
 
 User = get_user_model()
 
@@ -198,7 +214,6 @@ class MembershipManagementTests(GroupTestBase):
                 args=[self.group.id, self.member_membership.id]
             )
         )
-
         self.member_membership.refresh_from_db()
 
         self.assertEqual(
@@ -770,6 +785,16 @@ class CycleCreationTests(GroupTestBase):
             2
         )
 
+        self.assertEqual(
+            GroupNotification.objects.filter(
+                group=self.group,
+                notification_type=(
+                    GroupNotification.NotificationType.CYCLE_CREATED
+                ),
+            ).count(),
+            2,
+        )
+
     def test_cycle_number_increments_automatically(self):
 
         self.cycle.cycle_number = 3
@@ -1044,6 +1069,16 @@ class RotationManagementTests(GroupTestBase):
         self.assertEqual(
             self.cycle.rotation_confirmed_by,
             self.owner,
+        )
+
+        self.assertEqual(
+            GroupNotification.objects.filter(
+                group=self.group,
+                notification_type=(
+                    GroupNotification.NotificationType.ROTATION_CONFIRMED
+                ),
+            ).count(),
+            2,
         )
 
     def test_cannot_confirm_rotation_without_positions(self):
@@ -1911,6 +1946,15 @@ class NewCycleActivationTests(GroupTestBase):
                 AjoRound.RecordSource.PLATFORM,
             )
             self.assertIsNone(ajo_round.payout_date)
+        self.assertEqual(
+                GroupNotification.objects.filter(
+                    group=self.group,
+                    notification_type=(
+                        GroupNotification.NotificationType.CYCLE_ACTIVATED
+                    ),
+                ).count(),
+                2,
+            )
 
     def test_rejects_non_owner(self):
         with self.assertRaises(ValidationError):
@@ -2308,3 +2352,1573 @@ class ActivateCycleViewTests(GroupTestBase):
         )
 
         mock_activate.assert_not_called()
+
+class GroupPaymentDetailsServiceTests(GroupTestBase):
+
+    def setUp(self):
+        super().setUp()
+
+        self.valid_details = {
+            "bank_name": "Access Bank",
+            "account_name": "Group Owner",
+            "account_number": "0123456789",
+            "reason": "Initial contribution account setup",
+        }
+
+    def test_owner_can_create_group_payment_details(self):
+        details = update_group_payment_details(
+            group_id=self.group.id,
+            actor=self.owner,
+            **self.valid_details,
+        )
+
+        self.assertEqual(details.group, self.group)
+        self.assertEqual(details.version, 1)
+        self.assertEqual(details.bank_name, "Access Bank")
+
+        self.assertEqual(
+            GroupPaymentDetailsHistory.objects.filter(
+                group=self.group
+            ).count(),
+            1,
+        )
+
+    def test_initial_setup_notifies_approved_members_only(self):
+        self.member_membership.status = GroupMembership.Status.APPROVED
+        self.member_membership.save(update_fields=["status"])
+
+        update_group_payment_details(
+            group_id=self.group.id,
+            actor=self.owner,
+            **self.valid_details,
+        )
+
+        notifications = GroupNotification.objects.filter(
+            group=self.group
+        )
+
+        self.assertEqual(notifications.count(), 2)
+
+        self.assertSetEqual(
+            set(notifications.values_list("recipient_id", flat=True)),
+            {self.owner.id, self.member.id},
+        )
+
+        self.assertFalse(
+            notifications.filter(
+                message__contains="0123456789"
+            ).exists()
+        )
+
+    def test_non_owner_cannot_change_payment_details(self):
+        with self.assertRaises(ValidationError):
+            update_group_payment_details(
+                group_id=self.group.id,
+                actor=self.other_user,
+                **self.valid_details,
+            )
+
+        self.assertFalse(
+            GroupPaymentDetails.objects.filter(
+                group=self.group
+            ).exists()
+        )
+
+    def test_payment_details_update_creates_new_history_version(self):
+        details = update_group_payment_details(
+            group_id=self.group.id,
+            actor=self.owner,
+            **self.valid_details,
+        )
+
+        updated_details = {
+            "bank_name": "GTBank",
+            "account_name": "Updated Group Owner",
+            "account_number": "9876543210",
+            "reason": "The group changed its contribution account",
+        }
+
+        details = update_group_payment_details(
+            group_id=self.group.id,
+            actor=self.owner,
+            **updated_details,
+        )
+
+        self.assertEqual(details.version, 2)
+        self.assertEqual(details.bank_name, "GTBank")
+
+        history = GroupPaymentDetailsHistory.objects.filter(
+            group=self.group
+        ).order_by("version")
+
+        self.assertEqual(history.count(), 2)
+        self.assertEqual(history.first().version, 1)
+        self.assertEqual(history.last().version, 2)
+        self.assertEqual(
+            history.last().old_account_number,
+            "0123456789",
+        )
+
+    def test_invalid_account_number_is_rejected(self):
+        invalid_details = {
+            **self.valid_details,
+            "account_number": "12345",
+        }
+
+        with self.assertRaises(ValidationError):
+            update_group_payment_details(
+                group_id=self.group.id,
+                actor=self.owner,
+                **invalid_details,
+            )
+
+        self.assertFalse(
+            GroupPaymentDetails.objects.filter(
+                group=self.group
+            ).exists()
+        )
+
+    def test_change_reason_is_required(self):
+        invalid_details = {
+            **self.valid_details,
+            "reason": "   ",
+        }
+
+        with self.assertRaises(ValidationError):
+            update_group_payment_details(
+                group_id=self.group.id,
+                actor=self.owner,
+                **invalid_details,
+            )
+
+    def test_identical_details_do_not_create_another_version(self):
+        update_group_payment_details(
+            group_id=self.group.id,
+            actor=self.owner,
+            **self.valid_details,
+        )
+
+        with self.assertRaises(ValidationError):
+            update_group_payment_details(
+                group_id=self.group.id,
+                actor=self.owner,
+                **self.valid_details,
+            )
+
+        self.assertEqual(
+            GroupPaymentDetailsHistory.objects.filter(
+                group=self.group
+            ).count(),
+            1,
+        )
+
+
+class NotificationCentreTests(GroupTestBase):
+
+    def create_notification(self, recipient, is_read=False):
+        return GroupNotification.objects.create(
+            group=self.group,
+            recipient=recipient,
+            actor=self.owner,
+            notification_type=(
+                GroupNotification.NotificationType.PAYMENT_DETAILS_UPDATED
+            ),
+            title="Group payment details updated",
+            message="The group contribution bank details have been updated.",
+            is_read=is_read,
+            read_at=timezone.now() if is_read else None,
+        )
+
+    def test_notification_list_shows_only_current_users_notifications(self):
+        owner_notification = self.create_notification(self.owner)
+        self.create_notification(self.member)
+
+        response = self.client.get(
+            reverse("groups:notification_list")
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, owner_notification.title)
+        self.assertEqual(
+            list(response.context["notifications"]),
+            [owner_notification],
+        )
+
+    def test_mark_all_as_read_updates_only_current_users_notifications(self):
+        owner_unread = self.create_notification(self.owner)
+        member_unread = self.create_notification(self.member)
+
+        response = self.client.post(
+            reverse("groups:mark_all_notifications_read")
+        )
+
+        self.assertRedirects(
+            response,
+            reverse("groups:notification_list"),
+        )
+
+        owner_unread.refresh_from_db()
+        member_unread.refresh_from_db()
+
+        self.assertTrue(owner_unread.is_read)
+        self.assertIsNotNone(owner_unread.read_at)
+
+        self.assertFalse(member_unread.is_read)
+        self.assertIsNone(member_unread.read_at)
+
+    def test_mark_all_as_read_does_not_change_already_read_notifications(self):
+        notification = self.create_notification(
+            self.owner,
+            is_read=True,
+        )
+        original_read_at = notification.read_at
+
+        self.client.post(
+            reverse("groups:mark_all_notifications_read")
+        )
+
+        notification.refresh_from_db()
+
+        self.assertTrue(notification.is_read)
+        self.assertEqual(notification.read_at, original_read_at)
+
+    def test_mark_all_as_read_rejects_get_requests(self):
+        response = self.client.get(
+            reverse("groups:mark_all_notifications_read")
+        )
+
+        self.assertEqual(response.status_code, 405)
+
+    def test_user_cannot_mark_another_users_notification_as_read(self):
+        notification = self.create_notification(self.member)
+
+        response = self.client.post(
+            reverse(
+                "groups:mark_notification_read",
+                args=[notification.id],
+            )
+        )
+
+        self.assertEqual(response.status_code, 404)
+
+        notification.refresh_from_db()
+        self.assertFalse(notification.is_read)
+
+    def test_notification_list_unread_count_is_correct(self):
+        self.create_notification(self.owner)
+        self.create_notification(self.owner)
+        self.create_notification(self.owner, is_read=True)
+
+        response = self.client.get(
+            reverse("groups:notification_list")
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context["unread_count"], 2)
+
+class NotificationServiceTests(GroupTestBase):
+
+    def test_notify_group_members_notifies_approved_members_only(self):
+        self.member_membership.status = GroupMembership.Status.APPROVED
+        self.member_membership.save(update_fields=["status"])
+
+        notifications = notify_group_members(
+            group=self.group,
+            actor=self.owner,
+            notification_type=(
+                GroupNotification.NotificationType.PAYMENT_DETAILS_UPDATED
+            ),
+            title="Test notification",
+            message="This is a test notification.",
+        )
+
+        self.assertEqual(len(notifications), 2)
+
+        recipients = {
+            notification.recipient_id
+            for notification in notifications
+        }
+
+        self.assertEqual(
+            recipients,
+            {self.owner.id, self.member.id},
+        )
+
+    def test_notify_group_members_does_not_notify_pending_members(self):
+        notifications = notify_group_members(
+            group=self.group,
+            actor=self.owner,
+            notification_type=(
+                GroupNotification.NotificationType.PAYMENT_DETAILS_UPDATED
+            ),
+            title="Test notification",
+            message="This is a test notification.",
+        )
+
+        self.assertEqual(len(notifications), 1)
+        self.assertEqual(
+            notifications[0].recipient_id,
+            self.owner.id,
+        )
+
+    def test_notify_group_members_returns_empty_list_without_members(self):
+        GroupMembership.objects.filter(
+            group=self.group,
+        ).update(status=GroupMembership.Status.PENDING)
+
+        notifications = notify_group_members(
+            group=self.group,
+            actor=self.owner,
+            notification_type=(
+                GroupNotification.NotificationType.PAYMENT_DETAILS_UPDATED
+            ),
+            title="Test notification",
+            message="This is a test notification.",
+        )
+
+        self.assertEqual(notifications, [])
+
+
+class WorkflowMembershipNotificationTests(GroupTestBase):
+
+    def test_new_join_request_notifies_group_owner(self):
+        self.client.force_login(self.other_user)
+
+        response = self.client.post(
+            reverse(
+                "groups:request_to_join",
+                args=[self.group.invitation_token],
+            )
+        )
+
+        self.assertEqual(response.status_code, 302)
+
+        notification = GroupNotification.objects.get(
+            recipient=self.owner,
+            notification_type=(
+                GroupNotification.NotificationType.MEMBERSHIP_REQUESTED
+            ),
+        )
+
+        self.assertEqual(notification.actor, self.other_user)
+
+    def test_approval_notifies_applicant(self):
+        self.client.force_login(self.owner)
+
+        self.client.post(
+            reverse(
+                "groups:approve_member",
+                args=[self.group.id, self.member_membership.id],
+            )
+        )
+
+        self.assertTrue(
+            GroupNotification.objects.filter(
+                recipient=self.member,
+                notification_type=(
+                    GroupNotification.NotificationType.MEMBERSHIP_APPROVED
+                ),
+            ).exists()
+        )
+
+    def test_rejection_notifies_applicant(self):
+        self.client.force_login(self.owner)
+
+        self.client.post(
+            reverse(
+                "groups:reject_member",
+                args=[self.group.id, self.member_membership.id],
+            )
+        )
+
+        self.assertTrue(
+            GroupNotification.objects.filter(
+                recipient=self.member,
+                notification_type=(
+                    GroupNotification.NotificationType.MEMBERSHIP_REJECTED
+                ),
+            ).exists()
+        )
+
+    def test_removal_notifies_affected_member(self):
+        self.member_membership.status = GroupMembership.Status.APPROVED
+        self.member_membership.save(update_fields=["status"])
+
+        self.client.force_login(self.owner)
+
+        self.client.post(
+            reverse(
+                "groups:remove_member",
+                args=[self.group.id, self.member_membership.id],
+            ),
+            {"removal_reason": "Test removal"},
+        )
+
+        self.assertTrue(
+            GroupNotification.objects.filter(
+                recipient=self.member,
+                notification_type=(
+                    GroupNotification.NotificationType.MEMBER_REMOVED
+                ),
+            ).exists()
+        )
+
+
+class CycleNotificationServiceTests(GroupTestBase):
+
+    def test_cycle_notifications_reach_active_approved_participants(self):
+        self.member_membership.status = GroupMembership.Status.APPROVED
+        self.member_membership.save(update_fields=["status"])
+
+        CycleParticipant.objects.create(
+            cycle=self.cycle,
+            membership=self.member_membership,
+            status=CycleParticipant.Status.ACTIVE,
+        )
+
+        notifications = notify_cycle_participants(
+            cycle=self.cycle,
+            actor=self.owner,
+            notification_type=(
+                GroupNotification.NotificationType.CYCLE_CREATED
+            ),
+            title="Cycle created",
+            message="A new cycle has been created.",
+        )
+
+        recipients = {
+            notification.recipient_id
+            for notification in notifications
+        }
+
+        self.assertEqual(
+            recipients,
+            {self.owner.id, self.member.id},
+        )
+
+
+class ContributionModelTests(GroupTestBase):
+
+    def setUp(self):
+        super().setUp()
+
+        # Make the member an approved group member.
+        self.member_membership.status = GroupMembership.Status.APPROVED
+        self.member_membership.reviewed_by = self.owner
+        self.member_membership.reviewed_at = timezone.now()
+        self.member_membership.save()
+
+        # Create the member's cycle participation.
+        self.member_participant = CycleParticipant.objects.create(
+            cycle=self.cycle,
+            membership=self.member_membership,
+            status=CycleParticipant.Status.ACTIVE,
+            payout_position=2,
+        )
+
+        self.owner_participant = CycleParticipant.objects.get(
+            cycle=self.cycle,
+            membership=self.owner_membership,
+        )
+
+        # The owner is the recipient of round 1.
+        self.ajo_round = AjoRound.objects.create(
+            cycle=self.cycle,
+            round_number=1,
+            participant=self.owner_participant,
+        )
+
+        # Create the bank details history record.
+        self.payment_history = GroupPaymentDetailsHistory.objects.create(
+            group=self.group,
+            version=1,
+            new_bank_name="Access Bank",
+            new_account_name="Group Owner",
+            new_account_number="0123456789",
+            changed_by=self.owner,
+            reason="Initial contribution account setup",
+        )
+
+    def build_submission(self, **overrides):
+        data = {
+            "ajo_round": self.ajo_round,
+            "participant": self.member_participant,
+            "payment_details_history": self.payment_history,
+            "amount": Decimal("5000.00"),
+            "payment_reference": "TXN-123456",
+        }
+
+        data.update(overrides)
+
+        return ContributionSubmission(**data)
+
+    def test_submission_starts_as_pending(self):
+        submission = self.build_submission()
+
+        self.assertEqual(
+            submission.status,
+            ContributionSubmission.Status.PENDING,
+        )
+
+        submission.full_clean()
+        submission.save()
+
+        self.assertEqual(
+            ContributionSubmission.objects.count(),
+            1,
+        )
+
+    def test_submission_requires_participant_from_same_cycle(self):
+        another_cycle = AjoCycle.objects.create(
+            group=self.group,
+            cycle_number=2,
+            contribution_amount=self.group.contribution_amount,
+            frequency=self.group.frequency,
+            payout_method=self.group.payout_method,
+            status=AjoCycle.Status.SETUP,
+        )
+
+        another_participant = CycleParticipant.objects.create(
+            cycle=another_cycle,
+            membership=self.owner_membership,
+            status=CycleParticipant.Status.ACTIVE,
+        )
+
+        submission = self.build_submission(
+            participant=another_participant,
+        )
+
+        with self.assertRaises(ValidationError):
+            submission.full_clean()
+
+    def test_submission_requires_payment_history_from_same_group(self):
+        another_group = AjoGroup.objects.create(
+            owner=self.owner,
+            name="Another Ajo Group",
+            contribution_amount=Decimal("10000.00"),
+            frequency=AjoGroup.Frequency.MONTHLY,
+            max_members=3,
+            payout_method=AjoGroup.PayoutMethod.MANUAL,
+            status=AjoGroup.Status.OPEN,
+        )
+
+        another_history = GroupPaymentDetailsHistory.objects.create(
+            group=another_group,
+            version=1,
+            new_bank_name="GTBank",
+            new_account_name="Group Owner",
+            new_account_number="9876543210",
+            changed_by=self.owner,
+            reason="Initial account setup",
+        )
+
+        submission = self.build_submission(
+            payment_details_history=another_history,
+        )
+
+        with self.assertRaises(ValidationError):
+            submission.full_clean()
+
+    def test_verified_submission_requires_reviewer_and_review_date(self):
+        submission = self.build_submission(
+            status=ContributionSubmission.Status.VERIFIED,
+        )
+
+        with self.assertRaises(ValidationError):
+            submission.full_clean()
+
+    def test_rejected_submission_requires_rejection_reason(self):
+        submission = self.build_submission(
+            status=ContributionSubmission.Status.REJECTED,
+            reviewed_by=self.owner,
+            reviewed_at=timezone.now(),
+            rejection_reason="",
+        )
+
+        with self.assertRaises(ValidationError):
+            submission.full_clean()
+
+    def test_valid_verified_submission_passes_validation(self):
+        submission = self.build_submission(
+            status=ContributionSubmission.Status.VERIFIED,
+            reviewed_by=self.owner,
+            reviewed_at=timezone.now(),
+        )
+
+        submission.full_clean()
+        submission.save()
+
+        self.assertEqual(
+            submission.status,
+            ContributionSubmission.Status.VERIFIED,
+        )
+
+    def test_valid_rejected_submission_passes_validation(self):
+        submission = self.build_submission(
+            status=ContributionSubmission.Status.REJECTED,
+            reviewed_by=self.owner,
+            reviewed_at=timezone.now(),
+            rejection_reason="Payment reference could not be confirmed.",
+        )
+
+        submission.full_clean()
+        submission.save()
+
+        self.assertEqual(
+            submission.status,
+            ContributionSubmission.Status.REJECTED,
+        )
+
+    def test_review_event_is_linked_to_submission(self):
+        submission = self.build_submission()
+        submission.full_clean()
+        submission.save()
+
+        event = ContributionReviewEvent.objects.create(
+            submission=submission,
+            action=ContributionReviewEvent.Action.VERIFIED,
+            performed_by=self.owner,
+        )
+
+        self.assertEqual(event.submission, submission)
+
+        self.assertEqual(
+            submission.review_events.count(),
+            1,
+        )
+
+
+class ContributionServiceTests(GroupTestBase):
+
+    def setUp(self):
+        super().setUp()
+
+        # Approve the member.
+        self.member_membership.status = GroupMembership.Status.APPROVED
+        self.member_membership.reviewed_by = self.owner
+        self.member_membership.reviewed_at = timezone.now()
+        self.member_membership.save(
+            update_fields=["status", "reviewed_by", "reviewed_at"]
+        )
+
+        # Add the member as a cycle participant.
+        self.member_participant = CycleParticipant.objects.create(
+            cycle=self.cycle,
+            membership=self.member_membership,
+            status=CycleParticipant.Status.ACTIVE,
+        )
+
+        self.owner_participant = CycleParticipant.objects.get(
+            cycle=self.cycle,
+            membership=self.owner_membership,
+        )
+
+        # Activate the cycle for contribution testing.
+        self.cycle.status = AjoCycle.Status.ACTIVE
+        self.cycle.save(update_fields=["status"])
+
+        # Create an active round.
+        self.ajo_round = AjoRound.objects.create(
+            cycle=self.cycle,
+            round_number=1,
+            participant=self.owner_participant,
+            status=AjoRound.Status.ACTIVE,
+        )
+
+        # Configure the group's payment destination.
+        self.payment_details = update_group_payment_details(
+            group_id=self.group.id,
+            actor=self.owner,
+            bank_name="Test Bank",
+            account_name="Test Ajo Group",
+            account_number="1234567890",
+            reason="Initial payment account setup",
+        )
+
+    def submit(self, amount="10000.00", reference="TXN-001"):
+        return submit_contribution(
+            round_id=self.ajo_round.id,
+            participant_id=self.member_participant.id,
+            actor=self.member,
+            amount=Decimal(amount),
+            payment_reference=reference,
+        )
+    def submit(
+        self,
+        amount="10000.00",
+        reference="TXN-001",
+        evidence=None,
+    ):
+        return submit_contribution(
+            round_id=self.ajo_round.id,
+            participant_id=self.member_participant.id,
+            actor=self.member,
+            amount=Decimal(amount),
+            payment_reference=reference,
+            evidence=evidence,
+        )
+    def test_valid_pdf_evidence_passes_form_validation(self):
+        evidence = SimpleUploadedFile(
+            "receipt.pdf",
+            b"%PDF-1.4\nTest receipt content\n%%EOF",
+            content_type="application/pdf",
+        )
+
+        form = ContributionSubmissionForm(
+            data={
+                "amount": "5000.00",
+                "payment_reference": "PDF-TXN-001",
+            },
+            files={"evidence": evidence},
+        )
+
+        self.assertTrue(form.is_valid(), form.errors)
+
+    def test_fake_pdf_is_rejected(self):
+        evidence = SimpleUploadedFile(
+            "receipt.pdf",
+            b"<html>This is not a PDF</html>",
+            content_type="application/pdf",
+        )
+
+        form = ContributionSubmissionForm(
+            data={
+                "amount": "5000.00",
+                "payment_reference": "FAKE-PDF-001",
+            },
+            files={"evidence": evidence},
+        )
+
+        self.assertFalse(form.is_valid())
+        self.assertIn("evidence", form.errors)
+
+    def test_oversized_evidence_is_rejected(self):
+        evidence = SimpleUploadedFile(
+            "receipt.pdf",
+            b"%PDF-" + (b"x" * (5 * 1024 * 1024)),
+            content_type="application/pdf",
+        )
+
+        form = ContributionSubmissionForm(
+            data={
+                "amount": "5000.00",
+                "payment_reference": "LARGE-PDF-001",
+            },
+            files={"evidence": evidence},
+        )
+
+        self.assertFalse(form.is_valid())
+        self.assertIn("evidence", form.errors)
+
+    def test_service_rejects_invalid_evidence_without_form(self):
+        evidence = SimpleUploadedFile(
+            "fake.pdf",
+            b"This is not a PDF",
+            content_type="application/pdf",
+        )
+
+        with self.assertRaises(ValidationError):
+            self.submit(
+                amount="5000.00",
+                reference="SERVICE-INVALID-001",
+                evidence=evidence,
+            )
+
+    def test_submitter_can_download_own_evidence(self):
+        submission = self.submit(
+            amount="5000.00",
+            reference="DOWNLOAD-MEMBER-001",
+            evidence=SimpleUploadedFile(
+                "receipt.pdf",
+                b"%PDF-1.4\nPrivate receipt\n%%EOF",
+                content_type="application/pdf",
+            ),
+        )
+
+        self.client.force_login(self.member)
+
+        response = self.client.get(
+            reverse(
+                "groups:download_contribution_evidence",
+                args=[self.group.id, submission.id],
+            )
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(
+            b"".join(response.streaming_content),
+            b"%PDF-1.4\nPrivate receipt\n%%EOF",
+        )
+        self.assertIn("attachment", response["Content-Disposition"])
+        self.assertEqual(
+            response["X-Content-Type-Options"],
+            "nosniff",
+        )
+
+    def test_group_owner_can_download_member_evidence(self):
+        submission = self.submit(
+            amount="5000.00",
+            reference="DOWNLOAD-OWNER-001",
+            evidence=SimpleUploadedFile(
+                "receipt.pdf",
+                b"%PDF-1.4\nPrivate receipt\n%%EOF",
+                content_type="application/pdf",
+            ),
+        )
+
+        response = self.client.get(
+            reverse(
+                "groups:download_contribution_evidence",
+                args=[self.group.id, submission.id],
+            )
+        )
+
+        self.assertEqual(response.status_code, 200)
+
+    def test_unrelated_user_cannot_download_evidence(self):
+        submission = self.submit(
+            amount="5000.00",
+            reference="DOWNLOAD-OTHER-001",
+            evidence=SimpleUploadedFile(
+                "receipt.pdf",
+                b"%PDF-1.4\nPrivate receipt\n%%EOF",
+                content_type="application/pdf",
+            ),
+        )
+
+        self.client.force_login(self.other_user)
+
+        response = self.client.get(
+            reverse(
+                "groups:download_contribution_evidence",
+                args=[self.group.id, submission.id],
+            )
+        )
+
+        self.assertEqual(response.status_code, 404)
+
+    def test_evidence_does_not_expose_a_public_url(self):
+        submission = self.submit(
+            amount="5000.00",
+            reference="PRIVATE-URL-001",
+            evidence=SimpleUploadedFile(
+                "receipt.pdf",
+                b"%PDF-1.4\nPrivate receipt\n%%EOF",
+                content_type="application/pdf",
+            ),
+        )
+
+        with self.assertRaises(ValueError):
+            submission.evidence.url
+
+    def test_member_can_submit_contribution(self):
+        submission = self.submit()
+
+        self.assertEqual(
+            submission.status,
+            ContributionSubmission.Status.PENDING,
+        )
+        self.assertEqual(submission.amount, Decimal("10000.00"))
+        self.assertEqual(
+            submission.payment_details_history.version,
+            self.payment_details.version,
+        )
+
+    def test_partial_contributions_are_allowed(self):
+        first = self.submit("4000.00", "TXN-001")
+        second = self.submit("6000.00", "TXN-002")
+
+        self.assertEqual(first.amount, Decimal("4000.00"))
+        self.assertEqual(second.amount, Decimal("6000.00"))
+
+    def test_pending_and_verified_submissions_cannot_exceed_obligation(self):
+        self.submit("7000.00", "TXN-001")
+
+        with self.assertRaises(ValidationError):
+            self.submit("4000.00", "TXN-002")
+
+    def test_duplicate_transaction_reference_is_rejected(self):
+        self.submit("5000.00", "TXN-001")
+
+        with self.assertRaises(ValidationError):
+            self.submit("5000.00", "txn-001")
+
+    def test_member_cannot_submit_for_another_participant(self):
+        with self.assertRaises(ValidationError):
+            submit_contribution(
+                round_id=self.ajo_round.id,
+                participant_id=self.owner_participant.id,
+                actor=self.member,
+                amount=Decimal("5000.00"),
+                payment_reference="TXN-OTHER",
+            )
+
+    def test_owner_can_verify_pending_contribution(self):
+        submission = self.submit()
+
+        reviewed = verify_contribution_submission(
+            submission_id=submission.id,
+            actor=self.owner,
+        )
+
+        submission.refresh_from_db()
+
+        self.assertEqual(
+            submission.status,
+            ContributionSubmission.Status.VERIFIED,
+        )
+        self.assertEqual(submission.reviewed_by, self.owner)
+        self.assertIsNotNone(submission.reviewed_at)
+
+        self.assertTrue(
+            ContributionReviewEvent.objects.filter(
+                submission=submission,
+                action=ContributionReviewEvent.Action.VERIFIED,
+                performed_by=self.owner,
+            ).exists()
+        )
+
+        self.assertTrue(
+            GroupNotification.objects.filter(
+                recipient=self.member,
+                notification_type=(
+                    GroupNotification.NotificationType.CONTRIBUTION_VERIFIED
+                ),
+            ).exists()
+        )
+
+    def test_non_owner_cannot_verify_contribution(self):
+        submission = self.submit()
+
+        with self.assertRaises(ValidationError):
+            verify_contribution_submission(
+                submission_id=submission.id,
+                actor=self.member,
+            )
+
+        submission.refresh_from_db()
+
+        self.assertEqual(
+            submission.status,
+            ContributionSubmission.Status.PENDING,
+        )
+
+    def test_owner_can_reject_pending_contribution(self):
+        submission = self.submit()
+
+        reject_contribution_submission(
+            submission_id=submission.id,
+            actor=self.owner,
+            reason="The payment reference could not be confirmed.",
+        )
+
+        submission.refresh_from_db()
+
+        self.assertEqual(
+            submission.status,
+            ContributionSubmission.Status.REJECTED,
+        )
+        self.assertEqual(
+            submission.rejection_reason,
+            "The payment reference could not be confirmed.",
+        )
+
+        self.assertTrue(
+            ContributionReviewEvent.objects.filter(
+                submission=submission,
+                action=ContributionReviewEvent.Action.REJECTED,
+                performed_by=self.owner,
+            ).exists()
+        )
+
+        self.assertTrue(
+            GroupNotification.objects.filter(
+                recipient=self.member,
+                notification_type=(
+                    GroupNotification.NotificationType.CONTRIBUTION_REJECTED
+                ),
+            ).exists()
+        )
+
+    def test_rejected_submission_does_not_count_against_obligation(self):
+        submission = self.submit("10000.00")
+
+        reject_contribution_submission(
+            submission_id=submission.id,
+            actor=self.owner,
+            reason="Payment could not be confirmed.",
+        )
+
+        replacement = self.submit(
+            "10000.00",
+            "TXN-REPLACEMENT",
+        )
+
+        self.assertEqual(
+            replacement.status,
+            ContributionSubmission.Status.PENDING,
+        )
+
+    def test_already_reviewed_submission_cannot_be_verified_again(self):
+        submission = self.submit()
+
+        verify_contribution_submission(
+            submission_id=submission.id,
+            actor=self.owner,
+        )
+
+        with self.assertRaises(ValidationError):
+            verify_contribution_submission(
+                submission_id=submission.id,
+                actor=self.owner,
+            )
+
+    def test_member_can_open_contribution_submission_page(self):
+        self.client.force_login(self.member)
+
+        response = self.client.get(
+            reverse(
+                "groups:contribution_submit",
+                args=[self.group.id],
+            )
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(
+            response.context["participant"],
+            self.member_participant,
+        )
+
+    def test_member_can_submit_contribution_through_view(self):
+        self.client.force_login(self.member)
+
+        response = self.client.post(
+            reverse(
+                "groups:contribution_submit",
+                args=[self.group.id],
+            ),
+            {
+                "amount": "5000.00",
+                "payment_reference": "HTTP-TXN-001",
+            },
+        )
+
+        self.assertEqual(response.status_code, 302)
+
+        submission = ContributionSubmission.objects.get(
+            payment_reference="HTTP-TXN-001"
+        )
+
+        self.assertEqual(
+            submission.status,
+            ContributionSubmission.Status.PENDING,
+        )
+        self.assertEqual(submission.amount, Decimal("5000.00"))
+
+        self.assertTrue(
+            GroupNotification.objects.filter(
+                recipient=self.owner,
+                notification_type=(
+                    GroupNotification.NotificationType.CONTRIBUTION_SUBMITTED
+                ),
+            ).exists()
+        )
+
+    def test_owner_can_access_contribution_management(self):
+        self.submit()
+
+        response = self.client.get(
+            reverse(
+                "groups:contribution_management",
+                args=[self.group.id],
+            )
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context["pending_count"], 1)
+        self.assertEqual(
+            response.context["pending_total"],
+            Decimal("10000.00"),
+        )
+
+    def test_non_owner_cannot_access_contribution_management(self):
+        self.client.force_login(self.member)
+
+        response = self.client.get(
+            reverse(
+                "groups:contribution_management",
+                args=[self.group.id],
+            )
+        )
+
+        self.assertEqual(response.status_code, 404)
+
+    def test_owner_can_verify_contribution_through_view(self):
+        submission = self.submit()
+
+        response = self.client.post(
+            reverse(
+                "groups:verify_contribution",
+                args=[self.group.id, submission.id],
+            )
+        )
+
+        self.assertEqual(response.status_code, 302)
+
+        submission.refresh_from_db()
+
+        self.assertEqual(
+            submission.status,
+            ContributionSubmission.Status.VERIFIED,
+        )
+
+    def test_owner_can_reject_contribution_through_view(self):
+        submission = self.submit()
+
+        response = self.client.post(
+            reverse(
+                "groups:reject_contribution",
+                args=[self.group.id, submission.id],
+            ),
+            {
+                "reason": "The payment reference could not be confirmed.",
+            },
+        )
+
+        self.assertEqual(response.status_code, 302)
+
+        submission.refresh_from_db()
+
+        self.assertEqual(
+            submission.status,
+            ContributionSubmission.Status.REJECTED,
+        )
+        self.assertEqual(
+            submission.rejection_reason,
+            "The payment reference could not be confirmed.",
+        )
+    def test_non_owner_cannot_verify_contribution_through_view(self):
+        submission = self.submit()
+        self.client.force_login(self.member)
+
+        response = self.client.post(
+            reverse(
+                "groups:verify_contribution",
+                args=[self.group.id, submission.id],
+            )
+        )
+
+        self.assertEqual(response.status_code, 404)
+
+        submission.refresh_from_db()
+        self.assertEqual(
+            submission.status,
+            ContributionSubmission.Status.PENDING,
+        )
+
+    def test_non_owner_cannot_reject_contribution_through_view(self):
+        submission = self.submit()
+        self.client.force_login(self.member)
+
+        response = self.client.post(
+            reverse(
+                "groups:reject_contribution",
+                args=[self.group.id, submission.id],
+            ),
+            {"reason": "Test rejection"},
+        )
+
+        self.assertEqual(response.status_code, 404)
+
+        submission.refresh_from_db()
+        self.assertEqual(
+            submission.status,
+            ContributionSubmission.Status.PENDING,
+        )
+
+    def test_verify_endpoint_rejects_get_request(self):
+        submission = self.submit()
+
+        response = self.client.get(
+            reverse(
+                "groups:verify_contribution",
+                args=[self.group.id, submission.id],
+            )
+        )
+
+        self.assertEqual(response.status_code, 405)
+
+        submission.refresh_from_db()
+        self.assertEqual(
+            submission.status,
+            ContributionSubmission.Status.PENDING,
+        )
+
+    def test_reject_endpoint_rejects_get_request(self):
+        submission = self.submit()
+
+        response = self.client.get(
+            reverse(
+                "groups:reject_contribution",
+                args=[self.group.id, submission.id],
+            )
+        )
+
+        self.assertEqual(response.status_code, 405)
+
+        submission.refresh_from_db()
+        self.assertEqual(
+            submission.status,
+            ContributionSubmission.Status.PENDING,
+        )
+
+    def test_invalid_rejection_does_not_change_submission_status(self):
+        submission = self.submit()
+
+        response = self.client.post(
+            reverse(
+                "groups:reject_contribution",
+                args=[self.group.id, submission.id],
+            ),
+            {"reason": ""},
+        )
+
+        self.assertEqual(response.status_code, 302)
+
+        submission.refresh_from_db()
+        self.assertEqual(
+            submission.status,
+            ContributionSubmission.Status.PENDING,
+        )
+
+    def test_already_verified_contribution_cannot_be_verified_again(self):
+        submission = self.submit()
+
+        first_response = self.client.post(
+            reverse(
+                "groups:verify_contribution",
+                args=[self.group.id, submission.id],
+            )
+        )
+
+        self.assertEqual(first_response.status_code, 302)
+
+        submission.refresh_from_db()
+        self.assertEqual(
+            submission.status,
+            ContributionSubmission.Status.VERIFIED,
+        )
+
+        second_response = self.client.post(
+            reverse(
+                "groups:verify_contribution",
+                args=[self.group.id, submission.id],
+            )
+        )
+
+        self.assertEqual(second_response.status_code, 302)
+
+        submission.refresh_from_db()
+        self.assertEqual(
+            submission.status,
+            ContributionSubmission.Status.VERIFIED,
+        )
+
+    def create_foreign_group_submission(self):
+        foreign_group = AjoGroup.objects.create(
+            owner=self.other_user,
+            name="Other Ajo Group",
+            contribution_amount=Decimal("10000.00"),
+            frequency=AjoGroup.Frequency.MONTHLY,
+            max_members=3,
+            payout_method=AjoGroup.PayoutMethod.MANUAL,
+            status=AjoGroup.Status.OPEN,
+        )
+
+        foreign_owner_membership = GroupMembership.objects.create(
+            group=foreign_group,
+            user=self.other_user,
+            role=GroupMembership.Role.OWNER,
+            status=GroupMembership.Status.APPROVED,
+            reviewed_by=self.other_user,
+            reviewed_at=timezone.now(),
+        )
+
+        foreign_member_membership = GroupMembership.objects.create(
+            group=foreign_group,
+            user=self.member,
+            role=GroupMembership.Role.MEMBER,
+            status=GroupMembership.Status.APPROVED,
+            reviewed_by=self.other_user,
+            reviewed_at=timezone.now(),
+        )
+
+        foreign_cycle = AjoCycle.objects.create(
+            group=foreign_group,
+            cycle_number=1,
+            onboarding_type=AjoCycle.OnboardingType.NEW,
+            contribution_amount=foreign_group.contribution_amount,
+            frequency=foreign_group.frequency,
+            payout_method=foreign_group.payout_method,
+            start_date=foreign_group.start_date,
+            status=AjoCycle.Status.ACTIVE,
+        )
+
+        foreign_owner_participant = CycleParticipant.objects.create(
+            cycle=foreign_cycle,
+            membership=foreign_owner_membership,
+            status=CycleParticipant.Status.ACTIVE,
+        )
+
+        foreign_member_participant = CycleParticipant.objects.create(
+            cycle=foreign_cycle,
+            membership=foreign_member_membership,
+            status=CycleParticipant.Status.ACTIVE,
+        )
+
+        foreign_round = AjoRound.objects.create(
+            cycle=foreign_cycle,
+            round_number=1,
+            participant=foreign_owner_participant,
+            status=AjoRound.Status.ACTIVE,
+        )
+
+        update_group_payment_details(
+            group_id=foreign_group.id,
+            actor=self.other_user,
+            bank_name="Foreign Test Bank",
+            account_name="Other Ajo Group",
+            account_number="9876543210",
+            reason="Initial payment account setup",
+        )
+
+        submission = submit_contribution(
+            round_id=foreign_round.id,
+            participant_id=foreign_member_participant.id,
+            actor=self.member,
+            amount=Decimal("5000.00"),
+            payment_reference="FOREIGN-TXN-001",
+        )
+
+        return foreign_group, submission
+
+    def test_owner_cannot_verify_another_groups_contribution(self):
+        foreign_group, submission = self.create_foreign_group_submission()
+
+        response = self.client.post(
+            reverse(
+                "groups:verify_contribution",
+                args=[self.group.id, submission.id],
+            )
+        )
+
+        self.assertEqual(response.status_code, 404)
+
+        submission.refresh_from_db()
+        self.assertEqual(
+            submission.status,
+            ContributionSubmission.Status.PENDING,
+        )
+
+    def test_owner_cannot_reject_another_groups_contribution(self):
+        foreign_group, submission = self.create_foreign_group_submission()
+
+        response = self.client.post(
+            reverse(
+                "groups:reject_contribution",
+                args=[self.group.id, submission.id],
+            ),
+            {"reason": "Test rejection"},
+        )
+
+        self.assertEqual(response.status_code, 404)
+
+        submission.refresh_from_db()
+        self.assertEqual(
+            submission.status,
+            ContributionSubmission.Status.PENDING,
+        )
+
+    def test_contribution_management_does_not_show_another_groups_submissions(self):
+        own_submission = self.submit()
+        foreign_group, foreign_submission = (
+            self.create_foreign_group_submission()
+        )
+
+        response = self.client.get(
+            reverse(
+                "groups:contribution_management",
+                args=[self.group.id],
+            )
+        )
+
+        self.assertEqual(response.status_code, 200)
+
+        displayed_ids = {
+            submission.id
+            for submission in response.context["submissions"]
+        }
+
+        self.assertIn(own_submission.id, displayed_ids)
+        self.assertNotIn(foreign_submission.id, displayed_ids)
+
+
+class GroupCreationParticipationTests(TestCase):
+
+    def setUp(self):
+        self.owner = User.objects.create_user(
+            email="creator@example.com",
+            full_name="Group Creator",
+            password="StrongPassword123!",
+        )
+        self.client.force_login(self.owner)
+
+        self.payload = {
+            "name": "Family Ajo",
+            "description": "Monthly family savings",
+            "contribution_amount": "50000.00",
+            "frequency": AjoGroup.Frequency.MONTHLY,
+            "max_members": 10,
+            "start_date": "",
+            "payout_method": AjoGroup.PayoutMethod.MANUAL,
+            "onboarding_type": AjoCycle.OnboardingType.NEW,
+        }
+
+    def test_owner_is_not_participant_by_default(self):
+        response = self.client.post(
+            reverse("groups:create_group"),
+            self.payload,
+        )
+
+        self.assertEqual(response.status_code, 302)
+
+        group = AjoGroup.objects.get(owner=self.owner)
+        cycle = group.cycles.get(cycle_number=1)
+
+        owner_membership = group.memberships.get(user=self.owner)
+
+        self.assertEqual(
+            owner_membership.status,
+            GroupMembership.Status.APPROVED,
+        )
+
+        self.assertFalse(
+            CycleParticipant.objects.filter(
+                cycle=cycle,
+                membership=owner_membership,
+            ).exists()
+        )
+
+    def test_owner_can_opt_into_initial_cycle(self):
+        payload = {
+            **self.payload,
+            "owner_participates": "on",
+        }
+
+        response = self.client.post(
+            reverse("groups:create_group"),
+            payload,
+        )
+
+        self.assertEqual(response.status_code, 302)
+
+        group = AjoGroup.objects.get(owner=self.owner)
+        cycle = group.cycles.get(cycle_number=1)
+        owner_membership = group.memberships.get(user=self.owner)
+
+        self.assertTrue(
+            CycleParticipant.objects.filter(
+                cycle=cycle,
+                membership=owner_membership,
+                status=CycleParticipant.Status.ACTIVE,
+            ).exists()
+        )
+        self.assertTrue(group.owner_participates_by_default)
+class OwnerParticipationSettingsTests(GroupTestBase):
+
+    def test_owner_can_opt_out_before_cycle_starts(self):
+        response = self.client.post(
+            reverse("groups:group_workspace", args=[self.group.id]),
+            {
+                "workspace_action": "update_owner_participation",
+            },
+        )
+
+        self.assertEqual(response.status_code, 302)
+
+        self.group.refresh_from_db()
+        participant = CycleParticipant.objects.get(
+            cycle=self.cycle,
+            membership=self.owner_membership,
+        )
+
+        self.assertFalse(self.group.owner_participates_by_default)
+        self.assertEqual(
+            participant.status,
+            CycleParticipant.Status.WITHDRAWN,
+        )
+
+    def test_owner_can_opt_back_in_before_cycle_starts(self):
+        CycleParticipant.objects.filter(
+            cycle=self.cycle,
+            membership=self.owner_membership,
+        ).update(status=CycleParticipant.Status.WITHDRAWN)
+
+        response = self.client.post(
+            reverse("groups:group_workspace", args=[self.group.id]),
+            {
+                "workspace_action": "update_owner_participation",
+                "owner_participates": "on",
+            },
+        )
+
+        self.assertEqual(response.status_code, 302)
+
+        self.group.refresh_from_db()
+        participant = CycleParticipant.objects.get(
+            cycle=self.cycle,
+            membership=self.owner_membership,
+        )
+
+        self.assertTrue(self.group.owner_participates_by_default)
+        self.assertEqual(
+            participant.status,
+            CycleParticipant.Status.ACTIVE,
+        )
+
+    def test_active_cycle_participation_is_not_changed(self):
+        self.cycle.status = AjoCycle.Status.ACTIVE
+        self.cycle.save(update_fields=["status"])
+
+        response = self.client.post(
+            reverse("groups:group_workspace", args=[self.group.id]),
+            {
+                "workspace_action": "update_owner_participation",
+            },
+        )
+
+        self.assertEqual(response.status_code, 302)
+
+        self.group.refresh_from_db()
+
+        participant = CycleParticipant.objects.get(
+            cycle=self.cycle,
+            membership=self.owner_membership,
+        )
+
+        self.assertFalse(self.group.owner_participates_by_default)
+        self.assertEqual(
+            participant.status,
+            CycleParticipant.Status.ACTIVE,
+        )
+
+def test_owner_participation_checkbox_is_checked_by_default(self):
+    response = self.client.get(reverse("groups:create_group"))
+
+    self.assertEqual(response.status_code, 200)
+
+    form = response.context["form"]
+
+    self.assertTrue(
+        form.fields["owner_participates"].initial
+    )

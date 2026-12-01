@@ -1,0 +1,69 @@
+
+<form method="post"
+      enctype="multipart/form-data"
+      action="{% url 'groups:group_workspace' group.id %}?tab=contributions"
+      class="contribution-submission-form">
+
+    {% csrf_token %}
+    <input type="hidden"
+           name="workspace_action"
+           value="submit_contribution">
+
+    {% if contribution_form.non_field_errors %}
+        <div class="workspace-notice workspace-notice-warning mb-3">
+            {% for error in contribution_form.non_field_errors %}
+                <p class="mb-0">{{ error }}</p>
+            {% endfor %}
+        </div>
+    {% endif %}
+
+    <div class="mb-3">
+        <label for="{{ contribution_form.amount.id_for_label }}"
+               class="form-label">
+            Amount transferred
+        </label>
+        {{ contribution_form.amount }}
+        {% for error in contribution_form.amount.errors %}
+            <div class="field-error">{{ error }}</div>
+        {% endfor %}
+        {% if contribution_form.amount.help_text %}
+            <div class="form-text">
+                {{ contribution_form.amount.help_text }}
+            </div>
+        {% endif %}
+        <div class="form-text">
+            Outstanding amount: ₦{{ outstanding|floatformat:2 }}
+        </div>
+    </div>
+
+    <div class="mb-3">
+        <label for="{{ contribution_form.payment_reference.id_for_label }}"
+               class="form-label">
+            Transaction reference
+        </label>
+        {{ contribution_form.payment_reference }}
+        {% for error in contribution_form.payment_reference.errors %}
+            <div class="field-error">{{ error }}</div>
+        {% endfor %}
+    </div>
+
+    <div class="mb-3">
+        <label for="{{ contribution_form.evidence.id_for_label }}"
+               class="form-label">
+            Payment evidence (optional)
+        </label>
+        {{ contribution_form.evidence }}
+        {% for error in contribution_form.evidence.errors %}
+            <div class="field-error">{{ error }}</div>
+        {% endfor %}
+        <div class="form-text">
+            JPG, PNG or PDF · Maximum 5 MB.
+        </div>
+    </div>
+
+    <button type="submit"
+            class="btn btn-brand"
+            {% if outstanding <= 0 %}disabled{% endif %}>
+        Submit contribution
+    </button>
+</form>

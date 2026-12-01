@@ -5,12 +5,43 @@ from django.db import transaction
 from django.utils import timezone
 from django.urls import reverse
 from django.views.decorators.http import require_POST
-from .forms import AjoGroupForm, AjoCycleForm, AjoGroupCreationForm, ActivateNewCycleForm
-from .models import AjoGroup, GroupMembership, GroupMembershipHistory,AjoCycle,CycleParticipant
-from django.db.models import Count, Q
+from .forms import (
+    AjoGroupForm,
+    AjoCycleForm,
+    AjoGroupCreationForm,
+    ActivateNewCycleForm,
+    GroupPaymentDetailsForm,
+    ContributionSubmissionForm,
+    ContributionRejectionForm,
+)
+
+from .models import (
+    AjoGroup,
+    GroupMembership,
+    GroupMembershipHistory,
+    AjoCycle,
+    CycleParticipant,
+    GroupPaymentDetails,
+    GroupNotification,
+    ContributionSubmission,
+    ContributionReviewEvent,
+    AjoRound,
+)
+
+from .services import (
+    activate_new_cycle,
+    update_group_payment_details,
+    create_group_notification,
+    notify_cycle_participants,
+    submit_contribution,
+    verify_contribution_submission,
+    reject_contribution_submission,
+)
+from django.db.models import Count, Q, Sum
 import random
 from django.core.exceptions import ValidationError
-from .services import activate_new_cycle
+from .services import activate_new_cycle, update_group_payment_details, create_group_notification,notify_cycle_participants, submit_contribution
+from django.http import JsonResponse, Http404, FileResponse
 
 @login_required
 def create_group(request):
@@ -25,6 +56,9 @@ def create_group(request):
                 # Create the group.
                 group = form.save(commit=False)
                 group.owner = request.user
+                group.owner_participates_by_default = (
+                    form.cleaned_data["owner_participates"]
+                )
                 group.save()
 
                 # Add the owner as an approved group member.
@@ -49,12 +83,13 @@ def create_group(request):
                     status=AjoCycle.Status.DRAFT,
                 )
 
-                # Add the owner as the first cycle participant.
-                CycleParticipant.objects.create(
-                    cycle=cycle,
-                    membership=owner_membership,
-                    status=CycleParticipant.Status.ACTIVE,
-                )
+                # The owner participates only when they explicitly opt in.
+                if form.cleaned_data.get("owner_participates"):
+                    CycleParticipant.objects.create(
+                        cycle=cycle,
+                        membership=owner_membership,
+                        status=CycleParticipant.Status.ACTIVE,
+                    )
 
             if cycle.onboarding_type == AjoCycle.OnboardingType.EXISTING:
                 messages.success(
@@ -194,7 +229,7 @@ def group_workspace(request, group_id):
     # ---------------------------------------------------------
     active_tab = request.GET.get("tab", "overview")
 
-    allowed_tabs = {"overview", "cycles"}
+    allowed_tabs = {"overview", "cycles", "contributions"}
 
     if is_owner:
         allowed_tabs.update({"members", "settings"})
@@ -205,6 +240,7 @@ def group_workspace(request, group_id):
     workspace_tabs = [
         {"id": "overview", "label": "Overview"},
         {"id": "cycles", "label": "Cycles"},
+        {"id": "contributions", "label": "Contributions"},
     ]
 
     if is_owner:
@@ -216,17 +252,356 @@ def group_workspace(request, group_id):
                 "count": pending_member_count,
             },
         )
+
         workspace_tabs.append(
             {"id": "settings", "label": "Settings"}
         )
 
     # ---------------------------------------------------------
-    # SETTINGS FORM
+    # PAYMENT DETAILS
+    # ---------------------------------------------------------
+    payment_details = (
+        GroupPaymentDetails.objects
+        .filter(group=group)
+        .first()
+    )
+
+    # ---------------------------------------------------------
+    # CONTRIBUTION WORKSPACE DATA
+    # ---------------------------------------------------------
+    contribution_form = None
+    active_contribution_cycle = None
+    active_contribution_round = None
+    current_participant = None
+
+    contribution_submissions = ContributionSubmission.objects.none()
+    pending_submissions = ContributionSubmission.objects.none()
+    current_round_submissions = ContributionSubmission.objects.none()
+
+    verified_total = 0
+    pending_total = 0
+    rejected_total = 0
+    outstanding = 0
+    contribution_pending_count = 0
+
+    if active_tab == "contributions":
+
+        # Find the cycle in which this user participates.
+        active_contribution_cycle = (
+            AjoCycle.objects
+            .filter(
+                group=group,
+                status=AjoCycle.Status.ACTIVE,
+                participants__membership=membership,
+                participants__status=CycleParticipant.Status.ACTIVE,
+            )
+            .order_by("-cycle_number")
+            .first()
+        )
+
+        if active_contribution_cycle:
+            current_participant = get_object_or_404(
+                CycleParticipant,
+                cycle=active_contribution_cycle,
+                membership=membership,
+                status=CycleParticipant.Status.ACTIVE,
+            )
+
+            active_contribution_round = (
+                AjoRound.objects
+                .filter(
+                    cycle=active_contribution_cycle,
+                    status=AjoRound.Status.ACTIVE,
+                )
+                .first()
+            )
+
+        # Owners see group-wide records. Members see only their own.
+        if is_owner:
+            contribution_submissions = (
+                ContributionSubmission.objects
+                .filter(ajo_round__cycle__group=group)
+            )
+        else:
+            contribution_submissions = (
+                ContributionSubmission.objects
+                .filter(
+                    ajo_round__cycle__group=group,
+                    participant__membership=membership,
+                )
+            )
+
+        contribution_submissions = (
+            contribution_submissions
+            .select_related(
+                "ajo_round__cycle",
+                "participant__membership__user",
+                "reviewed_by",
+            )
+            .prefetch_related("review_events")
+            .order_by("-submitted_at")
+        )
+
+        if is_owner:
+            pending_submissions = contribution_submissions.filter(
+                status=ContributionSubmission.Status.PENDING
+            )
+
+            totals = contribution_submissions.aggregate(
+                verified=Sum(
+                    "amount",
+                    filter=Q(status=ContributionSubmission.Status.VERIFIED),
+                ),
+                pending=Sum(
+                    "amount",
+                    filter=Q(status=ContributionSubmission.Status.PENDING),
+                ),
+                rejected=Sum(
+                    "amount",
+                    filter=Q(status=ContributionSubmission.Status.REJECTED),
+                ),
+            )
+
+            verified_total = totals["verified"] or 0
+            pending_total = totals["pending"] or 0
+            rejected_total = totals["rejected"] or 0
+            contribution_pending_count = pending_submissions.count()
+
+        if current_participant and active_contribution_round:
+            current_round_submissions = contribution_submissions.filter(
+                ajo_round=active_contribution_round,
+                participant=current_participant,
+            )
+
+            round_totals = current_round_submissions.aggregate(
+                verified=Sum(
+                    "amount",
+                    filter=Q(status=ContributionSubmission.Status.VERIFIED),
+                ),
+                pending=Sum(
+                    "amount",
+                    filter=Q(status=ContributionSubmission.Status.PENDING),
+                ),
+            )
+
+            round_verified = round_totals["verified"] or 0
+            round_pending = round_totals["pending"] or 0
+
+            outstanding = max(
+                active_contribution_cycle.contribution_amount
+                - round_verified
+                - round_pending,
+                0,
+            )
+
+            if not is_owner:
+                verified_total = round_verified
+                pending_total = round_pending
+
+            if payment_details:
+                contribution_form = ContributionSubmissionForm()
+    # ---------------------------------------------------------
+    # CONTRIBUTION SUBMISSION
+    # ---------------------------------------------------------
+    active_tab = request.GET.get("tab", "overview")
+
+    if (
+        request.method == "POST"
+        and request.POST.get("workspace_action") == "submit_contribution"
+    ):
+        active_tab = "contributions"
+        if is_owner and not current_participant:
+            messages.error(
+                request,
+                "You must participate in an active cycle before submitting a contribution.",
+            )
+            return redirect(
+                f"{reverse('groups:group_workspace', args=[group.id])}?tab=contributions"
+            )
+
+        if (
+            not active_contribution_cycle
+            or not active_contribution_round
+            or not current_participant
+            or not payment_details
+        ):
+            messages.error(
+                request,
+                "There is no active contribution round available for you.",
+            )
+            return redirect(
+                f"{reverse('groups:group_workspace', args=[group.id])}?tab=contributions"
+            )
+
+        contribution_form = ContributionSubmissionForm(
+            request.POST,
+            request.FILES,
+        )
+
+        if contribution_form.is_valid():
+            try:
+                submission = submit_contribution(
+                    round_id=active_contribution_round.id,
+                    participant_id=current_participant.id,
+                    actor=request.user,
+                    amount=contribution_form.cleaned_data["amount"],
+                    payment_reference=contribution_form.cleaned_data["payment_reference"],
+                    evidence=contribution_form.cleaned_data.get("evidence"),
+                )
+
+            except ValidationError as error:
+                for error_message in error.messages:
+                    contribution_form.add_error(None, error_message)
+
+            else:
+                if group.owner_id != request.user.id:
+                    create_group_notification(
+                        group=group,
+                        recipient=group.owner,
+                        actor=request.user,
+                        notification_type=(
+                            GroupNotification.NotificationType.CONTRIBUTION_SUBMITTED
+                        ),
+                        title="New contribution submitted",
+                        message=(
+                            f"{request.user.full_name} submitted "
+                            f"₦{submission.amount:,.2f} for "
+                            f"Round {active_contribution_round.round_number}."
+                        ),
+                    )
+
+                messages.success(
+                    request,
+                    "Your contribution has been submitted and is awaiting verification.",
+                )
+
+                return redirect(
+                    f"{reverse('groups:group_workspace', args=[group.id])}?tab=contributions"
+                )
+    # ---------------------------------------------------------
+    # SETTINGS FORMS
     # ---------------------------------------------------------
     form = None
+    payment_details_form = None
 
     if is_owner:
-        if request.method == "POST" and request.POST.get("workspace_action") == "update_settings":
+        # Update the owner's participation preference.
+        if (
+            request.method == "POST"
+            and request.POST.get("workspace_action") == "update_owner_participation"
+        ):
+            participates = request.POST.get("owner_participates") == "on"
+            current_cycle_updated = False
+
+            with transaction.atomic():
+                locked_group = AjoGroup.objects.select_for_update().get(
+                    pk=group.pk,
+                    owner=request.user,
+                )
+
+                locked_group.owner_participates_by_default = participates
+                locked_group.save(
+                    update_fields=["owner_participates_by_default"]
+                )
+
+                current_cycle = (
+                    AjoCycle.objects
+                    .select_for_update()
+                    .filter(group=locked_group)
+                    .exclude(
+                        status__in=[
+                            AjoCycle.Status.COMPLETED,
+                            AjoCycle.Status.CANCELLED,
+                        ]
+                    )
+                    .order_by("-cycle_number")
+                    .first()
+                )
+
+                # Only change participation while the cycle is still editable.
+                if (
+                    current_cycle
+                    and current_cycle.status in [
+                        AjoCycle.Status.DRAFT,
+                        AjoCycle.Status.SETUP,
+                    ]
+                    and not current_cycle.rotation_confirmed_at
+                    and not current_cycle.rounds.exists()
+                ):
+                    owner_membership = GroupMembership.objects.get(
+                        group=locked_group,
+                        user=request.user,
+                        role=GroupMembership.Role.OWNER,
+                        status=GroupMembership.Status.APPROVED,
+                    )
+
+                    participant = (
+                        CycleParticipant.objects
+                        .select_for_update()
+                        .filter(
+                            cycle=current_cycle,
+                            membership=owner_membership,
+                        )
+                        .first()
+                    )
+                    participation_changed = False
+                    if participates:
+                        if participant:
+                            if participant.status != CycleParticipant.Status.ACTIVE:
+                                participant.status = CycleParticipant.Status.ACTIVE
+                                participant.payout_position = None
+                                participant.save(update_fields=[
+                                    "status",
+                                    "payout_position",
+                                ])
+                                participation_changed = True
+                        else:
+                            CycleParticipant.objects.create(
+                                cycle=current_cycle,
+                                membership=owner_membership,
+                                status=CycleParticipant.Status.ACTIVE,
+                            )
+                            participation_changed = True
+
+                    elif participant and participant.status != CycleParticipant.Status.WITHDRAWN:
+                        participant.status = CycleParticipant.Status.WITHDRAWN
+                        participant.payout_position = None
+                        participant.save(update_fields=[
+                            "status",
+                            "payout_position",
+                        ])
+                        participation_changed = True
+
+                    # A changed participant list requires a fresh rotation.
+                    if participation_changed:
+                        CycleParticipant.objects.filter(
+                            cycle=current_cycle,
+                            status=CycleParticipant.Status.ACTIVE,
+                        ).update(payout_position=None)
+
+                    current_cycle_updated = participation_changed
+
+            if current_cycle_updated:
+                messages.success(
+                    request,
+                    "Your preference has been saved. The current cycle's "
+                    "payout order must be reviewed again before confirmation.",
+                )
+            else:
+                messages.success(
+                    request,
+                    "Your participation preference has been saved for future cycles. "
+                    "The existing cycle arrangement has not been changed.",
+                )
+
+            return redirect(
+                f"{reverse('groups:group_workspace', args=[group.id])}?tab=settings"
+            )
+        # Update ordinary group settings.
+        elif (
+            request.method == "POST"
+            and request.POST.get("workspace_action") == "update_settings"
+        ):
             active_tab = "settings"
 
             if group.status not in [
@@ -258,8 +633,92 @@ def group_workspace(request, group_id):
                     f"{reverse('groups:group_workspace', args=[group.id])}?tab=settings"
                 )
 
+            payment_details_form = GroupPaymentDetailsForm(
+                user=request.user,
+                initial={
+                    "bank_name": payment_details.bank_name,
+                    "account_name": payment_details.account_name,
+                    "account_number": payment_details.account_number,
+                } if payment_details else None
+            )
+
+        # Update the group's contribution bank account.
+        elif (
+            request.method == "POST"
+            and request.POST.get("workspace_action") == "update_payment_details"
+        ):
+            active_tab = "settings"
+
+            payment_details_form = GroupPaymentDetailsForm(
+                request.POST,
+                user=request.user,
+            )
+
+            if payment_details_form.is_valid():
+                try:
+                    payment_details = update_group_payment_details(
+                        group_id=group.id,
+                        actor=request.user,
+                        bank_name=payment_details_form.cleaned_data["bank_name"],
+                        account_name=payment_details_form.cleaned_data["account_name"],
+                        account_number=payment_details_form.cleaned_data["account_number"],
+                        reason=payment_details_form.cleaned_data["reason"],
+                    )
+
+                except ValidationError as error:
+                    if request.headers.get("X-Requested-With") == "XMLHttpRequest":
+                        return JsonResponse({
+                            "success": False,
+                            "message": "We couldn't update the payment details.",
+                            "errors": payment_details_form.errors.get_json_data(),
+                            "service_errors": error.messages,
+                        }, status=400)
+
+                    for error_message in error.messages:
+                        payment_details_form.add_error(None, error_message)
+
+                else:
+                    if request.headers.get("X-Requested-With") == "XMLHttpRequest":
+                        return JsonResponse({
+                            "success": True,
+                            "message": "Payment details updated successfully. Approved group members have been notified.",
+                            "payment_details": {
+                                "bank_name": payment_details.bank_name,
+                                "account_name": payment_details.account_name,
+                                "account_number": (
+                                    "******" + payment_details.account_number[-4:]
+                                ),
+                                "version": payment_details.version,
+                            },
+                        })
+
+                    return redirect(
+                        f"{reverse('groups:group_workspace', args=[group.id])}"
+                        "?tab=settings&payment_details=updated"
+                    )
+
+            else:
+                if request.headers.get("X-Requested-With") == "XMLHttpRequest":
+                    return JsonResponse({
+                        "success": False,
+                        "message": "Please correct the highlighted fields.",
+                        "errors": payment_details_form.errors.get_json_data(),
+                    }, status=400)
+
+            form = AjoGroupForm(instance=group)
+
+        # Initial forms when opening Settings.
         elif active_tab == "settings":
             form = AjoGroupForm(instance=group)
+
+            payment_details_form = GroupPaymentDetailsForm(
+                user=request.user,
+                initial={
+                    "bank_name": payment_details.bank_name,
+                    "account_name": payment_details.account_name,
+                    "account_number": payment_details.account_number,
+                } if payment_details else None
+            )
 
     context = {
         "group": group,
@@ -281,6 +740,19 @@ def group_workspace(request, group_id):
         "active_tab": active_tab,
         "workspace_tabs": workspace_tabs,
         "form": form,
+        "payment_details": payment_details,
+        "payment_details_form": payment_details_form,
+        "contribution_form": contribution_form,
+        "active_contribution_cycle": active_contribution_cycle,
+        "active_contribution_round": active_contribution_round,
+        "current_participant": current_participant,
+        "contribution_submissions": contribution_submissions,
+        "pending_submissions": pending_submissions,
+        "contribution_pending_count": contribution_pending_count,
+        "verified_total": verified_total,
+        "pending_total": pending_total,
+        "rejected_total": rejected_total,
+        "outstanding": outstanding,
     }
 
     return render(
@@ -662,6 +1134,19 @@ def request_to_join(request, token):
                         "reviewed_by",
                         "reviewed_at",
                     ])
+                    create_group_notification(
+                        group=group,
+                        recipient=group.owner,
+                        actor=request.user,
+                        notification_type=(
+                            GroupNotification.NotificationType.MEMBERSHIP_REQUESTED
+                        ),
+                        title="New membership request",
+                        message=(
+                            f"{request.user.full_name} has requested to join "
+                            f"{group.name}."
+                        ),
+                    )
                     messages.success(request, "Your new request has been submitted.")
 
         else:
@@ -672,11 +1157,25 @@ def request_to_join(request, token):
             if approved_count >= group.max_members:
                 messages.error(request, "This group is already full.")
             else:
-                GroupMembership.objects.create(
+                membership = GroupMembership.objects.create(
                     group=group,
                     user=request.user,
                     role=GroupMembership.Role.MEMBER,
                     status=GroupMembership.Status.PENDING,
+                )
+
+                create_group_notification(
+                    group=group,
+                    recipient=group.owner,
+                    actor=request.user,
+                    notification_type=(
+                        GroupNotification.NotificationType.MEMBERSHIP_REQUESTED
+                    ),
+                    title="New membership request",
+                    message=(
+                        f"{request.user.full_name} has requested to join "
+                        f"{group.name}."
+                    ),
                 )
 
                 messages.success(
@@ -812,6 +1311,20 @@ def approve_member(request, group_id, membership_id):
                     },
                 )
 
+            create_group_notification(
+                group=group,
+                recipient=membership.user,
+                actor=request.user,
+                notification_type=(
+                    GroupNotification.NotificationType.MEMBERSHIP_APPROVED
+                ),
+                title="Membership approved",
+                message=(
+                    f"Your request to join {group.name} "
+                    "has been approved."
+                ),
+            )
+
             messages.success(
                 request,
                 f"{membership.user.full_name} has been approved."
@@ -852,14 +1365,27 @@ def reject_member(request, group_id, membership_id):
             "reviewed_at"
         ])
 
+        create_group_notification(
+            group=group,
+            recipient=membership.user,
+            actor=request.user,
+            notification_type=(
+                GroupNotification.NotificationType.MEMBERSHIP_REJECTED
+            ),
+            title="Membership request declined",
+            message=(
+                f"Your request to join {group.name} was declined."
+            ),
+        )
+
         messages.success(
             request,
             f"{membership.user.full_name}'s request has been rejected."
         )
 
     return redirect(
-    f"{reverse('groups:group_workspace', args=[group.id])}?tab=members"
-)
+        f"{reverse('groups:group_workspace', args=[group.id])}?tab=members"
+    )
 
 @login_required
 @require_POST
@@ -974,6 +1500,17 @@ def remove_member(request, group_id, membership_id):
             event_type=GroupMembershipHistory.EventType.REMOVED,
             performed_by=request.user,
             reason=reason,
+        )
+
+        create_group_notification(
+            group=group,
+            recipient=membership.user,
+            actor=request.user,
+            notification_type=(
+                GroupNotification.NotificationType.MEMBER_REMOVED
+            ),
+            title="Membership ended",
+            message=f"You have been removed from {group.name}.",
         )
 
         messages.success(
@@ -1191,6 +1728,19 @@ def create_cycle(request, group_id):
                     )
                     for membership in selected_members
                 ])
+
+                notify_cycle_participants(
+                    cycle=cycle,
+                    actor=request.user,
+                    notification_type=(
+                        GroupNotification.NotificationType.CYCLE_CREATED
+                    ),
+                    title="New Ajo cycle created",
+                    message=(
+                        f"Cycle {cycle.cycle_number} has been created "
+                        f"for {group.name}. Review the cycle details."
+                    ),
+                )
 
                 messages.success(
                     request,
@@ -1520,6 +2070,19 @@ def confirm_rotation(request, group_id, cycle_id):
                 "updated_at"
             ])
 
+            notify_cycle_participants(
+                cycle=cycle,
+                actor=request.user,
+                notification_type=(
+                    GroupNotification.NotificationType.ROTATION_CONFIRMED
+                ),
+                title="Payout rotation confirmed",
+                message=(
+                    f"The payout order for Cycle {cycle.cycle_number} "
+                    f"in {group.name} has been confirmed and locked."
+                ),
+            )
+
             messages.success(
                 request,
                 "Payout rotation confirmed successfully. The arrangement is now locked."
@@ -1614,3 +2177,449 @@ def activate_cycle(request, group_id, cycle_id):
             "participants": participants,
         },
     )
+
+@login_required
+def notification_list(request):
+    notifications = (
+        GroupNotification.objects
+        .filter(recipient=request.user)
+        .select_related("group", "actor")
+        .order_by("-created_at")
+    )
+
+    unread_count = notifications.filter(is_read=False).count()
+
+    return render(
+        request,
+        "groups/notifications.html",
+        {
+            "notifications": notifications,
+            "unread_count": unread_count,
+        },
+    )
+
+
+@login_required
+@require_POST
+def mark_notification_read(request, notification_id):
+    notification = get_object_or_404(
+        GroupNotification,
+        pk=notification_id,
+        recipient=request.user,
+    )
+
+    if not notification.is_read:
+        notification.is_read = True
+        notification.read_at = timezone.now()
+        notification.save(update_fields=["is_read", "read_at"])
+
+    return redirect(
+        "groups:group_workspace",
+        group_id=notification.group_id,
+    )
+
+@login_required
+@require_POST
+def mark_all_notifications_read(request):
+    now = timezone.now()
+
+    updated_count = GroupNotification.objects.filter(
+        recipient=request.user,
+        is_read=False,
+    ).update(
+        is_read=True,
+        read_at=now,
+    )
+
+    return redirect("groups:notification_list")
+
+
+@login_required
+def contribution_submit(request, group_id):
+
+    group = get_object_or_404(AjoGroup, pk=group_id)
+
+    membership = get_object_or_404(
+        GroupMembership.objects.select_related("group", "user"),
+        group=group,
+        user=request.user,
+        status=GroupMembership.Status.APPROVED,
+    )
+
+    # Find an active cycle in which this member participates.
+    cycle = (
+        AjoCycle.objects
+        .filter(
+            group=group,
+            status=AjoCycle.Status.ACTIVE,
+            participants__membership=membership,
+            participants__status=CycleParticipant.Status.ACTIVE,
+        )
+        .order_by("-cycle_number")
+        .first()
+    )
+
+    if not cycle:
+        messages.error(
+            request,
+            "You do not have an active cycle available for contributions.",
+        )
+        return redirect(
+            f"{reverse('groups:group_workspace', args=[group.id])}?tab=cycles"
+        )
+
+    participant = get_object_or_404(
+        CycleParticipant,
+        cycle=cycle,
+        membership=membership,
+        status=CycleParticipant.Status.ACTIVE,
+    )
+
+    ajo_round = (
+        AjoRound.objects
+        .filter(
+            cycle=cycle,
+            status=AjoRound.Status.ACTIVE,
+        )
+        .first()
+    )
+
+    if not ajo_round:
+        messages.error(
+            request,
+            "There is currently no active contribution round.",
+        )
+        return redirect(
+            f"{reverse('groups:group_workspace', args=[group.id])}?tab=cycles"
+        )
+
+    payment_details = (
+        GroupPaymentDetails.objects
+        .filter(group=group)
+        .first()
+    )
+
+    if not payment_details:
+        messages.error(
+            request,
+            "The group owner has not configured contribution bank details yet.",
+        )
+        return redirect(
+            f"{reverse('groups:group_workspace', args=[group.id])}?tab=cycles"
+        )
+
+    submissions = (
+        ContributionSubmission.objects
+        .filter(
+            ajo_round=ajo_round,
+            participant=participant,
+        )
+        .order_by("-submitted_at")
+    )
+
+    verified_total = (
+        submissions
+        .filter(status=ContributionSubmission.Status.VERIFIED)
+        .aggregate(total=Sum("amount"))["total"]
+        or 0
+    )
+
+    pending_total = (
+        submissions
+        .filter(status=ContributionSubmission.Status.PENDING)
+        .aggregate(total=Sum("amount"))["total"]
+        or 0
+    )
+
+    outstanding = max(
+        cycle.contribution_amount - verified_total - pending_total,
+        0,
+    )
+
+    if request.method == "POST":
+        form = ContributionSubmissionForm(
+            request.POST,
+            request.FILES,
+        )
+
+        if form.is_valid():
+
+            try:
+                submission = submit_contribution(
+                    round_id=ajo_round.id,
+                    participant_id=participant.id,
+                    actor=request.user,
+                    amount=form.cleaned_data["amount"],
+                    payment_reference=form.cleaned_data["payment_reference"],
+                    evidence=form.cleaned_data.get("evidence"),
+                )
+
+            except ValidationError as error:
+                for error_message in error.messages:
+                    form.add_error(None, error_message)
+
+            else:
+                # Notify the group owner, but avoid notifying the
+                # same user when the owner makes their own submission.
+                if group.owner_id != request.user.id:
+                    create_group_notification(
+                        group=group,
+                        recipient=group.owner,
+                        actor=request.user,
+                        notification_type=(
+                            GroupNotification.NotificationType.CONTRIBUTION_SUBMITTED
+                        ),
+                        title="New contribution submitted",
+                        message=(
+                            f"{request.user.full_name} submitted a "
+                            f"₦{submission.amount:,.2f} contribution "
+                            f"for Cycle {cycle.cycle_number}, "
+                            f"Round {ajo_round.round_number}."
+                        ),
+                    )
+
+                messages.success(
+                    request,
+                    "Your contribution has been submitted and is awaiting verification.",
+                )
+
+                return redirect(
+                    "groups:contribution_submit",
+                    group_id=group.id,
+                )
+
+    else:
+        form = ContributionSubmissionForm()
+
+    context = {
+        "group": group,
+        "membership": membership,
+        "cycle": cycle,
+        "participant": participant,
+        "ajo_round": ajo_round,
+        "payment_details": payment_details,
+        "form": form,
+        "submissions": submissions,
+        "verified_total": verified_total,
+        "pending_total": pending_total,
+        "outstanding": outstanding,
+    }
+
+    return render(
+        request,
+        "groups/contribution_submit.html",
+        context,
+    )
+
+@login_required
+def contribution_management(request, group_id):
+    group = get_object_or_404(
+        AjoGroup,
+        pk=group_id,
+        owner=request.user,
+    )
+
+    submissions = (
+        ContributionSubmission.objects
+        .filter(ajo_round__cycle__group=group)
+        .select_related(
+            "ajo_round__cycle",
+            "participant__membership__user",
+            "reviewed_by",
+        )
+        .prefetch_related("review_events")
+        .order_by("-submitted_at")
+    )
+
+    pending_submissions = submissions.filter(
+        status=ContributionSubmission.Status.PENDING
+    )
+
+    totals = submissions.aggregate(
+        verified=Sum(
+            "amount",
+            filter=Q(
+                status=ContributionSubmission.Status.VERIFIED
+            ),
+        ),
+        pending=Sum(
+            "amount",
+            filter=Q(
+                status=ContributionSubmission.Status.PENDING
+            ),
+        ),
+        rejected=Sum(
+            "amount",
+            filter=Q(
+                status=ContributionSubmission.Status.REJECTED
+            ),
+        ),
+    )
+
+    context = {
+        "group": group,
+        "submissions": submissions,
+        "pending_submissions": pending_submissions,
+        "pending_count": pending_submissions.count(),
+        "verified_total": totals["verified"] or 0,
+        "pending_total": totals["pending"] or 0,
+        "rejected_total": totals["rejected"] or 0,
+    }
+
+    return render(
+        request,
+        "groups/contribution_management.html",
+        context,
+    )
+
+
+@login_required
+@require_POST
+def verify_contribution(request, group_id, submission_id):
+    group = get_object_or_404(
+        AjoGroup,
+        pk=group_id,
+        owner=request.user,
+    )
+
+    get_object_or_404(
+        ContributionSubmission,
+        pk=submission_id,
+        ajo_round__cycle__group=group,
+    )
+
+    try:
+        submission = verify_contribution_submission(
+            submission_id=submission_id,
+            actor=request.user,
+        )
+    except ValidationError as error:
+        messages.error(request, " ".join(error.messages))
+    else:
+        if submission.ajo_round.cycle.group_id != group.id:
+            raise Http404
+
+        messages.success(
+            request,
+            "Contribution successfully verified.",
+        )
+
+    return redirect(
+        f"{reverse('groups:group_workspace', args=[group.id])}?tab=contributions"
+    )
+
+
+@login_required
+@require_POST
+def reject_contribution(request, group_id, submission_id):
+    group = get_object_or_404(
+        AjoGroup,
+        pk=group_id,
+        owner=request.user,
+    )
+
+    submission = get_object_or_404(
+        ContributionSubmission,
+        pk=submission_id,
+        ajo_round__cycle__group=group,
+    )
+
+    form = ContributionRejectionForm(request.POST)
+
+    if not form.is_valid():
+        messages.error(
+            request,
+            " ".join(
+                error
+                for errors in form.errors.values()
+                for error in errors
+            ),
+        )
+        return redirect(
+            f"{reverse('groups:group_workspace', args=[group.id])}?tab=contributions"
+        )
+
+    try:
+        reject_contribution_submission(
+            submission_id=submission.id,
+            actor=request.user,
+            reason=form.cleaned_data["reason"],
+        )
+    except ValidationError as error:
+        messages.error(request, " ".join(error.messages))
+    else:
+        messages.success(
+            request,
+            "Contribution rejected. The member has been notified.",
+        )
+
+    return redirect(
+        f"{reverse('groups:group_workspace', args=[group.id])}?tab=contributions"
+    )
+
+
+
+@login_required
+def download_contribution_evidence(request, group_id, submission_id):
+    group = get_object_or_404(AjoGroup, pk=group_id)
+
+    submission = get_object_or_404(
+        ContributionSubmission.objects.select_related(
+            "ajo_round__cycle__group",
+            "participant__membership__user",
+        ),
+        pk=submission_id,
+        ajo_round__cycle__group=group,
+    )
+
+    is_group_owner = group.owner_id == request.user.id
+    is_submitter = (
+        submission.participant.membership.user_id == request.user.id
+    )
+
+    if not (is_group_owner or is_submitter):
+        raise Http404
+
+    if not submission.evidence:
+        raise Http404
+
+    extension = ""
+    if "." in submission.evidence.name:
+        extension = "." + submission.evidence.name.rsplit(".", 1)[-1].lower()
+
+    content_types = {
+        ".jpg": "image/jpeg",
+        ".jpeg": "image/jpeg",
+        ".png": "image/png",
+        ".pdf": "application/pdf",
+    }
+
+    content_type = content_types.get(extension)
+
+    if not content_type:
+        raise Http404
+
+    try:
+        evidence_file = submission.evidence.open("rb")
+    except (FileNotFoundError, OSError, ValueError):
+        raise Http404
+
+    view_inline = request.GET.get("view") == "1"
+
+    response = FileResponse(
+        evidence_file,
+        as_attachment=not view_inline,
+        filename=f"contribution-evidence-{submission.id}{extension}",
+        content_type=content_type,
+    )
+
+    if view_inline:
+        response["Content-Disposition"] = (
+            f'inline; filename="contribution-evidence-{submission.id}{extension}"'
+        )
+
+    response["X-Content-Type-Options"] = "nosniff"
+    response["Cache-Control"] = "private, no-store"
+    response["X-Frame-Options"] = "SAMEORIGIN"
+
+    return response

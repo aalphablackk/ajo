@@ -1,6 +1,9 @@
 from django import forms
-from .models import AjoGroup, AjoCycle, GroupMembership
+from django.core.exceptions import ValidationError
 from django.utils import timezone
+from .models import AjoGroup, AjoCycle, GroupMembership
+from .validators import validate_contribution_evidence
+
 class AjoGroupForm(forms.ModelForm):
 
     class Meta:
@@ -58,6 +61,18 @@ class AjoGroupCreationForm(AjoGroupForm):
             "class": "form-select",
         })
     )
+    owner_participates = forms.BooleanField(
+        required=False,
+        initial=True,
+        label="I also want to participate in this Ajo",
+        help_text=(
+            "Uncheck this if you only want to manage the group "
+            "without participating in its rotation."
+        ),
+        widget=forms.CheckboxInput(attrs={
+            "class": "form-check-input",
+        }),
+    )
 
     class Meta(AjoGroupForm.Meta):
         pass
@@ -69,7 +84,10 @@ class AjoCycleForm(forms.ModelForm):
         widget=forms.CheckboxSelectMultiple,
         required=True,
         label="Select cycle participants",
-        help_text="Select at least two approved group members."
+        help_text=(
+            "Select at least two participants. "
+            "You can include yourself if you also want to participate."
+        )
     )
 
     class Meta:
@@ -120,6 +138,17 @@ class AjoCycleForm(forms.ModelForm):
                 .order_by("joined_at")
             )
 
+            if group.owner_participates_by_default:
+                owner_membership = self.fields["participants"].queryset.filter(
+                    user=group.owner,
+                    role=GroupMembership.Role.OWNER,
+                ).first()
+
+                if owner_membership:
+                    self.fields["participants"].initial = [
+                        owner_membership.pk
+                    ]
+
     def clean_participants(self):
         participants = self.cleaned_data["participants"]
 
@@ -157,3 +186,179 @@ class ActivateNewCycleForm(forms.Form):
             )
 
         return first_payout_date
+
+class GroupPaymentDetailsForm(forms.Form):
+    bank_name = forms.CharField(
+        max_length=100,
+        label="Bank name",
+        widget=forms.TextInput(attrs={
+            "class": "form-control",
+            "placeholder": "e.g. Access Bank",
+        }),
+    )
+
+    account_name = forms.CharField(
+        max_length=150,
+        label="Account name",
+        widget=forms.TextInput(attrs={
+            "class": "form-control",
+            "placeholder": "Enter the account holder's name",
+        }),
+    )
+
+    account_number = forms.CharField(
+        max_length=10,
+        min_length=10,
+        label="Account number",
+        widget=forms.TextInput(attrs={
+            "class": "form-control",
+            "placeholder": "10-digit account number",
+            "inputmode": "numeric",
+            "autocomplete": "off",
+        }),
+    )
+
+    reason = forms.CharField(
+        max_length=255,
+        label="Reason for setting or changing these details",
+        widget=forms.Textarea(attrs={
+            "class": "form-control",
+            "rows": 3,
+            "placeholder": "Explain why these payment details are being added or changed.",
+        }),
+    )
+    current_password = forms.CharField(
+        label="Confirm your current password",
+        strip=False,
+        widget=forms.PasswordInput(attrs={
+            "class": "form-control",
+            "placeholder": "Enter your current password",
+            "autocomplete": "current-password",
+        }),
+    )
+
+    def clean_account_number(self):
+        account_number = self.cleaned_data["account_number"].strip()
+
+        if not account_number.isdigit() or len(account_number) != 10:
+            raise forms.ValidationError(
+                "Enter a valid 10-digit Nigerian bank account number."
+            )
+
+        return account_number
+
+    def clean_bank_name(self):
+        return self.cleaned_data["bank_name"].strip()
+
+    def clean_account_name(self):
+        return self.cleaned_data["account_name"].strip()
+
+    def clean_reason(self):
+        return self.cleaned_data["reason"].strip()
+
+    def __init__(self, *args, user=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.user = user
+
+    def clean_current_password(self):
+        password = self.cleaned_data["current_password"]
+
+        if not self.user or not self.user.check_password(password):
+            raise forms.ValidationError(
+                "The password you entered is incorrect."
+            )
+
+        return password
+
+
+import os
+from decimal import Decimal
+
+class ContributionSubmissionForm(forms.Form):
+
+    amount = forms.DecimalField(
+        label="Amount transferred",
+        max_digits=12,
+        decimal_places=2,
+        min_value=Decimal("0.01"),
+        widget=forms.NumberInput(attrs={
+            "class": "form-control",
+            "placeholder": "e.g. 25000",
+            "min": "0.01",
+            "step": "0.01",
+        }),
+        help_text="You can submit a partial contribution.",
+    )
+
+    payment_reference = forms.CharField(
+        label="Transaction reference",
+        max_length=150,
+        widget=forms.TextInput(attrs={
+            "class": "form-control",
+            "placeholder": "Enter your bank transaction reference",
+            "autocomplete": "off",
+        }),
+    )
+
+    evidence = forms.FileField(
+        label="Payment evidence (optional)",
+        required=False,
+        validators=[validate_contribution_evidence],
+        widget=forms.ClearableFileInput(attrs={
+            "class": "form-control",
+            "accept": ".jpg,.jpeg,.png,.pdf",
+        }),
+        help_text="Upload a JPG, PNG or PDF. Maximum size: 5 MB.",
+    )
+
+    def clean_payment_reference(self):
+        reference = self.cleaned_data["payment_reference"].strip()
+
+        if not reference:
+            raise forms.ValidationError(
+                "Enter your transaction reference."
+            )
+
+        return reference
+
+    def clean_evidence(self):
+        evidence = self.cleaned_data.get("evidence")
+
+        if not evidence:
+            return evidence
+
+        if evidence.size > 5 * 1024 * 1024:
+            raise forms.ValidationError(
+                "Evidence must not exceed 5 MB."
+            )
+
+        extension = os.path.splitext(evidence.name)[1].lower()
+
+        allowed_extensions = {".jpg", ".jpeg", ".png", ".pdf"}
+
+        if extension not in allowed_extensions:
+            raise forms.ValidationError(
+                "Only JPG, PNG and PDF files are accepted."
+            )
+
+        return evidence
+
+class ContributionRejectionForm(forms.Form):
+    reason = forms.CharField(
+        label="Reason for rejection",
+        min_length=5,
+        max_length=1000,
+        widget=forms.Textarea(attrs={
+            "class": "form-control",
+            "rows": 3,
+            "placeholder": "Explain why this payment could not be verified.",
+        }),
+    )
+
+    def clean_reason(self):
+        reason = self.cleaned_data["reason"].strip()
+        if len(reason) < 5:
+            raise forms.ValidationError(
+                "Please provide a clear rejection reason."
+            )
+        return reason

@@ -1,8 +1,11 @@
 
 from django.db import models
 from django.conf import settings
-from django.core.validators import MinValueValidator
+from django.core.validators import MinValueValidator, RegexValidator
 import uuid
+from django.core.exceptions import ValidationError
+from .validators import validate_contribution_evidence
+from .storage import private_evidence_storage
 
 class AjoGroup(models.Model):
 
@@ -59,6 +62,11 @@ class AjoGroup(models.Model):
         max_length=10,
         choices=PayoutMethod.choices,
         default=PayoutMethod.MANUAL
+    )
+
+    owner_participates_by_default = models.BooleanField(
+        default=True,
+        help_text="Whether the owner wants to participate in future Ajo cycles."
     )
 
     status = models.CharField(
@@ -679,3 +687,409 @@ class HistoricalRecordReviewEvent(models.Model):
 
     def __str__(self):
         return f"{self.review} - {self.get_event_type_display()}"
+
+class GroupPaymentDetails(models.Model):
+    """
+    Current bank account members should use when making
+    contributions to this Ajo group.
+    """
+
+    group = models.OneToOneField(
+        AjoGroup,
+        on_delete=models.CASCADE,
+        related_name="payment_details",
+    )
+
+    bank_name = models.CharField(max_length=100)
+    account_name = models.CharField(max_length=150)
+
+    account_number = models.CharField(
+        max_length=10,
+        validators=[
+            RegexValidator(
+                regex=r"^\d{10}$",
+                message="Enter a valid 10-digit Nigerian bank account number.",
+            )
+        ],
+    )
+
+    version = models.PositiveIntegerField(default=1)
+
+    updated_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        related_name="updated_group_payment_details",
+    )
+
+    updated_at = models.DateTimeField(auto_now=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self):
+        return f"{self.group.name} - {self.bank_name}"
+
+
+class GroupPaymentDetailsHistory(models.Model):
+    """
+    Immutable record of each bank-account setup or change.
+    """
+
+    group = models.ForeignKey(
+        AjoGroup,
+        on_delete=models.PROTECT,
+        related_name="payment_details_history",
+    )
+
+    version = models.PositiveIntegerField()
+
+    old_bank_name = models.CharField(max_length=100, blank=True)
+    old_account_name = models.CharField(max_length=150, blank=True)
+    old_account_number = models.CharField(max_length=10, blank=True)
+
+    new_bank_name = models.CharField(max_length=100)
+    new_account_name = models.CharField(max_length=150)
+    new_account_number = models.CharField(max_length=10)
+
+    changed_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        related_name="group_payment_detail_changes",
+    )
+
+    reason = models.CharField(max_length=255)
+
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["group", "version"],
+                name="unique_group_payment_detail_version",
+            )
+        ]
+    def save(self, *args, **kwargs):
+        if self.pk and type(self).objects.filter(pk=self.pk).exists():
+            raise ValidationError(
+                "Payment details history records cannot be modified."
+            )
+
+        super().save(*args, **kwargs)
+
+    def delete(self, *args, **kwargs):
+        raise ValidationError(
+            "Payment details history records cannot be deleted."
+        )
+
+    def __str__(self):
+        return f"{self.group.name} - Account details v{self.version}"
+
+
+class GroupNotification(models.Model):
+    """
+    Persistent in-app notification for an individual group member.
+    """
+
+    class NotificationType(models.TextChoices):
+        PAYMENT_DETAILS_UPDATED = (
+            "payment_details_updated",
+            "Payment details updated",
+        )
+
+        MEMBERSHIP_REQUESTED = (
+            "membership_requested",
+            "New membership request",
+        )
+
+        MEMBERSHIP_APPROVED = (
+            "membership_approved",
+            "Membership approved",
+        )
+
+        MEMBERSHIP_REJECTED = (
+            "membership_rejected",
+            "Membership request declined",
+        )
+
+        MEMBER_REMOVED = (
+            "member_removed",
+            "Removed from group",
+        )
+
+        CYCLE_CREATED = (
+            "cycle_created",
+            "New cycle created",
+        )
+
+        ROTATION_CONFIRMED = (
+            "rotation_confirmed",
+            "Payout rotation confirmed",
+        )
+
+        CYCLE_ACTIVATED = (
+            "cycle_activated",
+            "Cycle activated",
+        )
+        CONTRIBUTION_SUBMITTED = (
+            "contribution_submitted",
+            "New contribution submitted",
+        )
+
+        CONTRIBUTION_VERIFIED = (
+            "contribution_verified",
+            "Contribution verified",
+        )
+
+        CONTRIBUTION_REJECTED = (
+            "contribution_rejected",
+            "Contribution rejected",
+        )
+    group = models.ForeignKey(
+        AjoGroup,
+        on_delete=models.CASCADE,
+        related_name="notifications",
+    )
+
+    recipient = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="ajo_notifications",
+    )
+
+    actor = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        blank=True,
+        null=True,
+        related_name="created_ajo_notifications",
+    )
+
+    notification_type = models.CharField(
+        max_length=40,
+        choices=NotificationType.choices,
+    )
+
+    title = models.CharField(max_length=150)
+    message = models.CharField(max_length=255)
+
+    is_read = models.BooleanField(default=False)
+    read_at = models.DateTimeField(blank=True, null=True)
+
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+        indexes = [
+            models.Index(
+                fields=["recipient", "is_read", "-created_at"],
+                name="ajo_notif_recipient_read_idx",
+            )
+        ]
+
+    def __str__(self):
+        return f"{self.recipient} - {self.title}"
+
+
+class NotificationType(models.TextChoices):
+    PAYMENT_DETAILS_UPDATED = (
+        "payment_details_updated",
+        "Payment details updated",
+    )
+    MEMBERSHIP_REQUESTED = (
+        "membership_requested",
+        "New membership request",
+    )
+    MEMBERSHIP_APPROVED = (
+        "membership_approved",
+        "Membership approved",
+    )
+    MEMBERSHIP_REJECTED = (
+        "membership_rejected",
+        "Membership request declined",
+    )
+    MEMBER_REMOVED = (
+        "member_removed",
+        "Removed from group",
+    )
+    CYCLE_CREATED = (
+        "cycle_created",
+        "New cycle created",
+    )
+    ROTATION_CONFIRMED = (
+        "rotation_confirmed",
+        "Payout rotation confirmed",
+    )
+    CYCLE_ACTIVATED = (
+        "cycle_activated",
+        "Cycle activated",
+    )
+    CONTRIBUTION_VERIFIED = (
+        "contribution_verified",
+        "Contribution verified",
+    )
+
+    CONTRIBUTION_REJECTED = (
+        "contribution_rejected",
+        "Contribution rejected",
+    )
+class ContributionSubmission(models.Model):
+
+    class Status(models.TextChoices):
+        PENDING = "pending", "Awaiting verification"
+        VERIFIED = "verified", "Verified"
+        REJECTED = "rejected", "Rejected"
+
+    ajo_round = models.ForeignKey(
+        AjoRound,
+        on_delete=models.PROTECT,
+        related_name="contribution_submissions",
+    )
+
+    participant = models.ForeignKey(
+        CycleParticipant,
+        on_delete=models.PROTECT,
+        related_name="contribution_submissions",
+    )
+
+    payment_details_history = models.ForeignKey(
+        GroupPaymentDetailsHistory,
+        on_delete=models.PROTECT,
+        related_name="contribution_submissions",
+    )
+
+    amount = models.DecimalField(
+        max_digits=12,
+        decimal_places=2,
+        validators=[MinValueValidator(0.01)],
+    )
+
+    payment_reference = models.CharField(
+        max_length=150,
+    )
+
+    evidence = models.FileField(
+        storage=private_evidence_storage,
+        upload_to="contribution_evidence/%Y/%m/",
+        validators=[validate_contribution_evidence],
+        blank=True,
+        null=True,
+    )
+
+    status = models.CharField(
+        max_length=10,
+        choices=Status.choices,
+        default=Status.PENDING,
+    )
+
+    submitted_at = models.DateTimeField(auto_now_add=True)
+
+    reviewed_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        blank=True,
+        null=True,
+        related_name="reviewed_contribution_submissions",
+    )
+
+    reviewed_at = models.DateTimeField(
+        blank=True,
+        null=True,
+    )
+
+    rejection_reason = models.TextField(blank=True)
+
+    class Meta:
+        ordering = ["-submitted_at"]
+        indexes = [
+            models.Index(
+                fields=["ajo_round", "status"],
+                name="contrib_round_status_idx",
+            ),
+            models.Index(
+                fields=["participant", "status"],
+                name="contrib_part_status_idx",
+            ),
+        ]
+
+    def clean(self):
+        errors = {}
+
+        if self.ajo_round_id and self.participant_id:
+            if self.ajo_round.cycle_id != self.participant.cycle_id:
+                errors["participant"] = (
+                    "The participant must belong to the round's cycle."
+                )
+
+        if (
+            self.payment_details_history_id
+            and self.ajo_round_id
+        ):
+            if (
+                self.payment_details_history.group_id
+                != self.ajo_round.cycle.group_id
+            ):
+                errors["payment_details_history"] = (
+                    "The payment details must belong to the round's group."
+                )
+
+        if self.status == self.Status.VERIFIED:
+            if not self.reviewed_by_id or not self.reviewed_at:
+                errors["status"] = (
+                    "A verified submission must have a reviewer and review date."
+                )
+
+        if self.status == self.Status.REJECTED:
+            if not self.reviewed_by_id or not self.reviewed_at:
+                errors["status"] = (
+                    "A rejected submission must have a reviewer and review date."
+                )
+
+            if not self.rejection_reason.strip():
+                errors["rejection_reason"] = (
+                    "A rejection reason is required."
+                )
+
+        if errors:
+            raise ValidationError(errors)
+
+    def __str__(self):
+        return (
+            f"{self.participant} - "
+            f"₦{self.amount} - {self.get_status_display()}"
+        )
+
+
+class ContributionReviewEvent(models.Model):
+
+    class Action(models.TextChoices):
+        VERIFIED = "verified", "Verified"
+        REJECTED = "rejected", "Rejected"
+
+    submission = models.ForeignKey(
+        ContributionSubmission,
+        on_delete=models.PROTECT,
+        related_name="review_events",
+    )
+
+    action = models.CharField(
+        max_length=10,
+        choices=Action.choices,
+    )
+
+    performed_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        related_name="contribution_review_events",
+    )
+
+    reason = models.TextField(blank=True)
+
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["created_at"]
+
+    def __str__(self):
+        return (
+            f"{self.get_action_display()} - "
+            f"{self.submission_id}"
+        )

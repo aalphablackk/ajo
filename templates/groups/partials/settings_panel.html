@@ -1,6 +1,56 @@
 {% load crispy_forms_tags %}
 
 <div class="form-page">
+        <section class="app-card mb-4">
+        <div class="form-card-heading">
+            <span class="section-eyebrow">YOUR PARTICIPATION</span>
+
+            <h3 class="h5 fw-bold">Participate in this Ajo</h3>
+
+            <p>
+                You can manage the group without participating.
+                Choose whether you also want to contribute and receive payouts.
+            </p>
+        </div>
+
+        <form
+            method="POST"
+            action="{% url 'groups:group_workspace' group.id %}?tab=settings"
+        >
+            {% csrf_token %}
+
+            <input
+                type="hidden"
+                name="workspace_action"
+                value="update_owner_participation"
+            >
+
+            <div class="form-check mb-3">
+                <input
+                    class="form-check-input"
+                    type="checkbox"
+                    id="ownerParticipates"
+                    name="owner_participates"
+                    {% if group.owner_participates_by_default %}checked{% endif %}
+                >
+
+                <label
+                    class="form-check-label fw-semibold"
+                    for="ownerParticipates"
+                >
+                    I want to participate in this Ajo
+                </label>
+
+                <div class="form-text">
+                    When enabled, you will be preselected when a new cycle is created.
+                </div>
+            </div>
+
+            <button type="submit" class="btn btn-brand">
+                Save preference
+            </button>
+        </form>
+    </section>
     <div class="app-card form-main-card">
 
         <div class="form-card-heading">
@@ -14,9 +64,8 @@
         </div>
 
         <form method="POST"
-              action="{% url 'groups:group_workspace' group.id %}?tab=settings"
-              class="workspace-settings-form"
-              novalidate>
+            action="{% url 'groups:group_workspace' group.id %}?tab=settings"
+            novalidate>
 
             {% csrf_token %}
             <input type="hidden" name="workspace_action" value="update_settings">
@@ -36,4 +85,140 @@
 
         </form>
     </div>
+    <section class="workspace-section mt-4">
+
+    <div class="workspace-section-heading">
+        <div>
+            <span class="section-eyebrow">PAYMENT MANAGEMENT</span>
+            <h2>Contribution bank account</h2>
+            <p>
+                Manage the account members should use when transferring
+                their Ajo contributions.
+            </p>
+        </div>
+
+        {% if payment_details %}
+            <span class="status-pill status-success">
+                Account configured
+            </span>
+        {% else %}
+            <span class="status-pill status-warning">
+                Not configured
+            </span>
+        {% endif %}
+    </div>
+
+    {% if request.GET.payment_details == "updated" %}
+        <p class="text-success small mb-3">
+            Payment details have been updated and approved members have been notified.
+        </p>
+    {% endif %}
+
+    {% if payment_details %}
+
+        <div class="app-card mb-4">
+
+            <div class="workspace-detail-list">
+
+                <div>
+                    <span>Bank name</span>
+                    <strong id="paymentBankName">{{ payment_details.bank_name }}</strong>
+                </div>
+
+                <div>
+                    <span>Account name</span>
+                    <strong id="paymentAccountName">{{ payment_details.account_name }}</strong>
+                </div>
+
+                <div>
+                    <span>Account number</span>
+                    <strong id="paymentAccountNumber">
+                        ******{{ payment_details.account_number|slice:"-4:" }}
+                    </strong>
+                </div>
+
+                <div>
+                    <span>Version</span>
+                    <strong id="paymentDetailsVersion">{{ payment_details.version }}</strong>
+                </div>
+
+                <div>
+                    <span>Last updated</span>
+                    <strong>{{ payment_details.updated_at|date:"M d, Y · h:i A" }}</strong>
+                </div>
+
+            </div>
+
+        </div>
+
+    {% else %}
+
+        <p class="text-muted mb-4">
+            No contribution bank account has been configured for this group.
+            Add one so approved members know where to transfer their contributions.
+        </p>
+
+    {% endif %}
+
+    <div class="app-card">
+
+        <div class="form-card-heading">
+            <span class="section-eyebrow">
+                {% if payment_details %}
+                    UPDATE DESTINATION
+                {% else %}
+                    ADD DESTINATION
+                {% endif %}
+            </span>
+
+            <h3 class="h5 fw-bold">
+                {% if payment_details %}
+                    Change bank account
+                {% else %}
+                    Set up bank account
+                {% endif %}
+            </h3>
+
+            <p>
+                Every change is recorded in the group's payment history,
+                and approved members are notified.
+            </p>
+        </div>
+
+        <form method="POST"
+            id="paymentDetailsForm"
+            action="{% url 'groups:group_workspace' group.id %}?tab=settings"
+            novalidate>
+
+            {% csrf_token %}
+
+            <input type="hidden"
+                   name="workspace_action"
+                   value="update_payment_details">
+
+            {{ payment_details_form|crispy }}
+
+            <div id="paymentDetailsFeedback"
+                class="mt-3"
+                role="status"
+                aria-live="polite">
+            </div>
+
+            <div class="form-actions mt-4">
+
+                <button type="submit" class="btn btn-brand">
+                    {% if payment_details %}
+                        Update payment details
+                    {% else %}
+                        Save payment details
+                    {% endif %}
+                </button>
+
+            </div>
+
+        </form>
+
+    </div>
+
+</section>
 </div>

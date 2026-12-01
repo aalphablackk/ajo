@@ -1,0 +1,370 @@
+
+{% extends "base.html" %}
+
+{% block title %}Submit Contribution | Digital Ajo{% endblock %}
+
+{% block content %}
+
+<section class="workspace-page">
+
+    <div class="workspace-breadcrumb">
+        <a href="{% url 'groups:group_workspace' group.id %}?tab=cycles">
+            ← {{ group.name }}
+        </a>
+        <span>/</span>
+        <span>Contribution</span>
+    </div>
+
+    <div class="d-flex justify-content-between align-items-start flex-wrap gap-3 mb-4">
+        <div>
+            <span class="section-eyebrow">ACTIVE AJO CYCLE</span>
+            <h1 class="h3 fw-bold mb-1">Your contributions</h1>
+            <p class="text-muted mb-0">
+                Cycle {{ cycle.cycle_number }} · Round {{ ajo_round.round_number }}
+            </p>
+        </div>
+
+        <span class="status-pill status-success">Cycle active</span>
+    </div>
+
+    <!-- Contribution summary -->
+
+    <div class="row g-3 mb-4">
+
+        <div class="col-12 col-md-4">
+            <div class="app-card h-100">
+                <span class="section-eyebrow">YOUR CONTRIBUTION TARGET</span>
+                <h2 class="h4 fw-bold mt-2 mb-1">
+                    ₦{{ cycle.contribution_amount|floatformat:2 }}
+                </h2>
+                <p class="text-muted small mb-0">
+                    Required for this round
+                </p>
+            </div>
+        </div>
+
+        <div class="col-12 col-md-4">
+            <div class="app-card h-100">
+                <span class="section-eyebrow">VERIFIED</span>
+                <h2 class="h4 fw-bold text-success mt-2 mb-1">
+                    ₦{{ verified_total|floatformat:2 }}
+                </h2>
+                <p class="text-muted small mb-0">
+                    Confirmed by the group owner
+                </p>
+            </div>
+        </div>
+
+        <div class="col-12 col-md-4">
+            <div class="app-card h-100">
+                <span class="section-eyebrow">AWAITING REVIEW</span>
+                <h2 class="h4 fw-bold mt-2 mb-1">
+                    ₦{{ pending_total|floatformat:2 }}
+                </h2>
+                <p class="text-muted small mb-0">
+                    Submitted but not yet confirmed
+                </p>
+            </div>
+        </div>
+
+    </div>
+
+    <!-- Outstanding balance -->
+
+    <div class="app-card mb-4">
+
+        <div class="d-flex justify-content-between align-items-center mb-2">
+            <div>
+                <h2 class="h5 fw-bold mb-1">Contribution progress</h2>
+                <p class="text-muted small mb-0">
+                    Verified payments count towards your obligation.
+                </p>
+            </div>
+
+            <strong>
+                ₦{{ outstanding|floatformat:2 }} left
+            </strong>
+        </div>
+
+        {% widthratio verified_total cycle.contribution_amount 100 as progress %}
+
+        <div class="progress" style="height: 10px;">
+            <div
+                class="progress-bar bg-success"
+                role="progressbar"
+                style="width: {{ progress }}%;"
+                aria-valuenow="{{ progress }}"
+                aria-valuemin="0"
+                aria-valuemax="100">
+            </div>
+        </div>
+
+        <div class="d-flex justify-content-between mt-2">
+            <small class="text-muted">
+                ₦{{ verified_total|floatformat:2 }} verified
+            </small>
+            <small class="text-muted">
+                ₦{{ cycle.contribution_amount|floatformat:2 }} target
+            </small>
+        </div>
+
+        {% if pending_total %}
+            <p class="small text-muted mt-3 mb-0">
+                ₦{{ pending_total|floatformat:2 }} is awaiting verification
+                and is excluded from verified progress.
+            </p>
+        {% endif %}
+
+    </div>
+
+    <div class="row g-4">
+
+        <!-- Bank details -->
+
+        <div class="col-12 col-lg-5">
+
+            <div class="app-card h-100">
+
+                <span class="section-eyebrow">PAYMENT DESTINATION</span>
+
+                <h2 class="h5 fw-bold mt-2 mb-3">
+                    Transfer to this account
+                </h2>
+
+                <div class="mb-3">
+                    <small class="text-muted d-block">Bank</small>
+                    <strong>{{ payment_details.bank_name }}</strong>
+                </div>
+
+                <div class="mb-3">
+                    <small class="text-muted d-block">Account name</small>
+                    <strong>{{ payment_details.account_name }}</strong>
+                </div>
+
+                <div class="mb-3">
+                    <small class="text-muted d-block">Account number</small>
+
+                    <div class="d-flex align-items-center gap-2">
+                        <strong id="paymentAccountNumber">
+                            {{ payment_details.account_number }}
+                        </strong>
+
+                        <button
+                            type="button"
+                            class="btn btn-sm btn-outline-secondary"
+                            onclick="copyContributionAccount()">
+                            Copy
+                        </button>
+                    </div>
+                </div>
+
+                <div class="workspace-notice workspace-notice-warning mt-3">
+                    <div>
+                        <strong>Important</strong>
+                        <p>
+                            Confirm the account details before transferring.
+                            Only submit after making the transfer.
+                        </p>
+                    </div>
+                </div>
+
+            </div>
+
+        </div>
+
+        <!-- Submission form -->
+
+        <div class="col-12 col-lg-7">
+
+            <div class="app-card">
+
+                <span class="section-eyebrow">PAYMENT CONFIRMATION</span>
+
+                <h2 class="h5 fw-bold mt-2 mb-1">
+                    Submit a contribution
+                </h2>
+
+                <p class="text-muted small mb-4">
+                    Partial contributions are allowed.
+                    Your submission will be reviewed by the group owner.
+                </p>
+
+                {% if form.non_field_errors %}
+                    <div class="workspace-notice workspace-notice-warning mb-3">
+                        <div>
+                            {% for error in form.non_field_errors %}
+                                <p class="mb-1">{{ error }}</p>
+                            {% endfor %}
+                        </div>
+                    </div>
+                {% endif %}
+
+                <form method="post" enctype="multipart/form-data">
+                    {% csrf_token %}
+
+                    <div class="mb-3">
+                        <label for="{{ form.amount.id_for_label }}"
+                               class="form-label fw-semibold">
+                            {{ form.amount.label }}
+                        </label>
+
+                        {{ form.amount }}
+
+                        {% for error in form.amount.errors %}
+                            <div class="field-error">{{ error }}</div>
+                        {% endfor %}
+
+                        <div class="form-text">
+                            Maximum currently available:
+                            ₦{{ outstanding|floatformat:2 }}
+                        </div>
+                    </div>
+
+                    <div class="mb-3">
+                        <label for="{{ form.payment_reference.id_for_label }}"
+                               class="form-label fw-semibold">
+                            {{ form.payment_reference.label }}
+                        </label>
+
+                        {{ form.payment_reference }}
+
+                        {% for error in form.payment_reference.errors %}
+                            <div class="field-error">{{ error }}</div>
+                        {% endfor %}
+                    </div>
+
+                    <div class="mb-4">
+                        <label for="{{ form.evidence.id_for_label }}"
+                               class="form-label fw-semibold">
+                            {{ form.evidence.label }}
+                        </label>
+
+                        {{ form.evidence }}
+
+                        {% for error in form.evidence.errors %}
+                            <div class="field-error">{{ error }}</div>
+                        {% endfor %}
+
+                        <div class="form-text">
+                            Optional · JPG, PNG or PDF · Maximum 5 MB
+                        </div>
+                    </div>
+
+                    <button
+                        type="submit"
+                        class="btn btn-brand w-100"
+                        {% if outstanding <= 0 %}disabled{% endif %}>
+                        Submit contribution
+                    </button>
+
+                </form>
+
+            </div>
+
+        </div>
+
+    </div>
+
+    <!-- Contribution history -->
+
+    <div class="app-card mt-4">
+
+        <div class="section-card-heading">
+            <div>
+                <h2>Contribution history</h2>
+                <p>Your payment submissions for this round.</p>
+            </div>
+        </div>
+
+        {% if submissions %}
+
+            <div class="table-responsive">
+                <table class="table align-middle">
+                    <thead>
+                        <tr>
+                            <th>Reference</th>
+                            <th>Amount</th>
+                            <th>Date submitted</th>
+                            <th>Status</th>
+                        </tr>
+                    </thead>
+
+                    <tbody>
+                        {% for submission in submissions %}
+                            <tr>
+                                <td>{{ submission.payment_reference }}</td>
+
+                                <td>
+                                    ₦{{ submission.amount|floatformat:2 }}
+                                </td>
+
+                                <td>
+                                    {{ submission.submitted_at|date:"M d, Y · h:i A" }}
+                                </td>
+
+                                <td>
+                                    {% if submission.status == "verified" %}
+                                        <span class="status-pill status-success">
+                                            Verified
+                                        </span>
+                                    {% elif submission.status == "rejected" %}
+                                        <span class="status-pill status-danger">
+                                            Rejected
+                                        </span>
+                                    {% else %}
+                                        <span class="status-pill status-warning">
+                                            Awaiting verification
+                                        </span>
+                                    {% endif %}
+                                </td>
+                            </tr>
+
+                            {% if submission.status == "rejected" and submission.rejection_reason %}
+                                <tr>
+                                    <td colspan="4">
+                                        <small class="text-danger">
+                                            Reason: {{ submission.rejection_reason }}
+                                        </small>
+                                    </td>
+                                </tr>
+                            {% endif %}
+
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+
+        {% else %}
+
+            <p class="text-muted mb-0">
+                You have not submitted any contributions for this round yet.
+            </p>
+
+        {% endif %}
+
+    </div>
+
+</section>
+
+<script>
+function copyContributionAccount() {
+    const accountNumber = document.getElementById(
+        "paymentAccountNumber"
+    ).textContent.trim();
+
+    navigator.clipboard.writeText(accountNumber).then(() => {
+        const button = document.querySelector(
+            "[onclick='copyContributionAccount()']"
+        );
+
+        const originalText = button.textContent;
+        button.textContent = "Copied";
+
+        setTimeout(() => {
+            button.textContent = originalText;
+        }, 1500);
+    });
+}
+</script>
+
+{% endblock %}

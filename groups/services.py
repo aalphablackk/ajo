@@ -9,12 +9,19 @@ from .models import (
     GroupMembership,
     HistoricalContribution,
     HistoricalImportBatch,
+    GroupPaymentDetails,
+    GroupPaymentDetailsHistory,
+    GroupNotification,
+    ContributionSubmission,
+    ContributionReviewEvent
 )
 from datetime import date, datetime
 
 from django.utils import timezone
 
 from .scheduling import calculate_payout_dates
+from decimal import Decimal
+from django.db.models import Sum
 
 @transaction.atomic
 def create_historical_import_batch(
@@ -524,4 +531,628 @@ def activate_new_cycle(*, cycle_id, actor, first_payout_date):
         "updated_at",
     ])
 
+    notify_cycle_participants(
+        cycle=cycle,
+        actor=actor,
+        notification_type=(
+            GroupNotification.NotificationType.CYCLE_ACTIVATED
+        ),
+        title="Ajo cycle activated",
+        message=(
+            f"Cycle {cycle.cycle_number} in {group.name} "
+            "is now active. Your contribution schedule is underway."
+        ),
+    )
+
     return created_rounds
+
+@transaction.atomic
+def update_group_payment_details(
+    *,
+    group_id,
+    actor,
+    bank_name,
+    account_name,
+    account_number,
+    reason,
+):
+    """
+    Create or update a group's contribution payment destination.
+
+    Only the group owner can change the destination.
+    Every approved group member receives a persistent notification.
+    Each change creates an immutable history record.
+    """
+
+    if not actor or not actor.is_authenticated:
+        raise ValidationError("Authentication is required.")
+
+    group = (
+        AjoGroup.objects
+        .select_for_update()
+        .filter(pk=group_id)
+        .first()
+    )
+
+    if not group:
+        raise ValidationError("The selected Ajo group does not exist.")
+
+    if group.owner_id != actor.pk:
+        raise ValidationError(
+            "Only the group owner can update payment details."
+        )
+
+    bank_name = bank_name.strip()
+    account_name = account_name.strip()
+    account_number = account_number.strip()
+    reason = reason.strip()
+
+    if not bank_name or not account_name:
+        raise ValidationError(
+            "Bank name and account name are required."
+        )
+
+    if not reason:
+        raise ValidationError(
+            "Provide a reason for changing payment details."
+        )
+
+    if not account_number.isdigit() or len(account_number) != 10:
+        raise ValidationError(
+            "Enter a valid 10-digit Nigerian bank account number."
+        )
+
+    details = (
+        GroupPaymentDetails.objects
+        .select_for_update()
+        .filter(group=group)
+        .first()
+    )
+
+    if details:
+        old_values = {
+            "bank_name": details.bank_name,
+            "account_name": details.account_name,
+            "account_number": details.account_number,
+        }
+
+        if (
+            details.bank_name == bank_name
+            and details.account_name == account_name
+            and details.account_number == account_number
+        ):
+            raise ValidationError(
+                "The new payment details are identical to the current details."
+            )
+
+        new_version = details.version + 1
+
+    else:
+        old_values = {
+            "bank_name": "",
+            "account_name": "",
+            "account_number": "",
+        }
+
+        new_version = 1
+        details = GroupPaymentDetails(group=group)
+
+    details.bank_name = bank_name
+    details.account_name = account_name
+    details.account_number = account_number
+    details.version = new_version
+    details.updated_by = actor
+
+    details.full_clean()
+    details.save()
+
+    GroupPaymentDetailsHistory.objects.create(
+        group=group,
+        version=new_version,
+        old_bank_name=old_values["bank_name"],
+        old_account_name=old_values["account_name"],
+        old_account_number=old_values["account_number"],
+        new_bank_name=bank_name,
+        new_account_name=account_name,
+        new_account_number=account_number,
+        changed_by=actor,
+        reason=reason,
+
+    )
+
+    notify_group_members(
+        group=group,
+        actor=actor,
+        notification_type=(
+            GroupNotification.NotificationType.PAYMENT_DETAILS_UPDATED
+        ),
+        title="Group payment details updated",
+        message=(
+            f"The contribution bank details for {group.name} "
+            "have been updated. Review the current details "
+            "before making your next transfer."
+        ),
+    )
+
+
+    return details
+
+def create_group_notification(
+    *,
+    group,
+    recipient,
+    actor=None,
+    notification_type,
+    title,
+    message,
+):
+    """
+    Create one persistent notification for a group recipient.
+    """
+    if not recipient or not recipient.is_authenticated:
+        raise ValidationError("A valid notification recipient is required.")
+
+    if not title or not message:
+        raise ValidationError("Notification title and message are required.")
+
+    return GroupNotification.objects.create(
+        group=group,
+        recipient=recipient,
+        actor=actor,
+        notification_type=notification_type,
+        title=title,
+        message=message,
+    )
+
+
+def notify_group_members(
+    *,
+    group,
+    actor=None,
+    notification_type,
+    title,
+    message,
+):
+    """
+    Notify all approved members of a group.
+
+    The group owner is included if they have an approved membership.
+    """
+    memberships = (
+        GroupMembership.objects
+        .filter(
+            group=group,
+            status=GroupMembership.Status.APPROVED,
+        )
+        .select_related("user")
+    )
+
+    notifications = [
+        GroupNotification(
+            group=group,
+            recipient=membership.user,
+            actor=actor,
+            notification_type=notification_type,
+            title=title,
+            message=message,
+        )
+        for membership in memberships
+    ]
+
+    if not notifications:
+        return []
+
+    return GroupNotification.objects.bulk_create(notifications)
+def notify_cycle_participants(
+    *,
+    cycle,
+    actor=None,
+    notification_type,
+    title,
+    message,
+):
+    """
+    Notify active participants whose group memberships
+    are still approved.
+    """
+
+    participants = (
+        CycleParticipant.objects
+        .filter(
+            cycle=cycle,
+            status=CycleParticipant.Status.ACTIVE,
+            membership__status=GroupMembership.Status.APPROVED,
+        )
+        .select_related("membership__user")
+    )
+
+    notifications = [
+        GroupNotification(
+            group=cycle.group,
+            recipient=participant.membership.user,
+            actor=actor,
+            notification_type=notification_type,
+            title=title,
+            message=message,
+        )
+        for participant in participants
+    ]
+
+    if not notifications:
+        return []
+
+    return GroupNotification.objects.bulk_create(notifications)
+
+
+@transaction.atomic
+def submit_contribution(
+    *,
+    round_id,
+    participant_id,
+    actor,
+    amount,
+    payment_reference,
+    evidence=None,
+):
+    """
+    Record a participant's contribution submission for an active round.
+
+    Pending and verified submissions count against the participant's
+    contribution obligation. Rejected submissions do not.
+
+    The group row is locked first to serialize submissions and prevent
+    concurrent requests from exceeding the contribution obligation.
+    """
+
+    if not actor or not actor.is_authenticated:
+        raise ValidationError("Authentication is required.")
+
+    # Resolve the relationships before applying locks.
+    round_reference = (
+        AjoRound.objects
+        .filter(pk=round_id)
+        .values("cycle_id")
+        .first()
+    )
+
+    if not round_reference:
+        raise ValidationError("The selected payout round does not exist.")
+
+    cycle_reference = (
+        AjoCycle.objects
+        .filter(pk=round_reference["cycle_id"])
+        .values("group_id")
+        .first()
+    )
+
+    if not cycle_reference:
+        raise ValidationError("The selected cycle does not exist.")
+
+    # Follow the established lock order: group, cycle, round, participant.
+    group = (
+        AjoGroup.objects
+        .select_for_update()
+        .filter(pk=cycle_reference["group_id"])
+        .first()
+    )
+
+    if not group:
+        raise ValidationError("The selected group does not exist.")
+
+    cycle = (
+        AjoCycle.objects
+        .select_for_update()
+        .filter(
+            pk=round_reference["cycle_id"],
+            group=group,
+        )
+        .first()
+    )
+
+    if not cycle:
+        raise ValidationError("The selected cycle does not exist.")
+
+    ajo_round = (
+        AjoRound.objects
+        .select_for_update()
+        .filter(
+            pk=round_id,
+            cycle=cycle,
+        )
+        .first()
+    )
+
+    if not ajo_round:
+        raise ValidationError("The selected payout round does not exist.")
+
+    participant = (
+        CycleParticipant.objects
+        .select_for_update()
+        .select_related("membership")
+        .filter(
+            pk=participant_id,
+            cycle=cycle,
+        )
+        .first()
+    )
+
+    if not participant:
+        raise ValidationError(
+            "You are not a participant in this cycle."
+        )
+
+    if participant.membership.user_id != actor.pk:
+        raise ValidationError(
+            "You can only submit your own contributions."
+        )
+
+    if participant.status != CycleParticipant.Status.ACTIVE:
+        raise ValidationError(
+            "Only active cycle participants can submit contributions."
+        )
+
+    if participant.membership.status != GroupMembership.Status.APPROVED:
+        raise ValidationError(
+            "Your group membership must be approved."
+        )
+
+    if cycle.status != AjoCycle.Status.ACTIVE:
+        raise ValidationError(
+            "Contributions can only be submitted to an active cycle."
+        )
+
+    if ajo_round.status != AjoRound.Status.ACTIVE:
+        raise ValidationError(
+            "Contributions can only be submitted for the active payout round."
+        )
+
+    # Validate the submitted amount.
+    try:
+        amount = Decimal(str(amount))
+    except (TypeError, ValueError, ArithmeticError):
+        raise ValidationError("Enter a valid contribution amount.")
+
+    if not amount.is_finite() or amount <= Decimal("0"):
+        raise ValidationError(
+            "The contribution amount must be greater than zero."
+        )
+
+    payment_reference = (payment_reference or "").strip()
+
+    if not payment_reference:
+        raise ValidationError(
+            "A transaction reference is required."
+        )
+
+    # Prevent reuse of a transaction reference within the group.
+    duplicate_reference = ContributionSubmission.objects.filter(
+        ajo_round__cycle__group=group,
+        payment_reference__iexact=payment_reference,
+    ).exists()
+
+    if duplicate_reference:
+        raise ValidationError(
+            "This transaction reference has already been submitted."
+        )
+
+    # Lock and retrieve the current payment destination.
+    payment_details = (
+        GroupPaymentDetails.objects
+        .select_for_update()
+        .filter(group=group)
+        .first()
+    )
+
+    if not payment_details:
+        raise ValidationError(
+            "The group owner has not configured contribution bank details."
+        )
+
+    # Retrieve the immutable history record matching the current version.
+    payment_history = (
+        GroupPaymentDetailsHistory.objects
+        .select_for_update()
+        .filter(
+            group=group,
+            version=payment_details.version,
+        )
+        .first()
+    )
+
+    if not payment_history:
+        raise ValidationError(
+            "The current payment details have no matching history record. "
+            "Please contact the group owner."
+        )
+
+    # Calculate the amount already pending or verified for this
+    # participant in this round.
+    existing_total = (
+        ContributionSubmission.objects
+        .filter(
+            ajo_round=ajo_round,
+            participant=participant,
+            status__in=[
+                ContributionSubmission.Status.PENDING,
+                ContributionSubmission.Status.VERIFIED,
+            ],
+        )
+        .aggregate(total=Sum("amount"))["total"]
+        or Decimal("0.00")
+    )
+
+    outstanding = cycle.contribution_amount - existing_total
+
+    if outstanding <= Decimal("0"):
+        raise ValidationError(
+            "Your contribution obligation for this round is already fulfilled."
+        )
+
+    if amount > outstanding:
+        raise ValidationError(
+            f"Your maximum remaining contribution for this round is "
+            f"₦{outstanding:,.2f}."
+        )
+
+    submission = ContributionSubmission(
+        ajo_round=ajo_round,
+        participant=participant,
+        payment_details_history=payment_history,
+        amount=amount,
+        payment_reference=payment_reference,
+        evidence=evidence,
+        status=ContributionSubmission.Status.PENDING,
+    )
+
+    submission.full_clean()
+    submission.save()
+
+    return submission
+
+@transaction.atomic
+def verify_contribution_submission(*, submission_id, actor):
+    """
+    Verify a pending contribution submitted to a group owned by actor.
+    """
+    if not actor or not actor.is_authenticated:
+        raise ValidationError("Authentication is required.")
+
+    submission = (
+        ContributionSubmission.objects
+        .select_for_update()
+        .select_related(
+            "ajo_round__cycle__group",
+            "participant__membership__user",
+        )
+        .filter(pk=submission_id)
+        .first()
+    )
+
+    if not submission:
+        raise ValidationError("Contribution submission not found.")
+
+    group = submission.ajo_round.cycle.group
+
+    if group.owner_id != actor.pk:
+        raise ValidationError(
+            "Only the group owner can review contributions."
+        )
+
+    if submission.status != ContributionSubmission.Status.PENDING:
+        raise ValidationError(
+            "This contribution has already been reviewed."
+        )
+
+    submission.status = ContributionSubmission.Status.VERIFIED
+    submission.reviewed_by = actor
+    submission.reviewed_at = timezone.now()
+    submission.rejection_reason = ""
+    submission.full_clean()
+    submission.save(update_fields=[
+        "status",
+        "reviewed_by",
+        "reviewed_at",
+        "rejection_reason",
+    ])
+
+    ContributionReviewEvent.objects.create(
+        submission=submission,
+        action=ContributionReviewEvent.Action.VERIFIED,
+        performed_by=actor,
+    )
+
+    create_group_notification(
+        group=group,
+        recipient=submission.participant.membership.user,
+        actor=actor,
+        notification_type="contribution_verified",
+        title="Contribution verified",
+        message=(
+            f"Your contribution of ₦{submission.amount:,.2f} "
+            f"for Round {submission.ajo_round.round_number} "
+            f"in {group.name} has been verified."
+        ),
+    )
+
+    return submission
+
+
+@transaction.atomic
+def reject_contribution_submission(
+    *,
+    submission_id,
+    actor,
+    reason,
+):
+    """
+    Reject a pending contribution and notify its member.
+    """
+    if not actor or not actor.is_authenticated:
+        raise ValidationError("Authentication is required.")
+
+    reason = (reason or "").strip()
+
+    if len(reason) < 5:
+        raise ValidationError(
+            "A clear rejection reason of at least 5 characters is required."
+        )
+
+    submission = (
+        ContributionSubmission.objects
+        .select_for_update()
+        .select_related(
+            "ajo_round__cycle__group",
+            "participant__membership__user",
+        )
+        .filter(pk=submission_id)
+        .first()
+    )
+
+    if not submission:
+        raise ValidationError("Contribution submission not found.")
+
+    group = submission.ajo_round.cycle.group
+
+    if group.owner_id != actor.pk:
+        raise ValidationError(
+            "Only the group owner can review contributions."
+        )
+
+    if submission.status != ContributionSubmission.Status.PENDING:
+        raise ValidationError(
+            "This contribution has already been reviewed."
+        )
+
+    submission.status = ContributionSubmission.Status.REJECTED
+    submission.reviewed_by = actor
+    submission.reviewed_at = timezone.now()
+    submission.rejection_reason = reason
+    submission.full_clean()
+    submission.save(update_fields=[
+        "status",
+        "reviewed_by",
+        "reviewed_at",
+        "rejection_reason",
+    ])
+
+    ContributionReviewEvent.objects.create(
+        submission=submission,
+        action=ContributionReviewEvent.Action.REJECTED,
+        performed_by=actor,
+        reason=reason,
+    )
+
+    create_group_notification(
+        group=group,
+        recipient=submission.participant.membership.user,
+        actor=actor,
+        notification_type="contribution_rejected",
+        title="Contribution needs attention",
+        message=(
+            f"Your contribution of ₦{submission.amount:,.2f} "
+            f"for Round {submission.ajo_round.round_number} "
+            f"in {group.name} was not verified. Reason: {reason[:120]}"
+        ),
+    )
+
+    return submission

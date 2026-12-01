@@ -1,0 +1,107 @@
+
+{% extends "base.html" %}
+
+{% block title %}Notifications | Digital Ajo{% endblock %}
+
+{% block content %}
+
+<div class="workspace-page">
+
+    <div class="workspace-section-heading mb-4">
+        <div>
+            <span class="section-eyebrow">YOUR ACCOUNT</span>
+            <h1 class="h3 fw-bold">Notifications</h1>
+            <p>Updates about your Ajo groups and contributions.</p>
+        </div>
+
+        <div class="d-flex align-items-center gap-3 flex-wrap">
+            <span class="status-pill status-info">
+                {{ unread_count }} unread
+            </span>
+
+            {% if unread_count > 0 %}
+                <form method="POST"
+                    action="{% url 'groups:mark_all_notifications_read' %}">
+                    {% csrf_token %}
+
+                    <button type="submit" class="btn btn-outline-brand btn-sm">
+                        Mark all as read
+                    </button>
+                </form>
+            {% endif %}
+        </div>
+    </div>
+
+    {% if notifications %}
+
+        <div class="notification-list">
+
+            {% for notification in notifications %}
+
+                <article class="notification-item {% if not notification.is_read %}is-unread{% endif %}">
+
+                    <div class="notification-item-icon" aria-hidden="true">
+                        ♧
+                    </div>
+
+                    <div class="notification-item-content">
+
+                        <div class="notification-item-heading">
+                            <strong>{{ notification.title }}</strong>
+
+                            {% if not notification.is_read %}
+                                <span class="status-pill status-info">
+                                    New
+                                </span>
+                            {% endif %}
+                        </div>
+
+                        <p>{{ notification.message }}</p>
+
+                        <div class="notification-item-meta">
+                            <span>{{ notification.group.name }}</span>
+                            <span>·</span>
+                            <span>{{ notification.created_at|date:"M d, Y · h:i A" }}</span>
+                        </div>
+
+                    </div>
+
+                    <form method="POST"
+                          action="{% url 'groups:mark_notification_read' notification.id %}">
+
+                        {% csrf_token %}
+
+                        <button type="submit"
+                                class="btn btn-outline-brand btn-sm">
+                            {% if notification.is_read %}
+                                Open group
+                            {% else %}
+                                View update
+                            {% endif %}
+                        </button>
+
+                    </form>
+
+                </article>
+
+            {% endfor %}
+
+        </div>
+
+    {% else %}
+
+        <div class="app-card workspace-empty-state">
+            <div class="group-empty-icon">♧</div>
+
+            <h3>You're all caught up</h3>
+
+            <p>
+                New updates from your Ajo groups will appear here.
+            </p>
+        </div>
+
+    {% endif %}
+
+</div>
+
+{% endblock %}

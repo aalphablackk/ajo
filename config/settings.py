@@ -88,6 +88,7 @@ TEMPLATES = [
                 'django.template.context_processors.request',
                 'django.contrib.auth.context_processors.auth',
                 'django.contrib.messages.context_processors.messages',
+                "groups.context_processors.ajo_notifications",
             ],
         },
     },
@@ -177,6 +178,8 @@ STATIC_ROOT = BASE_DIR / 'staticfiles'
 
 MEDIA_URL = 'media/'
 MEDIA_ROOT = BASE_DIR / 'media'
+
+PRIVATE_MEDIA_ROOT = BASE_DIR / "private_media"
 
 STORAGES = {
     'default': {

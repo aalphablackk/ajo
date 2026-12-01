@@ -234,3 +234,78 @@
     </div>
 
 </section>
+<section class="workspace-section">
+
+    <div class="workspace-section-heading">
+        <div>
+            <span class="section-eyebrow">CONTRIBUTION INFORMATION</span>
+            <h2>Where to pay</h2>
+            <p>
+                Use these bank details when transferring contributions
+                to the group owner.
+            </p>
+        </div>
+
+        {% if payment_details %}
+            <span class="status-pill status-success">
+                Current details
+            </span>
+        {% else %}
+            <span class="status-pill status-warning">
+                Not configured
+            </span>
+        {% endif %}
+    </div>
+
+    {% if payment_details %}
+
+        <div class="app-card">
+
+            <div class="workspace-detail-list">
+
+                <div>
+                    <span>Bank name</span>
+                    <strong>{{ payment_details.bank_name }}</strong>
+                </div>
+
+                <div>
+                    <span>Account name</span>
+                    <strong>{{ payment_details.account_name }}</strong>
+                </div>
+
+                <div>
+                    <span>Account number</span>
+                    <strong>{{ payment_details.account_number }}</strong>
+                </div>
+
+            </div>
+
+            <p class="text-muted small mt-3 mb-0">
+                Always verify the account details before making a transfer.
+                If the owner updates the destination, review the latest details
+                before your next contribution.
+            </p>
+
+        </div>
+
+    {% else %}
+
+        <div class="app-card">
+
+            <p class="mb-0">
+                {% if is_owner %}
+                    Your group does not have a contribution bank account yet.
+                    <a href="{% url 'groups:group_workspace' group.id %}?tab=settings">
+                        Configure payment details
+                    </a>
+                {% else %}
+                    The group owner has not configured a contribution bank account yet.
+                    Contact the owner before making a transfer.
+                {% endif %}
+            </p>
+
+        </div>
+
+    {% endif %}
+
+</section>

@@ -18,7 +18,19 @@
         <span class="sidebar-link-icon" aria-hidden="true">▦</span>
         <span>My Ajo Groups</span>
     </a>
+    <a
+    class="sidebar-link {% if request.resolver_match.namespace == 'groups' and request.resolver_match.url_name == 'notification_list' %}active{% endif %}"
+    href="{% url 'groups:notification_list' %}"
+>
+    <span class="sidebar-link-icon" aria-hidden="true">♧</span>
+    <span>Notifications</span>
 
+    {% if ajo_unread_notification_count %}
+        <span class="notification-count">
+            {{ ajo_unread_notification_count }}
+        </span>
+    {% endif %}
+</a>
     <div class="sidebar-divider"></div>
 
     <p class="sidebar-section-label">ACCOUNT</p>

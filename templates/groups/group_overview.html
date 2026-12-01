@@ -70,12 +70,6 @@
     <span class="workspace-nav-disabled workspace-tab-disabled"
           aria-disabled="true"
           title="This feature is not available yet">
-        Contributions
-    </span>
-
-    <span class="workspace-nav-disabled workspace-tab-disabled"
-          aria-disabled="true"
-          title="This feature is not available yet">
         Payouts
     </span>
 
@@ -116,6 +110,9 @@
 
     {% elif active_tab == "cycles" %}
         {% include "groups/partials/cycles_panel.html" %}
+
+    {% elif active_tab == "contributions" %}
+        {% include "groups/partials/contributions_panel.html" %}
 
     {% elif active_tab == "settings" and is_owner %}
         {% include "groups/partials/settings_panel.html" %}
@@ -210,7 +207,12 @@
                         <span aria-hidden="true">→</span>
                     </a>
                 {% endif %} {% endcomment %}
-
+{% if is_owner %}
+    <a href="{% url 'groups:contribution_management' group.id %}"
+       class="btn btn-outline-secondary">
+        Manage contributions
+    </a>
+{% endif %}
 
 {% if is_owner %}
 

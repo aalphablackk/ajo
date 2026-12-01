@@ -165,7 +165,15 @@
                     {% endfor %}
 
                 </div>
-
+                {% if cycle.status == "active" %}
+                    <div class="mt-4">
+                       <a
+                            href="{% url 'groups:group_workspace' group.id %}?tab=contributions"
+                            class="btn btn-brand btn-sm">
+                            View contributions
+                        </a>
+                    </div>
+                {% endif %}
 
                 {% if is_owner %}
 

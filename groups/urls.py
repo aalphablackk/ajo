@@ -26,4 +26,12 @@ urlpatterns = [
     path("<int:group_id>/cycles/<int:cycle_id>/rotation/random/",views.generate_random_rotation,name="generate_random_rotation"),
     path("<int:group_id>/cycles/<int:cycle_id>/rotation/confirm/",views.confirm_rotation,name="confirm_rotation"),
     path("<int:group_id>/cycles/<int:cycle_id>/activate/",views.activate_cycle,name="activate_cycle",),
+    path("notifications/",views.notification_list,name="notification_list",),
+    path("notifications/<int:notification_id>/read/",views.mark_notification_read,name="mark_notification_read",),
+    path("notifications/read-all/",views.mark_all_notifications_read,name="mark_all_notifications_read",),
+    path("<int:group_id>/contributions/submit/",views.contribution_submit,name="contribution_submit",),
+    path("<int:group_id>/contributions/",views.contribution_management,name="contribution_management",),
+    path("<int:group_id>/contributions/<int:submission_id>/verify/",views.verify_contribution,name="verify_contribution",),
+    path("<int:group_id>/contributions/<int:submission_id>/reject/",views.reject_contribution,name="reject_contribution",),
+    path("<int:group_id>/contributions/<int:submission_id>/evidence/",views.download_contribution_evidence,name="download_contribution_evidence",),
 ]

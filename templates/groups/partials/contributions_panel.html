@@ -1,0 +1,468 @@
+
+    <div class="contributions-panel">
+
+        {% if is_owner %}
+            <div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-4">
+                <div>
+                    <span class="section-eyebrow">GROUP FINANCIAL ACTIVITY</span>
+                    <h2 class="h4 fw-bold mb-1">Contributions</h2>
+                    <p class="text-muted mb-0">
+                        Review submitted payments and monitor group contributions.
+                    </p>
+                </div>
+                <span class="status-pill status-info">
+                    {{ contribution_pending_count }} awaiting review
+                </span>
+            </div>
+
+            <div class="row g-3 mb-4">
+                <div class="col-12 col-sm-6 col-xl-4">
+                    <div class="app-card h-100">
+                        <span class="section-eyebrow">VERIFIED CONTRIBUTIONS</span>
+                        <div class="h4 fw-bold text-success mt-2 mb-0">
+                            ₦{{ verified_total|floatformat:2 }}
+                        </div>
+                    </div>
+                </div>
+
+                <div class="col-12 col-sm-6 col-xl-4">
+                    <div class="app-card h-100">
+                        <span class="section-eyebrow">PENDING VERIFICATION</span>
+                        <div class="h4 fw-bold mt-2 mb-0">
+                            ₦{{ pending_total|floatformat:2 }}
+                        </div>
+                    </div>
+                </div>
+
+                <div class="col-12 col-sm-6 col-xl-4">
+                    <div class="app-card h-100">
+                        <span class="section-eyebrow">REJECTED SUBMISSIONS</span>
+                        <div class="h4 fw-bold text-danger mt-2 mb-0">
+                            ₦{{ rejected_total|floatformat:2 }}
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <section class="app-card mb-4">
+                <div class="mb-3">
+                    <h3 class="h5 fw-bold mb-1">Awaiting verification</h3>
+                    <p class="text-muted small mb-0">
+                        Confirm the transaction before marking a payment as verified.
+                    </p>
+                </div>
+
+                {% for submission in pending_submissions %}
+                    <div class="contribution-review-item">
+                        <div class="min-w-0 flex-grow-1">
+                            <strong>
+                                {{ submission.participant.membership.user.full_name }}
+                            </strong>
+
+                            <div class="small text-muted">
+                                Cycle {{ submission.ajo_round.cycle.cycle_number }}
+                                · Round {{ submission.ajo_round.round_number }}
+                            </div>
+
+                            <div class="small text-muted">
+                                Ref: {{ submission.payment_reference }}
+                            </div>
+
+                            <div class="small text-muted">
+                                Submitted {{ submission.submitted_at|date:"M j, Y · g:i A" }}
+                            </div>
+{% if submission.evidence %}
+    <div class="d-flex flex-wrap gap-2 mt-2">
+        <button type="button"
+                class="btn btn-sm btn-outline-brand"
+                data-bs-toggle="modal"
+                data-bs-target="#evidenceModal{{ submission.id }}">
+            <i class="bi bi-eye"></i>
+            View evidence
+        </button>
+
+        <a href="{% url 'groups:download_contribution_evidence' group.id submission.id %}"
+           class="btn btn-sm btn-outline-secondary"
+           download>
+            <i class="bi bi-download"></i>
+            Download
+        </a>
+    </div>
+{% else %}
+    <span class="small text-muted d-block mt-2">
+        No evidence attached
+    </span>
+{% endif %}
+
+
+
+                        </div>
+
+                        <div class="contribution-review-action">
+                            <div class="h5 fw-bold mb-3">
+                                ₦{{ submission.amount|floatformat:2 }}
+                            </div>
+
+                            <form method="post"
+                                action="{% url 'groups:verify_contribution' group.id submission.id %}"
+                                class="mb-2">
+                                {% csrf_token %}
+                                <button type="submit"
+                                        class="btn btn-brand btn-sm w-100">
+                                    Verify payment
+                                </button>
+                            </form>
+
+                            <button type="button"
+                                    class="btn btn-outline-danger btn-sm w-100"
+                                    data-bs-toggle="modal"
+                                    data-bs-target="#rejectModal{{ submission.id }}">
+                                Reject payment
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="modal fade"
+                        id="rejectModal{{ submission.id }}"
+                        tabindex="-1"
+                        aria-hidden="true">
+                        <div class="modal-dialog modal-dialog-centered">
+                            <div class="modal-content">
+                                <form method="post"
+                                    action="{% url 'groups:reject_contribution' group.id submission.id %}">
+                                    {% csrf_token %}
+
+                                    <div class="modal-header">
+                                        <h5 class="modal-title">Reject contribution</h5>
+                                        <button type="button"
+                                                class="btn-close"
+                                                data-bs-dismiss="modal"
+                                                aria-label="Close"></button>
+                                    </div>
+
+                                    <div class="modal-body">
+                                        <p class="text-muted small">
+                                            Explain why this payment cannot be verified.
+                                            The member will receive this reason.
+                                        </p>
+
+                                        <label class="form-label"
+                                            for="rejectionReason{{ submission.id }}">
+                                            Rejection reason
+                                        </label>
+
+                                        <textarea
+                                            class="form-control"
+                                            id="rejectionReason{{ submission.id }}"
+                                            name="reason"
+                                            rows="4"
+                                            minlength="5"
+                                            maxlength="1000"
+                                            required></textarea>
+                                    </div>
+
+                                    <div class="modal-footer">
+                                        <button type="button"
+                                                class="btn btn-light"
+                                                data-bs-dismiss="modal">
+                                            Cancel
+                                        </button>
+                                        <button type="submit"
+                                                class="btn btn-danger">
+                                            Confirm rejection
+                                        </button>
+                                    </div>
+                                </form>
+                            </div>
+                        </div>
+                    </div>
+                {% empty %}
+                    <div class="empty-state py-4 text-center">
+                        <h4 class="h6 fw-bold">Nothing to review</h4>
+                        <p class="text-muted small mb-0">
+                            New member submissions will appear here.
+                        </p>
+                    </div>
+                {% endfor %}
+            </section>
+
+            {% if current_participant and active_contribution_round and payment_details %}
+                <section class="app-card mb-4">
+                    <h3 class="h5 fw-bold mb-1">Your contribution</h3>
+                    <p class="text-muted small mb-3">
+                        You are also participating in Cycle
+                        {{ active_contribution_cycle.cycle_number }}.
+                    </p>
+                    <div class="workspace-notice workspace-notice-info mb-3">
+                        <div>
+                            <strong>Group payment account</strong>
+                            <p class="mb-1">{{ payment_details.bank_name }}</p>
+                            <p class="mb-1">{{ payment_details.account_name }}</p>
+                            <strong>{{ payment_details.account_number }}</strong>
+                        </div>
+                    </div>
+                    {% include "groups/partials/contribution_submission_form.html" %}
+                </section>
+            {% endif %}
+
+        {% else %}
+            <div class="mb-4">
+                <span class="section-eyebrow">YOUR FINANCIAL ACTIVITY</span>
+                <h2 class="h4 fw-bold mb-1">Contributions</h2>
+                <p class="text-muted mb-0">
+                    Submit payments and track their verification status.
+                </p>
+            </div>
+
+            {% if active_contribution_cycle and active_contribution_round and current_participant %}
+                <div class="row g-3 mb-4">
+                    <div class="col-12 col-sm-4">
+                        <div class="app-card h-100">
+                            <span class="section-eyebrow">CONTRIBUTION TARGET</span>
+                            <div class="h5 fw-bold mt-2 mb-0">
+                                ₦{{ active_contribution_cycle.contribution_amount|floatformat:2 }}
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="col-12 col-sm-4">
+                        <div class="app-card h-100">
+                            <span class="section-eyebrow">VERIFIED</span>
+                            <div class="h5 fw-bold text-success mt-2 mb-0">
+                                ₦{{ verified_total|floatformat:2 }}
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="col-12 col-sm-4">
+                        <div class="app-card h-100">
+                            <span class="section-eyebrow">OUTSTANDING</span>
+                            <div class="h5 fw-bold mt-2 mb-0">
+                                ₦{{ outstanding|floatformat:2 }}
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <section class="app-card mb-4">
+                    <div class="mb-3">
+                        <h3 class="h5 fw-bold mb-1">Make a contribution</h3>
+                        <p class="text-muted small mb-0">
+                            Cycle {{ active_contribution_cycle.cycle_number }}
+                            · Round {{ active_contribution_round.round_number }}
+                        </p>
+                    </div>
+
+                    {% if payment_details %}
+                        <div class="workspace-notice workspace-notice-info mb-3">
+                            <div>
+                                <strong>Pay into the group's account</strong>
+                                <p class="mb-1">
+                                    {{ payment_details.bank_name }}
+                                </p>
+                                <p class="mb-1">
+                                    {{ payment_details.account_name }}
+                                </p>
+                                <strong>
+                                    {{ payment_details.account_number }}
+                                </strong>
+                            </div>
+                        </div>
+
+                        {% include "groups/partials/contribution_submission_form.html" %}
+                    {% else %}
+                        <div class="empty-state">
+                            <p class="mb-0">
+                                The group owner has not configured payment details yet.
+                            </p>
+                        </div>
+                    {% endif %}
+                </section>
+            {% else %}
+                <div class="app-card">
+                    <div class="empty-state text-center py-4">
+                        <h3 class="h5 fw-bold">No active contribution round</h3>
+                        <p class="text-muted mb-0">
+                            Your contribution form will appear when you are participating
+                            in an active cycle with an active round.
+                        </p>
+                    </div>
+                </div>
+            {% endif %}
+        {% endif %}
+
+        <section class="app-card mt-4">
+            <div class="mb-3">
+                <h3 class="h5 fw-bold mb-1">Contribution history</h3>
+                <p class="text-muted small mb-0">
+                    {% if is_owner %}
+                        All contribution submissions recorded for this group.
+                    {% else %}
+                        Your contribution submissions across this group.
+                    {% endif %}
+                </p>
+            </div>
+
+            {% for submission in contribution_submissions %}
+                <div class="contribution-history-row">
+                    <div class="min-w-0 flex-grow-1">
+                        {% if is_owner %}
+                            <strong class="d-block">
+                                {{ submission.participant.membership.user.full_name }}
+                            </strong>
+                        {% endif %}
+
+                        <span class="small text-muted d-block">
+                            Cycle {{ submission.ajo_round.cycle.cycle_number }}
+                            · Round {{ submission.ajo_round.round_number }}
+                        </span>
+
+                        <span class="small text-muted d-block">
+                            Ref: {{ submission.payment_reference }}
+                        </span>
+
+                        <span class="small text-muted d-block">
+                            {{ submission.submitted_at|date:"M j, Y · g:i A" }}
+                        </span>
+
+                        {% if submission.status == "rejected" %}
+                            <p class="small text-danger mt-1 mb-0">
+                                Reason: {{ submission.rejection_reason }}
+                            </p>
+                        {% elif submission.reviewed_by %}
+                            <p class="small text-muted mt-1 mb-0">
+                                Reviewed by {{ submission.reviewed_by.full_name }}
+                            </p>
+                        {% endif %}
+{% if submission.evidence %}
+    <div class="d-flex flex-wrap gap-2 mt-2">
+        <button type="button"
+                class="btn btn-sm btn-outline-brand"
+                data-bs-toggle="modal"
+                data-bs-target="#evidenceModal{{ submission.id }}">
+            <i class="bi bi-eye"></i>
+            View evidence
+        </button>
+
+        <a href="{% url 'groups:download_contribution_evidence' group.id submission.id %}"
+           class="btn btn-sm btn-outline-secondary"
+           download>
+            <i class="bi bi-download"></i>
+            Download
+        </a>
+    </div>
+{% else %}
+    <span class="small text-muted d-block mt-2">
+        No evidence attached
+    </span>
+{% endif %}
+
+
+
+                    </div>
+
+                    <div class="text-end flex-shrink-0">
+                        <strong class="d-block">
+                            ₦{{ submission.amount|floatformat:2 }}
+                        </strong>
+
+                        <span class="small
+                            {% if submission.status == 'verified' %}text-success
+                            {% elif submission.status == 'rejected' %}text-danger
+                            {% else %}text-warning{% endif %}">
+                            {{ submission.get_status_display }}
+                        </span>
+                    </div>
+                </div>
+                {% if submission.evidence %}
+                    <div class="modal fade"
+                         id="evidenceModal{{ submission.id }}"
+                         tabindex="-1"
+                         aria-labelledby="evidenceModalLabel{{ submission.id }}"
+                         aria-hidden="true">
+
+                        <div class="modal-dialog modal-dialog-centered modal-xl">
+                            <div class="modal-content">
+
+                                <div class="modal-header">
+                                    <div>
+                                        <h5 class="modal-title"
+                                            id="evidenceModalLabel{{ submission.id }}">
+                                            Payment evidence
+                                        </h5>
+
+                                        <p class="text-muted small mb-0">
+                                            {{ submission.payment_reference }}
+                                            · ₦{{ submission.amount|floatformat:2 }}
+                                        </p>
+                                    </div>
+
+                                    <button type="button"
+                                            class="btn-close"
+                                            data-bs-dismiss="modal"
+                                            aria-label="Close">
+                                    </button>
+                                </div>
+
+                                <div class="modal-body text-center">
+                                    {% with filename=submission.evidence.name|lower %}
+                                        {% if ".pdf" in filename %}
+                                            <iframe
+                                                src="{% url 'groups:download_contribution_evidence' group.id submission.id %}?view=1"
+                                                title="Payment evidence PDF"
+                                                class="contribution-evidence-pdf">
+                                            </iframe>
+                                        {% else %}
+                                            <img
+                                                src="{% url 'groups:download_contribution_evidence' group.id submission.id %}?view=1"
+                                                alt="Attached payment evidence"
+                                                class="contribution-evidence-image">
+                                        {% endif %}
+                                    {% endwith %}
+                                </div>
+
+                                <div class="modal-footer">
+                                    <a href="{% url 'groups:download_contribution_evidence' group.id submission.id %}"
+                                       class="btn btn-outline-secondary"
+                                       download>
+                                        <i class="bi bi-download"></i>
+                                        Download original
+                                    </a>
+
+                                    <button type="button"
+                                            class="btn btn-brand"
+                                            data-bs-dismiss="modal">
+                                        Close
+                                    </button>
+                                </div>
+
+                            </div>
+                        </div>
+                    </div>
+                {% endif %}
+
+            {% empty %}
+                <div class="empty-state py-4 text-center">
+                    <p class="text-muted small mb-0">
+                        No contribution submissions have been recorded yet.
+                    </p>
+                </div>
+            {% endfor %}
+        </section>
+    {% comment %} {% for submission in contribution_submissions %}
+        {% if submission.evidence %}
+            <a href="{% url 'groups:download_contribution_evidence' group.id submission.id %}"
+            class="btn btn-sm btn-outline-brand mt-2"
+            download>
+                <i class="bi bi-paperclip"></i>
+                Download evidence
+            </a>
+        {% else %}
+            <span class="small text-muted d-block mt-2">
+                No evidence attached
+            </span>
+        {% endif %}
+    {% endfor %} {% endcomment %}
+
+
+    </div>

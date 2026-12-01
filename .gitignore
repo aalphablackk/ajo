@@ -24,3 +24,4 @@ media/
 # Editor and operating system files
 .DS_Store
 Thumbs.db
+/private_media/
