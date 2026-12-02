@@ -1340,7 +1340,80 @@ class HistoricalReviewWorkflowServiceTests(GroupTestBase):
             batch_id=self.batch.id,
             actor=self.owner,
         )
+    def test_historical_review_events_cannot_be_bulk_updated(self):
+        self.request_review()
 
+        events = HistoricalRecordReviewEvent.objects.filter(
+            review__batch=self.batch
+        )
+
+        original_notes = list(events.values_list("notes", flat=True))
+
+        with self.assertRaises(ValidationError):
+            events.update(notes="Tampered audit record.")
+
+        self.assertEqual(
+            list(events.values_list("notes", flat=True)),
+            original_notes,
+        )
+
+    def test_historical_review_events_cannot_be_bulk_deleted(self):
+        self.request_review()
+
+        events = HistoricalRecordReviewEvent.objects.filter(
+            review__batch=self.batch
+        )
+
+        original_count = events.count()
+
+        with self.assertRaises(ValidationError):
+            events.delete()
+
+        self.assertEqual(
+            HistoricalRecordReviewEvent.objects.filter(
+                review__batch=self.batch
+            ).count(),
+            original_count,
+        )
+    def test_historical_review_event_cannot_be_modified(self):
+        self.request_review()
+
+        event = HistoricalRecordReviewEvent.objects.get(
+            review__batch=self.batch,
+            review__participant=self.member_participant,
+            event_type=(
+                HistoricalRecordReviewEvent.EventType.REVIEW_REQUESTED
+            ),
+        )
+
+        original_notes = event.notes
+        event.notes = "Tampered audit record."
+
+        with self.assertRaises(ValidationError):
+            event.save()
+
+        event.refresh_from_db()
+        self.assertEqual(event.notes, original_notes)
+
+    def test_historical_review_event_cannot_be_deleted(self):
+        self.request_review()
+
+        event = HistoricalRecordReviewEvent.objects.get(
+            review__batch=self.batch,
+            review__participant=self.member_participant,
+            event_type=(
+                HistoricalRecordReviewEvent.EventType.REVIEW_REQUESTED
+            ),
+        )
+
+        with self.assertRaises(ValidationError):
+            event.delete()
+
+        self.assertTrue(
+            HistoricalRecordReviewEvent.objects.filter(
+                pk=event.pk
+            ).exists()
+        )
     def test_owner_can_request_member_reviews(self):
         self.request_review()
 
@@ -1672,6 +1745,12 @@ class HistoricalImportFinalizationTests(GroupTestBase):
             status=AjoRound.Status.COMPLETED,
         )
 
+        HistoricalPayout.objects.create(
+            batch=self.batch,
+            ajo_round=self.historical_round,
+            amount=self.cycle.contribution_amount * 2,
+            payout_date=date(2026, 12, 1),
+        )
         for participant in [
             self.owner_participant,
             self.member_participant,
@@ -1691,7 +1770,146 @@ class HistoricalImportFinalizationTests(GroupTestBase):
             actor=actor or self.owner,
             first_payout_date=self.first_payout_date,
         )
+    def test_non_consecutive_historical_rounds_preserve_remaining_positions(self):
+        # Expand the group to four participants.
+        self.group.max_members = 4
+        self.group.save(update_fields=["max_members"])
 
+        # Create participants in original payout positions 3 and 4.
+        third_user = User.objects.create_user(
+            email="third@example.com",
+            full_name="Third Member",
+            password="StrongPassword123!",
+        )
+
+        third_membership = GroupMembership.objects.create(
+            group=self.group,
+            user=third_user,
+            role=GroupMembership.Role.MEMBER,
+            status=GroupMembership.Status.APPROVED,
+            reviewed_by=self.owner,
+            reviewed_at=timezone.now(),
+        )
+
+        third_participant = CycleParticipant.objects.create(
+            cycle=self.cycle,
+            membership=third_membership,
+            status=CycleParticipant.Status.ACTIVE,
+            payout_position=3,
+        )
+
+        fourth_user = User.objects.create_user(
+            email="fourth@example.com",
+            full_name="Fourth Member",
+            password="StrongPassword123!",
+        )
+
+        fourth_membership = GroupMembership.objects.create(
+            group=self.group,
+            user=fourth_user,
+            role=GroupMembership.Role.MEMBER,
+            status=GroupMembership.Status.APPROVED,
+            reviewed_by=self.owner,
+            reviewed_at=timezone.now(),
+        )
+
+        fourth_participant = CycleParticipant.objects.create(
+            cycle=self.cycle,
+            membership=fourth_membership,
+            status=CycleParticipant.Status.ACTIVE,
+            payout_position=4,
+        )
+
+        # Positions 1 and 3 have already received their payouts.
+        self.batch.total_completed_rounds = 2
+        self.batch.save(update_fields=["total_completed_rounds"])
+
+        third_historical_round = AjoRound.objects.create(
+            cycle=self.cycle,
+            round_number=3,
+            participant=third_participant,
+            record_source=AjoRound.RecordSource.HISTORICAL,
+            status=AjoRound.Status.COMPLETED,
+        )
+
+        HistoricalPayout.objects.create(
+            batch=self.batch,
+            ajo_round=third_historical_round,
+            amount=self.cycle.contribution_amount * 4,
+            payout_date=date(2026, 11, 15),
+        )
+
+        # Every participant must confirm the imported historical records.
+        for participant in [third_participant, fourth_participant]:
+            HistoricalRecordReview.objects.create(
+                batch=self.batch,
+                participant=participant,
+                status=HistoricalRecordReview.Status.CONFIRMED,
+                reviewed_at=timezone.now(),
+            )
+
+        # Finalize the historical import.
+        rounds = self.finalize()
+
+        self.assertEqual(len(rounds), 2)
+
+        rounds_by_number = {
+            ajo_round.round_number: ajo_round
+            for ajo_round in rounds
+        }
+
+        # Position 2 remains position 2.
+        self.assertEqual(
+            rounds_by_number[2].participant,
+            self.member_participant,
+        )
+
+        # Position 4 remains position 4.
+        self.assertEqual(
+            rounds_by_number[4].participant,
+            fourth_participant,
+        )
+
+        # Both remaining rounds are platform-managed.
+        for ajo_round in rounds:
+            self.assertEqual(
+                ajo_round.record_source,
+                AjoRound.RecordSource.PLATFORM,
+            )
+
+        # Only the first remaining round is active.
+        self.assertEqual(
+            rounds_by_number[2].status,
+            AjoRound.Status.ACTIVE,
+        )
+
+        # The next remaining round is upcoming.
+        self.assertEqual(
+            rounds_by_number[4].status,
+            AjoRound.Status.UPCOMING,
+        )
+
+        # Live payout dates are sequential, even though round 3 is historical.
+        self.assertEqual(
+            rounds_by_number[2].scheduled_date,
+            date(2027, 1, 15),
+        )
+
+        self.assertEqual(
+            rounds_by_number[4].scheduled_date,
+            date(2027, 2, 15),
+        )
+
+        # Historical rounds remain unchanged.
+        historical_rounds = AjoRound.objects.filter(
+            cycle=self.cycle,
+            record_source=AjoRound.RecordSource.HISTORICAL,
+        ).order_by("round_number")
+
+        self.assertEqual(
+            list(historical_rounds.values_list("round_number", flat=True)),
+            [1, 3],
+        )
     def test_owner_can_finalize_historical_import(self):
         rounds = self.finalize()
 
@@ -1760,6 +1978,11 @@ class HistoricalImportFinalizationTests(GroupTestBase):
             self.finalize()
 
     def test_all_historical_rounds_must_exist(self):
+        HistoricalPayout.objects.filter(
+            ajo_round=self.historical_round,
+            batch=self.batch,
+        ).delete()
+
         self.historical_round.delete()
 
         with self.assertRaises(ValidationError):
@@ -1962,6 +2185,7 @@ class HistoricalRoundServiceTests(GroupTestBase):
         rounds = create_historical_rounds(
             batch_id=self.batch.id,
             actor=self.owner,
+            paid_participant_ids=[self.owner_participant.id],
         )
 
         self.assertEqual(len(rounds), 1)
@@ -2005,6 +2229,10 @@ class HistoricalRoundServiceTests(GroupTestBase):
         rounds = create_historical_rounds(
             batch_id=self.batch.id,
             actor=self.owner,
+            paid_participant_ids=[
+                self.owner_participant.id,
+                self.member_participant.id,
+            ],
         )
 
         self.assertEqual(len(rounds), 2)
@@ -2035,6 +2263,7 @@ class HistoricalRoundServiceTests(GroupTestBase):
             create_historical_rounds(
                 batch_id=self.batch.id,
                 actor=self.member,
+                paid_participant_ids=[self.owner_participant.id],
             )
 
     def test_incomplete_payout_order_is_rejected(self):
@@ -2046,6 +2275,7 @@ class HistoricalRoundServiceTests(GroupTestBase):
             create_historical_rounds(
                 batch_id=self.batch.id,
                 actor=self.owner,
+                paid_participant_ids=[self.owner_participant.id],
             )
 
         self.assertEqual(
@@ -2067,6 +2297,7 @@ class HistoricalRoundServiceTests(GroupTestBase):
             create_historical_rounds(
                 batch_id=self.batch.id,
                 actor=self.owner,
+                paid_participant_ids=[self.owner_participant.id],
             )
 
     def test_non_draft_batch_cannot_create_rounds(self):
@@ -2078,6 +2309,7 @@ class HistoricalRoundServiceTests(GroupTestBase):
             create_historical_rounds(
                 batch_id=self.batch.id,
                 actor=self.owner,
+                paid_participant_ids=[self.owner_participant.id],
             )
 
     def test_zero_completed_rounds_creates_no_historical_rounds(self):
@@ -2088,6 +2320,7 @@ class HistoricalRoundServiceTests(GroupTestBase):
         rounds = create_historical_rounds(
             batch_id=self.batch.id,
             actor=self.owner,
+            paid_participant_ids=[],
         )
 
         self.assertEqual(rounds, [])
@@ -2359,6 +2592,26 @@ class HistoricalPayoutServiceTests(GroupTestBase):
 
         self.assertEqual(HistoricalPayout.objects.count(), 1)
 
+    def test_database_rejects_duplicate_historical_payout_for_round(self):
+        record_historical_payout(**self.payout_data)
+
+        with self.assertRaises(IntegrityError):
+            with transaction.atomic():
+                HistoricalPayout.objects.create(
+                    batch=self.batch,
+                    ajo_round=self.historical_round,
+                    amount=Decimal("20000.00"),
+                    payout_date=date(2026, 1, 15),
+                    reference="HIST-PAYOUT-DUPLICATE",
+                    notes="Testing database uniqueness constraint.",
+                )
+
+        self.assertEqual(
+            HistoricalPayout.objects.filter(
+                ajo_round=self.historical_round,
+            ).count(),
+            1,
+        )
     def test_platform_round_cannot_receive_historical_payout(self):
         self.historical_round.record_source = AjoRound.RecordSource.PLATFORM
         self.historical_round.save(update_fields=["record_source"])

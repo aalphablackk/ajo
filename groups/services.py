@@ -135,17 +135,19 @@ def create_historical_import_batch(
 
     return batch
 
+
 @transaction.atomic
 def create_historical_rounds(
     *,
     batch_id,
     actor,
+    paid_participant_ids,
 ):
     """
-    Create completed historical rounds using the original payout order.
+    Create historical rounds for individually selected participants.
 
-    The participant with payout_position=1 receives historical round 1,
-    position=2 receives historical round 2, and so on.
+    Historical round numbers preserve each participant's original
+    payout position. They do not have to be consecutive.
     """
 
     if not actor or not actor.is_authenticated:
@@ -185,7 +187,7 @@ def create_historical_rounds(
 
     if AjoRound.objects.filter(cycle=cycle).exists():
         raise ValidationError(
-            "Rounds already exist for this cycle. Historical rounds cannot be duplicated."
+            "Rounds already exist for this cycle."
         )
 
     participants = list(
@@ -208,52 +210,98 @@ def create_historical_rounds(
 
     if any(
         participant.membership.status != GroupMembership.Status.APPROVED
+        or participant.membership.group_id != cycle.group_id
         for participant in participants
     ):
         raise ValidationError(
-            "All active participants must have approved memberships."
+            "All active participants must have approved memberships in this group."
         )
 
-    positions = [
-        participant.payout_position
+    positions = [p.payout_position for p in participants]
+
+    if positions != list(range(1, participant_count + 1)):
+        raise ValidationError(
+            "The payout order must be complete and consecutive."
+        )
+
+    if paid_participant_ids is None or isinstance(
+        paid_participant_ids, (str, bytes)
+    ):
+        raise ValidationError(
+            "Provide a list of participants who have already received payouts."
+        )
+
+    try:
+        raw_ids = list(paid_participant_ids)
+
+        selected_id_list = []
+
+        for participant_id in raw_ids:
+            if isinstance(participant_id, bool):
+                raise ValueError
+
+            if isinstance(participant_id, int):
+                selected_id_list.append(participant_id)
+            elif (
+                isinstance(participant_id, str)
+                and participant_id.strip().isdecimal()
+            ):
+                selected_id_list.append(int(participant_id.strip()))
+            else:
+                raise ValueError
+
+    except (TypeError, ValueError):
+        raise ValidationError("Invalid participant selection.")
+
+    if len(selected_id_list) != len(set(selected_id_list)):
+        raise ValidationError(
+            "A participant cannot be selected more than once."
+        )
+
+    selected_ids = set(selected_id_list)
+
+    valid_ids = {participant.id for participant in participants}
+
+    if not selected_ids.issubset(valid_ids):
+        raise ValidationError(
+            "The selection contains participants outside this Ajo cycle."
+        )
+
+    if len(selected_ids) >= participant_count:
+        raise ValidationError(
+            "At least one participant must remain for the live rotation."
+        )
+
+    selected_participants = [
+        participant
         for participant in participants
+        if participant.id in selected_ids
     ]
-
-    expected_positions = list(range(1, participant_count + 1))
-
-    if positions != expected_positions:
-        raise ValidationError(
-            "The payout order must be complete and consecutive before historical rounds can be created."
-        )
-
-    if batch.total_completed_rounds >= participant_count:
-        raise ValidationError(
-            "Completed rounds must be fewer than the total participants."
-        )
 
     created_rounds = []
 
-    for round_number in range(1, batch.total_completed_rounds + 1):
-        recipient = next(
-            participant
-            for participant in participants
-            if participant.payout_position == round_number
-        )
-
+    for participant in selected_participants:
         ajo_round = AjoRound(
             cycle=cycle,
-            round_number=round_number,
-            participant=recipient,
+            round_number=participant.payout_position,
+            participant=participant,
             record_source=AjoRound.RecordSource.HISTORICAL,
             status=AjoRound.Status.COMPLETED,
+            contributions_open=False,
         )
 
         ajo_round.full_clean()
         ajo_round.save()
-
         created_rounds.append(ajo_round)
 
+    batch.total_completed_rounds = len(created_rounds)
+    batch.save(update_fields=[
+        "total_completed_rounds",
+        "updated_at",
+    ])
+
     return created_rounds
+
 
 
 @transaction.atomic
@@ -770,7 +818,28 @@ def resolve_historical_record_dispute(
         raise ValidationError(
             "Only the group owner can resolve historical record disputes."
         )
+    cycle = batch.cycle
 
+    if cycle.onboarding_type != AjoCycle.OnboardingType.EXISTING:
+        raise ValidationError(
+            "Historical disputes are only available for existing Ajo arrangements."
+        )
+
+    if cycle.status not in [
+        AjoCycle.Status.DRAFT,
+        AjoCycle.Status.SETUP,
+    ]:
+        raise ValidationError(
+            "Historical disputes cannot be resolved after the cycle starts."
+        )
+
+    if batch.status not in [
+        HistoricalImportBatch.Status.REVIEW,
+        HistoricalImportBatch.Status.DISPUTED,
+    ]:
+        raise ValidationError(
+            "This historical import is not currently accepting dispute resolutions."
+        )
     review = (
         HistoricalRecordReview.objects
         .select_for_update()
@@ -984,25 +1053,30 @@ def finalize_historical_import(
             "The historical round records are incomplete."
         )
 
-    expected_historical_numbers = list(
-        range(1, batch.total_completed_rounds + 1)
-    )
+    historical_positions = [
+        item.round_number for item in historical_rounds
+    ]
 
-    if [item.round_number for item in historical_rounds] != (
-        expected_historical_numbers
-    ):
+    if len(historical_positions) != len(set(historical_positions)):
         raise ValidationError(
-            "Historical rounds must be numbered consecutively from round one."
+            "Historical payout positions must be unique."
         )
 
     for historical_round in historical_rounds:
-        expected_recipient = participants[
-            historical_round.round_number - 1
-        ]
-
-        if historical_round.participant_id != expected_recipient.id:
+        if (
+            historical_round.participant.payout_position
+            != historical_round.round_number
+        ):
             raise ValidationError(
-                "Historical payout recipients do not match the confirmed payout order."
+                "Historical rounds must preserve the participant's original payout position."
+            )
+
+        if not HistoricalPayout.objects.filter(
+            batch=batch,
+            ajo_round=historical_round,
+        ).exists():
+            raise ValidationError(
+                "Every participant marked as already paid must have a historical payout record."
             )
 
     reviews = list(
@@ -1024,7 +1098,15 @@ def finalize_historical_import(
             "Every participant must confirm their historical records before activation."
         )
 
-    remaining_participants = participants[batch.total_completed_rounds:]
+    paid_participant_ids = {
+        item.participant_id for item in historical_rounds
+    }
+
+    remaining_participants = [
+        participant
+        for participant in participants
+        if participant.id not in paid_participant_ids
+    ]
 
     if not remaining_participants:
         raise ValidationError(
@@ -1048,7 +1130,7 @@ def finalize_historical_import(
     created_rounds = []
 
     for index, participant in enumerate(remaining_participants):
-        round_number = batch.total_completed_rounds + index + 1
+        round_number = participant.payout_position
 
         ajo_round = AjoRound(
             cycle=cycle,
@@ -2094,6 +2176,7 @@ def reject_contribution_submission(
     """
     Reject a pending contribution and notify its member.
     """
+
     if not actor or not actor.is_authenticated:
         raise ValidationError("Authentication is required.")
 
@@ -2104,21 +2187,70 @@ def reject_contribution_submission(
             "A clear rejection reason of at least 5 characters is required."
         )
 
+    reference = (
+        ContributionSubmission.objects
+        .filter(pk=submission_id)
+        .values(
+            "ajo_round_id",
+            "ajo_round__cycle_id",
+            "ajo_round__cycle__group_id",
+        )
+        .first()
+    )
+
+    if not reference:
+        raise ValidationError("Contribution submission not found.")
+
+    # Consistent lock order: group -> cycle -> round -> submission.
+    group = (
+        AjoGroup.objects
+        .select_for_update()
+        .filter(pk=reference["ajo_round__cycle__group_id"])
+        .first()
+    )
+
+    if not group:
+        raise ValidationError("The selected group does not exist.")
+
+    cycle = (
+        AjoCycle.objects
+        .select_for_update()
+        .filter(
+            pk=reference["ajo_round__cycle_id"],
+            group=group,
+        )
+        .first()
+    )
+
+    if not cycle:
+        raise ValidationError("The selected cycle does not exist.")
+
+    ajo_round = (
+        AjoRound.objects
+        .select_for_update()
+        .filter(
+            pk=reference["ajo_round_id"],
+            cycle=cycle,
+        )
+        .first()
+    )
+
+    if not ajo_round:
+        raise ValidationError("The selected round does not exist.")
+
     submission = (
         ContributionSubmission.objects
         .select_for_update()
-        .select_related(
-            "ajo_round__cycle__group",
-            "participant__membership__user",
+        .select_related("participant__membership__user")
+        .filter(
+            pk=submission_id,
+            ajo_round=ajo_round,
         )
-        .filter(pk=submission_id)
         .first()
     )
 
     if not submission:
         raise ValidationError("Contribution submission not found.")
-
-    group = submission.ajo_round.cycle.group
 
     if group.owner_id != actor.pk:
         raise ValidationError(
@@ -2134,6 +2266,7 @@ def reject_contribution_submission(
     submission.reviewed_by = actor
     submission.reviewed_at = timezone.now()
     submission.rejection_reason = reason
+
     submission.full_clean()
     submission.save(update_fields=[
         "status",
@@ -2157,13 +2290,12 @@ def reject_contribution_submission(
         title="Contribution needs attention",
         message=(
             f"Your contribution of ₦{submission.amount:,.2f} "
-            f"for Round {submission.ajo_round.round_number} "
+            f"for Round {ajo_round.round_number} "
             f"in {group.name} was not verified. Reason: {reason[:120]}"
         ),
     )
 
     return submission
-
 def get_round_funding_summary(*, round_id):
     """
     Calculate the expected pool, verified contributions,

@@ -562,6 +562,12 @@ class HistoricalPayout(models.Model):
 
     class Meta:
         ordering = ["payout_date"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["ajo_round"],
+                name="unique_historical_payout_per_round",
+            )
+        ]
 
     def clean(self):
         from django.core.exceptions import ValidationError
@@ -652,7 +658,23 @@ class HistoricalRecordReview(models.Model):
 
     def __str__(self):
         return f"{self.participant} - {self.get_status_display()}"
+class HistoricalRecordReviewEventQuerySet(models.QuerySet):
 
+    def update(self, **kwargs):
+        raise ValidationError(
+            "Historical review events cannot be modified."
+        )
+
+    def delete(self):
+        raise ValidationError(
+            "Historical review events cannot be deleted."
+        )
+
+
+class HistoricalRecordReviewEventManager(
+    models.Manager.from_queryset(HistoricalRecordReviewEventQuerySet)
+):
+    pass
 class HistoricalRecordReviewEvent(models.Model):
 
     class EventType(models.TextChoices):
@@ -684,6 +706,19 @@ class HistoricalRecordReviewEvent(models.Model):
 
     class Meta:
         ordering = ["created_at"]
+    objects = HistoricalRecordReviewEventManager()
+    def save(self, *args, **kwargs):
+        if self.pk and type(self).objects.filter(pk=self.pk).exists():
+            raise ValidationError(
+                "Historical review events cannot be modified."
+            )
+
+        super().save(*args, **kwargs)
+
+    def delete(self, *args, **kwargs):
+        raise ValidationError(
+            "Historical review events cannot be deleted."
+        )
 
     def __str__(self):
         return f"{self.review} - {self.get_event_type_display()}"
