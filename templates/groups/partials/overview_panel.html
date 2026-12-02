@@ -128,24 +128,45 @@
 
                 </div>
 
-            {% elif is_owner and latest_cycle.status == "draft" %}
+            {% elif is_owner and latest_cycle.onboarding_type == "existing" and latest_cycle.status == "draft" or is_owner and latest_cycle.onboarding_type == "existing" and latest_cycle.status == "setup" %}
 
-                <div class="workspace-next-action">
+    <div class="workspace-next-action">
 
-                    <div>
-                        <strong>Continue setting up this cycle</strong>
+        <div>
+            <strong>Complete your Existing Ajo setup</strong>
 
-                        <p>
-                            Choose participants and prepare the payout rotation.
-                        </p>
-                    </div>
+            <p>
+                Add existing participants, configure historical rounds,
+                record previous contributions and payouts, then request
+                member confirmation.
+            </p>
+        </div>
 
-                    <a href="{% url 'groups:manage_rotation' group.id latest_cycle.id %}"
-                       class="btn btn-brand btn-sm">
-                        Manage rotation →
-                    </a>
+        <a href="{% url 'groups:manage_existing_ajo_participants' group.id latest_cycle.id %}"
+           class="btn btn-brand btn-sm">
+            Continue setup →
+        </a>
 
-                </div>
+    </div>
+
+{% elif is_owner and latest_cycle.onboarding_type == "new" and latest_cycle.status == "draft" or is_owner and latest_cycle.onboarding_type == "new" and latest_cycle.status == "setup" %}
+
+    <div class="workspace-next-action">
+
+        <div>
+            <strong>Continue setting up your new cycle</strong>
+
+            <p>
+                Arrange participants and prepare the payout rotation.
+            </p>
+        </div>
+
+        <a href="{% url 'groups:manage_rotation' group.id latest_cycle.id %}"
+           class="btn btn-brand btn-sm">
+            Manage rotation →
+        </a>
+
+    </div>
 
             {% else %}
 

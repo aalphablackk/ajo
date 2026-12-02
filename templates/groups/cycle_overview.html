@@ -122,9 +122,35 @@
 
                     {% if membership.role == "owner" %}
 
-                        <div class="mt-3">
+    <div class="mt-3">
 
-                            {% if cycle.status == "draft" or cycle.status == "setup" %}
+        {% if cycle.onboarding_type == "existing" and cycle.status == "draft" or cycle.onboarding_type == "existing" and cycle.status == "setup" %}
+
+            <a href="{% url 'groups:manage_existing_ajo_participants' group.id cycle.id %}"
+               class="btn btn-outline-success btn-sm">
+                Manage Existing Ajo Participants
+            </a>
+
+        {% endif %}
+
+        {% if cycle.status == "draft" or cycle.status == "setup" %}
+
+            <a href="{% url 'groups:manage_rotation' group.id cycle.id %}"
+               class="btn btn-outline-primary btn-sm">
+                Manage Payout Rotation
+            </a>
+
+        {% elif cycle.rotation_confirmed_at %}
+
+            <span class="badge bg-success">
+                Rotation Confirmed
+            </span>
+
+        {% endif %}
+
+    </div>
+
+{% endif %}
 
                                 <a href="{% url 'groups:manage_rotation' group.id cycle.id %}"
                                    class="btn btn-outline-primary btn-sm">

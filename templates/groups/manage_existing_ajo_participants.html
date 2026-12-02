@@ -1,0 +1,124 @@
+{% extends "base.html" %}
+
+{% block title %}Existing Ajo Participants | Digital Ajo{% endblock %}
+
+{% block content %}
+
+{% include "components/page_header.html" with title="Existing Ajo Participants" description="Add the approved members who are already part of this Ajo arrangement." %}
+
+<div class="mb-4">
+    <a href="{% url 'groups:group_workspace' group.id %}"
+       class="text-decoration-none">
+        &larr; Back to {{ group.name }}
+    </a>
+</div>
+
+<div class="card border-0 shadow-sm mb-4">
+    <div class="card-body">
+        <h5>{{ group.name }} — Cycle {{ cycle.cycle_number }}</h5>
+
+        <div class="row mt-3">
+            <div class="col-md-4 mb-3">
+                <small class="text-muted">Contribution</small>
+                <p class="fw-semibold mb-0">
+                    ₦{{ cycle.contribution_amount|floatformat:2 }}
+                </p>
+            </div>
+
+            <div class="col-md-4 mb-3">
+                <small class="text-muted">Frequency</small>
+                <p class="fw-semibold mb-0">
+                    {{ cycle.get_frequency_display }}
+                </p>
+            </div>
+
+            <div class="col-md-4 mb-3">
+                <small class="text-muted">Member limit</small>
+                <p class="fw-semibold mb-0">
+                    {{ group.max_members }}
+                </p>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="alert alert-info">
+    Add everyone who is participating in the existing Ajo arrangement.
+    Only approved members of this group can be selected. You will arrange
+    their payout order in the next step.
+</div>
+
+<div class="card border-0 shadow-sm mb-4">
+    <div class="card-body">
+        <h5 class="mb-3">Current Participants</h5>
+
+        {% for participant in existing_participants %}
+            <div class="d-flex justify-content-between align-items-center border-bottom py-2">
+                <div>
+                    <strong>{{ participant.membership.user.full_name }}</strong>
+                    <div class="small text-muted">
+                        {{ participant.membership.user.email }}
+                    </div>
+                </div>
+
+                <span class="badge bg-success">Added</span>
+            </div>
+        {% empty %}
+            <p class="text-muted mb-0">
+                No participants have been added yet.
+            </p>
+        {% endfor %}
+    </div>
+</div>
+
+<div class="card border-0 shadow-sm">
+    <div class="card-body">
+        <h5 class="mb-2">Add Participants</h5>
+        <p class="text-muted small">
+            Select the approved members who should be added to this cycle.
+        </p>
+
+        <form method="POST">
+            {% csrf_token %}
+
+            {% if form.non_field_errors %}
+                <div class="alert alert-danger">
+                    {{ form.non_field_errors }}
+                </div>
+            {% endif %}
+
+            {% for error in form.participants.errors %}
+                <div class="alert alert-danger py-2">
+                    {{ error }}
+                </div>
+            {% endfor %}
+
+            <div class="border rounded p-3 mb-4">
+                {% for participant in form.participants %}
+                    <div class="form-check mb-2">
+                        {{ participant.tag }}
+                        <label class="form-check-label"
+                               for="{{ participant.id_for_label }}">
+                            {{ participant.choice_label }}
+                        </label>
+                    </div>
+                {% empty %}
+                    <p class="text-muted mb-0">
+                        There are no additional approved members available.
+                    </p>
+                {% endfor %}
+            </div>
+
+            <button type="submit" class="btn btn-success">
+                Save Participants
+            </button>
+
+            <a href="{% url 'groups:manage_rotation' group.id cycle.id %}"
+               class="btn btn-outline-primary">
+                Continue to Payout Order
+            </a>
+        </form>
+    </div>
+</div>
+
+{% endblock %}

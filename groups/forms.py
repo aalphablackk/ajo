@@ -433,3 +433,55 @@ class PayoutRecordForm(forms.Form):
             validate_contribution_evidence(evidence)
 
         return evidence
+
+class ExistingAjoParticipantsForm(forms.Form):
+    participants = forms.ModelMultipleChoiceField(
+        queryset=GroupMembership.objects.none(),
+        required=False,
+        label="Add approved members",
+        help_text="Select the approved group members who should join this existing Ajo cycle.",
+        widget=forms.CheckboxSelectMultiple,
+    )
+
+    def __init__(self, *args, cycle=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.cycle = cycle
+
+        if cycle:
+            self.fields["participants"].queryset = (
+                GroupMembership.objects
+                .filter(
+                    group=cycle.group,
+                    status=GroupMembership.Status.APPROVED,
+                )
+                .exclude(
+                    cycle_participations__cycle=cycle,
+                )
+                .select_related("user")
+                .order_by("joined_at")
+                .distinct()
+            )
+
+    def clean_participants(self):
+        selected = self.cleaned_data["participants"]
+
+        if not self.cycle:
+            raise forms.ValidationError("A valid Ajo cycle is required.")
+
+        existing_count = self.cycle.participants.filter(
+            status="active",
+        ).count()
+
+        total_count = existing_count + selected.count()
+
+        if total_count < 2:
+            raise forms.ValidationError(
+                "An Ajo cycle must have at least two active participants."
+            )
+
+        if total_count > self.cycle.group.max_members:
+            raise forms.ValidationError(
+                "The selected participants exceed the group's maximum membership."
+            )
+
+        return selected

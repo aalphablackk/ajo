@@ -13,7 +13,8 @@ from .forms import (
     GroupPaymentDetailsForm,
     ContributionSubmissionForm,
     ContributionRejectionForm,
-    PayoutRecordForm
+    PayoutRecordForm,
+    ExistingAjoParticipantsForm
 )
 
 from .models import (
@@ -1957,6 +1958,98 @@ def manage_rotation(request, group_id, cycle_id):
         }
     )
 
+@login_required
+def manage_existing_ajo_participants(request, group_id, cycle_id):
+    with transaction.atomic():
+        group = get_object_or_404(
+            AjoGroup.objects.select_for_update(),
+            pk=group_id,
+            owner=request.user,
+        )
+
+        cycle = get_object_or_404(
+            AjoCycle.objects.select_for_update(),
+            pk=cycle_id,
+            group=group,
+            onboarding_type=AjoCycle.OnboardingType.EXISTING,
+        )
+
+        if (
+            cycle.status not in [
+                AjoCycle.Status.DRAFT,
+                AjoCycle.Status.SETUP,
+            ]
+            or cycle.rotation_confirmed_at
+            or cycle.rounds.exists()
+            or hasattr(cycle, "historical_import")
+        ):
+            messages.error(
+                request,
+                "Participants can no longer be changed for this Ajo cycle.",
+            )
+            return redirect(
+                "groups:cycle_overview",
+                group_id=group.id,
+            )
+
+        existing_participants = (
+            CycleParticipant.objects
+            .filter(
+                cycle=cycle,
+                status=CycleParticipant.Status.ACTIVE,
+            )
+            .select_related("membership__user")
+            .order_by("joined_at")
+        )
+
+        if request.method == "POST":
+            form = ExistingAjoParticipantsForm(
+                request.POST,
+                cycle=cycle,
+            )
+
+            if form.is_valid():
+                selected_members = list(
+                    form.cleaned_data["participants"]
+                )
+
+                CycleParticipant.objects.bulk_create([
+                    CycleParticipant(
+                        cycle=cycle,
+                        membership=membership,
+                        status=CycleParticipant.Status.ACTIVE,
+                    )
+                    for membership in selected_members
+                ])
+
+                cycle.status = AjoCycle.Status.SETUP
+                cycle.save(update_fields=["status", "updated_at"])
+
+                messages.success(
+                    request,
+                    f"{len(selected_members)} participant(s) added successfully."
+                    if selected_members
+                    else "Your participant list is up to date.",
+                )
+
+                return redirect(
+                    "groups:manage_existing_ajo_participants",
+                    group_id=group.id,
+                    cycle_id=cycle.id,
+                )
+        else:
+            form = ExistingAjoParticipantsForm(cycle=cycle)
+
+    return render(
+        request,
+        "groups/manage_existing_ajo_participants.html",
+        {
+            "group": group,
+            "cycle": cycle,
+            "form": form,
+            "existing_participants": existing_participants,
+        },
+    )
 
 @login_required
 @require_POST

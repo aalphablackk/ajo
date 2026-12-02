@@ -8,6 +8,7 @@ from .models import (
     CycleParticipant,
     GroupMembership,
     HistoricalContribution,
+    HistoricalPayout,
     HistoricalImportBatch,
     GroupPaymentDetails,
     GroupPaymentDetailsHistory,
@@ -18,6 +19,8 @@ from .models import (
     ContributionReviewEvent,
     Payout,
     PayoutReviewEvent,
+    HistoricalRecordReview,
+    HistoricalRecordReviewEvent,
 )
 from datetime import date, datetime
 
@@ -366,6 +369,730 @@ def create_historical_contribution(
     contribution.save()
 
     return contribution
+
+
+@transaction.atomic
+def record_historical_payout(
+    *,
+    batch_id,
+    round_id,
+    actor,
+    amount,
+    payout_date,
+    reference="",
+    notes="",
+):
+    """
+    Record the actual payout made for a completed historical round.
+
+    Historical payouts are kept separate from live platform payouts.
+    Only the group owner can record them while the import is in draft.
+    """
+
+    if not actor or not actor.is_authenticated:
+        raise ValidationError("Authentication is required.")
+
+    batch = (
+        HistoricalImportBatch.objects
+        .select_for_update()
+        .select_related("cycle__group")
+        .filter(pk=batch_id)
+        .first()
+    )
+
+    if not batch:
+        raise ValidationError("The historical import batch does not exist.")
+
+    cycle = batch.cycle
+
+    if cycle.group.owner_id != actor.pk:
+        raise ValidationError(
+            "Only the group owner can record historical payouts."
+        )
+
+    if cycle.onboarding_type != AjoCycle.OnboardingType.EXISTING:
+        raise ValidationError(
+            "Historical payouts are only available for existing Ajo arrangements."
+        )
+
+    if cycle.status not in [
+        AjoCycle.Status.DRAFT,
+        AjoCycle.Status.SETUP,
+    ]:
+        raise ValidationError(
+            "Historical payouts cannot be recorded after the cycle starts."
+        )
+
+    if batch.status != HistoricalImportBatch.Status.DRAFT:
+        raise ValidationError(
+            "Historical payouts can only be recorded while the import is in draft."
+        )
+
+    if (
+        not isinstance(payout_date, date)
+        or isinstance(payout_date, datetime)
+    ):
+        raise ValidationError("A valid payout date is required.")
+
+    ajo_round = (
+        AjoRound.objects
+        .select_for_update()
+        .filter(
+            pk=round_id,
+            cycle=cycle,
+        )
+        .first()
+    )
+
+    if not ajo_round:
+        raise ValidationError(
+            "The selected round does not belong to this historical import."
+        )
+
+    if ajo_round.record_source != AjoRound.RecordSource.HISTORICAL:
+        raise ValidationError(
+            "Payouts can only be recorded against historical rounds."
+        )
+
+    if ajo_round.status != AjoRound.Status.COMPLETED:
+        raise ValidationError(
+            "Payouts can only be recorded against completed historical rounds."
+        )
+
+    if HistoricalPayout.objects.filter(
+        batch=batch,
+        ajo_round=ajo_round,
+    ).exists():
+        raise ValidationError(
+            "A historical payout has already been recorded for this round."
+        )
+
+    payout = HistoricalPayout(
+        batch=batch,
+        ajo_round=ajo_round,
+        amount=amount,
+        payout_date=payout_date,
+        reference=reference.strip(),
+        notes=notes.strip(),
+    )
+
+    payout.full_clean()
+    payout.save()
+
+    return payout
+
+
+def _update_historical_batch_review_status(batch):
+    """
+    Recalculate the import status from all participant review records.
+    """
+    reviews = batch.member_reviews.all()
+
+    if reviews.filter(
+        status=HistoricalRecordReview.Status.DISPUTED
+    ).exists():
+        batch.status = HistoricalImportBatch.Status.DISPUTED
+
+    elif (
+        reviews.exists()
+        and not reviews.exclude(
+            status=HistoricalRecordReview.Status.CONFIRMED
+        ).exists()
+    ):
+        batch.status = HistoricalImportBatch.Status.READY
+
+    else:
+        batch.status = HistoricalImportBatch.Status.REVIEW
+
+    batch.save(update_fields=["status", "updated_at"])
+    return batch.status
+
+
+@transaction.atomic
+def request_historical_record_review(*, batch_id, actor):
+    """
+    Submit a completed historical import to all active participants
+    for confirmation or dispute.
+    """
+    if not actor or not actor.is_authenticated:
+        raise ValidationError("Authentication is required.")
+
+    batch = (
+        HistoricalImportBatch.objects
+        .select_for_update()
+        .select_related("cycle__group")
+        .filter(pk=batch_id)
+        .first()
+    )
+
+    if not batch:
+        raise ValidationError("The historical import batch does not exist.")
+
+    cycle = batch.cycle
+
+    if cycle.group.owner_id != actor.pk:
+        raise ValidationError(
+            "Only the group owner can request historical record reviews."
+        )
+
+    if cycle.onboarding_type != AjoCycle.OnboardingType.EXISTING:
+        raise ValidationError(
+            "Historical reviews are only available for existing Ajo arrangements."
+        )
+
+    if cycle.status not in [
+        AjoCycle.Status.DRAFT,
+        AjoCycle.Status.SETUP,
+    ]:
+        raise ValidationError(
+            "Historical records cannot be reviewed after the cycle starts."
+        )
+
+    if batch.status != HistoricalImportBatch.Status.DRAFT:
+        raise ValidationError(
+            "Only a draft historical import can be submitted for review."
+        )
+
+    rounds = AjoRound.objects.filter(
+        cycle=cycle,
+        record_source=AjoRound.RecordSource.HISTORICAL,
+        status=AjoRound.Status.COMPLETED,
+    )
+
+    if rounds.count() != batch.total_completed_rounds:
+        raise ValidationError(
+            "Create all historical rounds before requesting member review."
+        )
+
+    participants = list(
+        CycleParticipant.objects
+        .select_for_update()
+        .select_related("membership")
+        .filter(
+            cycle=cycle,
+            status=CycleParticipant.Status.ACTIVE,
+            membership__status=GroupMembership.Status.APPROVED,
+        )
+    )
+
+    if len(participants) < 2:
+        raise ValidationError(
+            "At least two approved active participants are required."
+        )
+
+    reviews = []
+
+    for participant in participants:
+        review = HistoricalRecordReview(
+            batch=batch,
+            participant=participant,
+        )
+        review.full_clean()
+        reviews.append(review)
+
+    HistoricalRecordReview.objects.bulk_create(reviews)
+
+    created_reviews = HistoricalRecordReview.objects.filter(
+        batch=batch
+    )
+
+    HistoricalRecordReviewEvent.objects.bulk_create([
+        HistoricalRecordReviewEvent(
+            review=review,
+            event_type=(
+                HistoricalRecordReviewEvent.EventType.REVIEW_REQUESTED
+            ),
+            performed_by=actor,
+            notes="Historical records submitted for member review.",
+        )
+        for review in created_reviews
+    ])
+
+    batch.status = HistoricalImportBatch.Status.REVIEW
+    batch.save(update_fields=["status", "updated_at"])
+
+    return batch
+
+
+@transaction.atomic
+def submit_historical_record_review(
+    *,
+    batch_id,
+    actor,
+    decision,
+    dispute_reason="",
+):
+    """
+    Allow a participant to confirm or dispute only their own
+    imported historical records.
+    """
+    if not actor or not actor.is_authenticated:
+        raise ValidationError("Authentication is required.")
+
+    batch = (
+        HistoricalImportBatch.objects
+        .select_for_update()
+        .select_related("cycle__group")
+        .filter(pk=batch_id)
+        .first()
+    )
+
+    if not batch:
+        raise ValidationError("The historical import batch does not exist.")
+
+    if batch.status not in [
+        HistoricalImportBatch.Status.REVIEW,
+        HistoricalImportBatch.Status.DISPUTED,
+    ]:
+        raise ValidationError(
+            "This historical import is not currently accepting reviews."
+        )
+
+    participant = (
+        CycleParticipant.objects
+        .filter(
+            cycle=batch.cycle,
+            membership__user=actor,
+            status=CycleParticipant.Status.ACTIVE,
+            membership__status=GroupMembership.Status.APPROVED,
+        )
+        .first()
+    )
+
+    if not participant:
+        raise ValidationError(
+            "You are not an active participant in this Ajo cycle."
+        )
+
+    review = (
+        HistoricalRecordReview.objects
+        .select_for_update()
+        .filter(
+            batch=batch,
+            participant=participant,
+        )
+        .first()
+    )
+
+    if not review:
+        raise ValidationError(
+            "No historical review was assigned to your account."
+        )
+
+    if review.status != HistoricalRecordReview.Status.PENDING:
+        raise ValidationError(
+            "Your historical records have already been reviewed."
+        )
+
+    dispute_reason = (dispute_reason or "").strip()
+
+    if decision == "confirm":
+        review.status = HistoricalRecordReview.Status.CONFIRMED
+        review.dispute_reason = ""
+        event_type = HistoricalRecordReviewEvent.EventType.CONFIRMED
+        event_notes = "Participant confirmed their historical records."
+
+    elif decision == "dispute":
+        if not dispute_reason:
+            raise ValidationError(
+                "Provide a reason when disputing historical records."
+            )
+
+        review.status = HistoricalRecordReview.Status.DISPUTED
+        review.dispute_reason = dispute_reason
+        event_type = HistoricalRecordReviewEvent.EventType.DISPUTED
+        event_notes = dispute_reason
+
+    else:
+        raise ValidationError(
+            "Choose either confirm or dispute."
+        )
+
+    review.reviewed_at = timezone.now()
+    review.full_clean()
+    review.save(update_fields=[
+        "status",
+        "dispute_reason",
+        "reviewed_at",
+        "updated_at",
+    ])
+
+    HistoricalRecordReviewEvent.objects.create(
+        review=review,
+        event_type=event_type,
+        performed_by=actor,
+        notes=event_notes,
+    )
+
+    _update_historical_batch_review_status(batch)
+
+    return review
+
+
+@transaction.atomic
+def resolve_historical_record_dispute(
+    *,
+    review_id,
+    actor,
+    resolution_note,
+):
+    """
+    Allow the group owner to resolve a disputed historical record.
+
+    Resolution returns the review to pending so the participant
+    can inspect the correction and confirm or dispute again.
+    """
+    if not actor or not actor.is_authenticated:
+        raise ValidationError("Authentication is required.")
+
+    review_reference = (
+        HistoricalRecordReview.objects
+        .filter(pk=review_id)
+        .values("batch_id")
+        .first()
+    )
+
+    if not review_reference:
+        raise ValidationError("The historical review does not exist.")
+
+    batch = (
+        HistoricalImportBatch.objects
+        .select_for_update()
+        .select_related("cycle__group")
+        .filter(pk=review_reference["batch_id"])
+        .first()
+    )
+
+    if not batch:
+        raise ValidationError("The historical import batch does not exist.")
+
+    if batch.cycle.group.owner_id != actor.pk:
+        raise ValidationError(
+            "Only the group owner can resolve historical record disputes."
+        )
+
+    review = (
+        HistoricalRecordReview.objects
+        .select_for_update()
+        .select_related("participant__membership__user")
+        .filter(pk=review_id, batch=batch)
+        .first()
+    )
+
+    if not review:
+        raise ValidationError("The historical review does not exist.")
+
+    if review.status != HistoricalRecordReview.Status.DISPUTED:
+        raise ValidationError(
+            "Only disputed historical records can be resolved."
+        )
+
+    resolution_note = (resolution_note or "").strip()
+
+    if not resolution_note:
+        raise ValidationError(
+            "Provide a resolution note."
+        )
+
+    review.status = HistoricalRecordReview.Status.PENDING
+    review.resolution_note = resolution_note
+    review.resolved_by = actor
+    review.resolved_at = timezone.now()
+    review.reviewed_at = None
+    review.dispute_reason = ""
+
+    review.full_clean()
+    review.save(update_fields=[
+        "status",
+        "resolution_note",
+        "resolved_by",
+        "resolved_at",
+        "reviewed_at",
+        "dispute_reason",
+        "updated_at",
+    ])
+
+    HistoricalRecordReviewEvent.objects.create(
+        review=review,
+        event_type=HistoricalRecordReviewEvent.EventType.RESOLVED,
+        performed_by=actor,
+        notes=resolution_note,
+    )
+
+    HistoricalRecordReviewEvent.objects.create(
+        review=review,
+        event_type=(
+            HistoricalRecordReviewEvent.EventType.REVIEW_REQUESTED
+        ),
+        performed_by=actor,
+        notes="The dispute was addressed. Please review the records again.",
+    )
+
+    _update_historical_batch_review_status(batch)
+
+    return review
+
+
+@transaction.atomic
+def finalize_historical_import(
+    *,
+    batch_id,
+    actor,
+    first_payout_date,
+):
+    """
+    Finalize a fully reviewed existing Ajo import and activate
+    the remaining platform-managed payout rounds.
+    """
+    if not actor or not actor.is_authenticated:
+        raise ValidationError("Authentication is required.")
+
+    batch_reference = (
+        HistoricalImportBatch.objects
+        .filter(pk=batch_id)
+        .values("cycle_id")
+        .first()
+    )
+
+    if not batch_reference:
+        raise ValidationError("The historical import batch does not exist.")
+
+    cycle_reference = (
+        AjoCycle.objects
+        .filter(pk=batch_reference["cycle_id"])
+        .values("group_id")
+        .first()
+    )
+
+    if not cycle_reference:
+        raise ValidationError("The Ajo cycle does not exist.")
+
+    group = (
+        AjoGroup.objects
+        .select_for_update()
+        .filter(pk=cycle_reference["group_id"])
+        .first()
+    )
+
+    if not group:
+        raise ValidationError("The Ajo group does not exist.")
+
+    if group.owner_id != actor.pk:
+        raise ValidationError(
+            "Only the group owner can finalize an existing Ajo import."
+        )
+
+    cycle = (
+        AjoCycle.objects
+        .select_for_update()
+        .filter(
+            pk=batch_reference["cycle_id"],
+            group=group,
+        )
+        .first()
+    )
+
+    batch = (
+        HistoricalImportBatch.objects
+        .select_for_update()
+        .filter(pk=batch_id, cycle=cycle)
+        .first()
+    )
+
+    if not batch:
+        raise ValidationError("The historical import batch does not exist.")
+
+    if cycle.onboarding_type != AjoCycle.OnboardingType.EXISTING:
+        raise ValidationError(
+            "This process is only available for existing Ajo arrangements."
+        )
+
+    if cycle.status not in [
+        AjoCycle.Status.DRAFT,
+        AjoCycle.Status.SETUP,
+    ]:
+        raise ValidationError(
+            "This Ajo cycle has already started or cannot be activated."
+        )
+
+    if batch.status != HistoricalImportBatch.Status.READY:
+        raise ValidationError(
+            "All historical records must be confirmed before activation."
+        )
+
+    if (
+        not isinstance(first_payout_date, date)
+        or isinstance(first_payout_date, datetime)
+    ):
+        raise ValidationError("A valid first payout date is required.")
+
+    if first_payout_date < timezone.localdate():
+        raise ValidationError(
+            "The first live payout date cannot be in the past."
+        )
+
+    participants = list(
+        CycleParticipant.objects
+        .select_for_update()
+        .select_related("membership")
+        .filter(
+            cycle=cycle,
+            status=CycleParticipant.Status.ACTIVE,
+        )
+        .order_by("payout_position")
+    )
+
+    participant_count = len(participants)
+
+    if participant_count < 2:
+        raise ValidationError(
+            "At least two active participants are required."
+        )
+
+    if any(
+        participant.membership.status != GroupMembership.Status.APPROVED
+        or participant.membership.group_id != group.id
+        for participant in participants
+    ):
+        raise ValidationError(
+            "Every active participant must have an approved membership in this group."
+        )
+
+    positions = [
+        participant.payout_position
+        for participant in participants
+    ]
+
+    if positions != list(range(1, participant_count + 1)):
+        raise ValidationError(
+            "The payout order must be complete and consecutive."
+        )
+
+    historical_rounds = list(
+        AjoRound.objects
+        .select_for_update()
+        .filter(
+            cycle=cycle,
+            record_source=AjoRound.RecordSource.HISTORICAL,
+            status=AjoRound.Status.COMPLETED,
+        )
+        .order_by("round_number")
+    )
+
+    if len(historical_rounds) != batch.total_completed_rounds:
+        raise ValidationError(
+            "The historical round records are incomplete."
+        )
+
+    expected_historical_numbers = list(
+        range(1, batch.total_completed_rounds + 1)
+    )
+
+    if [item.round_number for item in historical_rounds] != (
+        expected_historical_numbers
+    ):
+        raise ValidationError(
+            "Historical rounds must be numbered consecutively from round one."
+        )
+
+    for historical_round in historical_rounds:
+        expected_recipient = participants[
+            historical_round.round_number - 1
+        ]
+
+        if historical_round.participant_id != expected_recipient.id:
+            raise ValidationError(
+                "Historical payout recipients do not match the confirmed payout order."
+            )
+
+    reviews = list(
+        HistoricalRecordReview.objects
+        .select_for_update()
+        .filter(batch=batch)
+    )
+
+    if len(reviews) != participant_count:
+        raise ValidationError(
+            "Every active participant must have a historical review."
+        )
+
+    if any(
+        review.status != HistoricalRecordReview.Status.CONFIRMED
+        for review in reviews
+    ):
+        raise ValidationError(
+            "Every participant must confirm their historical records before activation."
+        )
+
+    remaining_participants = participants[batch.total_completed_rounds:]
+
+    if not remaining_participants:
+        raise ValidationError(
+            "There are no remaining payout rounds to activate."
+        )
+
+    if AjoRound.objects.filter(
+        cycle=cycle,
+        record_source=AjoRound.RecordSource.PLATFORM,
+    ).exists():
+        raise ValidationError(
+            "Platform payout rounds already exist for this cycle."
+        )
+
+    payout_dates = calculate_payout_dates(
+        start_date=first_payout_date,
+        frequency=cycle.frequency,
+        number_of_rounds=len(remaining_participants),
+    )
+
+    created_rounds = []
+
+    for index, participant in enumerate(remaining_participants):
+        round_number = batch.total_completed_rounds + index + 1
+
+        ajo_round = AjoRound(
+            cycle=cycle,
+            round_number=round_number,
+            participant=participant,
+            record_source=AjoRound.RecordSource.PLATFORM,
+            scheduled_date=payout_dates[index],
+            payout_date=None,
+            status=(
+                AjoRound.Status.ACTIVE
+                if index == 0
+                else AjoRound.Status.UPCOMING
+            ),
+        )
+
+        ajo_round.full_clean()
+        ajo_round.save()
+        created_rounds.append(ajo_round)
+
+    cycle.start_date = first_payout_date
+    cycle.status = AjoCycle.Status.ACTIVE
+    cycle.save(update_fields=[
+        "start_date",
+        "status",
+        "updated_at",
+    ])
+
+    batch.status = HistoricalImportBatch.Status.COMPLETED
+    batch.save(update_fields=["status", "updated_at"])
+
+    notify_cycle_participants(
+        cycle=cycle,
+        actor=actor,
+        notification_type=(
+            GroupNotification.NotificationType.CYCLE_ACTIVATED
+        ),
+        title="Existing Ajo activated",
+        message=(
+            f"Your existing Ajo arrangement in {group.name} "
+            "has been imported and the remaining payout schedule is now active."
+        ),
+    )
+
+    return created_rounds
 
 
 @transaction.atomic
