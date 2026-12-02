@@ -13,7 +13,11 @@ from .models import (
     GroupPaymentDetailsHistory,
     GroupNotification,
     ContributionSubmission,
-    ContributionReviewEvent
+    ContributionReviewEvent,
+    ContributionSubmission,
+    ContributionReviewEvent,
+    Payout,
+    PayoutReviewEvent,
 )
 from datetime import date, datetime
 
@@ -896,14 +900,27 @@ def submit_contribution(
             "Your group membership must be approved."
         )
 
-    if cycle.status != AjoCycle.Status.ACTIVE:
+    if cycle.status not in [
+        AjoCycle.Status.ACTIVE,
+        AjoCycle.Status.COMPLETED,
+    ]:
         raise ValidationError(
-            "Contributions can only be submitted to an active cycle."
+            "Contributions can only be submitted to an active or "
+            "completed cycle with an open collection."
         )
 
-    if ajo_round.status != AjoRound.Status.ACTIVE:
+    if ajo_round.status not in [
+        AjoRound.Status.ACTIVE,
+        AjoRound.Status.COMPLETED,
+    ]:
         raise ValidationError(
-            "Contributions can only be submitted for the active payout round."
+            "Contributions can only be submitted for active "
+            "or completed rounds."
+        )
+
+    if not ajo_round.contributions_open:
+        raise ValidationError(
+            "Contribution collection for this round is closed."
         )
 
     # Validate the submitted amount.
@@ -1014,24 +1031,75 @@ def verify_contribution_submission(*, submission_id, actor):
     """
     Verify a pending contribution submitted to a group owned by actor.
     """
+
     if not actor or not actor.is_authenticated:
         raise ValidationError("Authentication is required.")
+
+    # Resolve IDs before acquiring locks.
+    reference = (
+        ContributionSubmission.objects
+        .filter(pk=submission_id)
+        .values(
+            "ajo_round_id",
+            "ajo_round__cycle_id",
+            "ajo_round__cycle__group_id",
+        )
+        .first()
+    )
+
+    if not reference:
+        raise ValidationError("Contribution submission not found.")
+
+    # Consistent lock order: group -> cycle -> round -> submission.
+    group = (
+        AjoGroup.objects
+        .select_for_update()
+        .filter(pk=reference["ajo_round__cycle__group_id"])
+        .first()
+    )
+
+    if not group:
+        raise ValidationError("The selected group does not exist.")
+
+    cycle = (
+        AjoCycle.objects
+        .select_for_update()
+        .filter(
+            pk=reference["ajo_round__cycle_id"],
+            group=group,
+        )
+        .first()
+    )
+
+    if not cycle:
+        raise ValidationError("The selected cycle does not exist.")
+
+    ajo_round = (
+        AjoRound.objects
+        .select_for_update()
+        .filter(
+            pk=reference["ajo_round_id"],
+            cycle=cycle,
+        )
+        .first()
+    )
+
+    if not ajo_round:
+        raise ValidationError("The selected round does not exist.")
 
     submission = (
         ContributionSubmission.objects
         .select_for_update()
-        .select_related(
-            "ajo_round__cycle__group",
-            "participant__membership__user",
+        .select_related("participant__membership__user")
+        .filter(
+            pk=submission_id,
+            ajo_round=ajo_round,
         )
-        .filter(pk=submission_id)
         .first()
     )
 
     if not submission:
         raise ValidationError("Contribution submission not found.")
-
-    group = submission.ajo_round.cycle.group
 
     if group.owner_id != actor.pk:
         raise ValidationError(
@@ -1047,6 +1115,7 @@ def verify_contribution_submission(*, submission_id, actor):
     submission.reviewed_by = actor
     submission.reviewed_at = timezone.now()
     submission.rejection_reason = ""
+
     submission.full_clean()
     submission.save(update_fields=[
         "status",
@@ -1061,6 +1130,18 @@ def verify_contribution_submission(*, submission_id, actor):
         performed_by=actor,
     )
 
+    # Recalculate funding while the group, cycle and round are locked.
+    funding = get_round_funding_summary(
+        round_id=ajo_round.id,
+    )
+
+    if funding["is_fully_funded"] and ajo_round.contributions_open:
+        ajo_round.contributions_open = False
+        ajo_round.save(update_fields=[
+            "contributions_open",
+            "updated_at",
+        ])
+
     create_group_notification(
         group=group,
         recipient=submission.participant.membership.user,
@@ -1069,13 +1150,212 @@ def verify_contribution_submission(*, submission_id, actor):
         title="Contribution verified",
         message=(
             f"Your contribution of ₦{submission.amount:,.2f} "
-            f"for Round {submission.ajo_round.round_number} "
+            f"for Round {ajo_round.round_number} "
             f"in {group.name} has been verified."
         ),
     )
 
     return submission
 
+def _get_locked_payout(*, payout_id):
+    """
+    Resolve and lock a payout using the standard lock order:
+    group -> cycle -> round -> payout.
+    """
+
+    reference = (
+        Payout.objects
+        .filter(pk=payout_id)
+        .values(
+            "ajo_round_id",
+            "ajo_round__cycle_id",
+            "ajo_round__cycle__group_id",
+        )
+        .first()
+    )
+
+    if not reference:
+        raise ValidationError("Payout not found.")
+
+    group = (
+        AjoGroup.objects
+        .select_for_update()
+        .filter(pk=reference["ajo_round__cycle__group_id"])
+        .first()
+    )
+
+    if not group:
+        raise ValidationError("The payout group does not exist.")
+
+    cycle = (
+        AjoCycle.objects
+        .select_for_update()
+        .filter(
+            pk=reference["ajo_round__cycle_id"],
+            group=group,
+        )
+        .first()
+    )
+
+    if not cycle:
+        raise ValidationError("The payout cycle does not exist.")
+
+    ajo_round = (
+        AjoRound.objects
+        .select_for_update()
+        .select_related("participant__membership")
+        .filter(
+            pk=reference["ajo_round_id"],
+            cycle=cycle,
+        )
+        .first()
+    )
+
+    if not ajo_round:
+        raise ValidationError("The payout round does not exist.")
+
+    payout = (
+        Payout.objects
+        .select_for_update()
+        .filter(
+            pk=payout_id,
+            ajo_round=ajo_round,
+        )
+        .first()
+    )
+
+    if not payout:
+        raise ValidationError("Payout not found.")
+
+    return group, cycle, ajo_round, payout
+
+
+@transaction.atomic
+def confirm_payout(*, payout_id, actor):
+    """
+    Allow the designated payout recipient to confirm receipt.
+    """
+
+    if not actor or not actor.is_authenticated:
+        raise ValidationError("Authentication is required.")
+
+    group, cycle, ajo_round, payout = _get_locked_payout(
+        payout_id=payout_id,
+    )
+
+    recipient_id = ajo_round.participant.membership.user_id
+
+    if recipient_id != actor.pk:
+        raise ValidationError(
+            "Only the designated payout recipient can confirm receipt."
+        )
+
+    if payout.status != Payout.Status.AWAITING_CONFIRMATION:
+        raise ValidationError(
+            "This payout has already been reviewed."
+        )
+
+    payout.status = Payout.Status.CONFIRMED
+    payout.confirmed_at = timezone.now()
+    payout.disputed_at = None
+    payout.dispute_reason = ""
+
+    payout.full_clean()
+    payout.save(update_fields=[
+        "status",
+        "confirmed_at",
+        "disputed_at",
+        "dispute_reason",
+    ])
+
+    PayoutReviewEvent.objects.create(
+        payout=payout,
+        action=PayoutReviewEvent.Action.CONFIRMED,
+        performed_by=actor,
+    )
+
+    create_group_notification(
+        group=group,
+        recipient=group.owner,
+        actor=actor,
+        notification_type="payout_confirmed",
+        title="Payout confirmed",
+        message=(
+            f"The recipient has confirmed receipt of the "
+            f"₦{payout.amount:,.2f} payout for Round "
+            f"{ajo_round.round_number} in {group.name}."
+        ),
+    )
+
+    return payout
+
+
+@transaction.atomic
+def dispute_payout(*, payout_id, actor, reason):
+    """
+    Allow the designated payout recipient to dispute a recorded payout.
+    """
+
+    if not actor or not actor.is_authenticated:
+        raise ValidationError("Authentication is required.")
+
+    reason = (reason or "").strip()
+
+    if len(reason) < 5:
+        raise ValidationError(
+            "Please provide a dispute reason of at least 5 characters."
+        )
+
+    group, cycle, ajo_round, payout = _get_locked_payout(
+        payout_id=payout_id,
+    )
+
+    recipient_id = ajo_round.participant.membership.user_id
+
+    if recipient_id != actor.pk:
+        raise ValidationError(
+            "Only the designated payout recipient can dispute this payout."
+        )
+
+    if payout.status != Payout.Status.AWAITING_CONFIRMATION:
+        raise ValidationError(
+            "This payout has already been reviewed."
+        )
+
+    payout.status = Payout.Status.DISPUTED
+    payout.disputed_at = timezone.now()
+    payout.dispute_reason = reason
+    payout.confirmed_at = None
+
+    payout.full_clean()
+    payout.save(update_fields=[
+        "status",
+        "disputed_at",
+        "dispute_reason",
+        "confirmed_at",
+    ])
+
+    PayoutReviewEvent.objects.create(
+        payout=payout,
+        action=PayoutReviewEvent.Action.DISPUTED,
+        performed_by=actor,
+        reason=reason,
+    )
+
+    create_group_notification(
+        group=group,
+        recipient=group.owner,
+        actor=actor,
+        notification_type="payout_disputed",
+        title="Payout disputed",
+        message=(
+            f"The recipient has disputed the payout for Round "
+            f"{ajo_round.round_number} in {group.name}. "
+            f"Reason: {reason[:160]}"
+        ),
+    )
+
+    return payout
 
 @transaction.atomic
 def reject_contribution_submission(
@@ -1156,3 +1436,385 @@ def reject_contribution_submission(
     )
 
     return submission
+
+def get_round_funding_summary(*, round_id):
+    """
+    Calculate the expected pool, verified contributions,
+    pending contributions, and outstanding balance for a round.
+
+    Only verified contributions count toward funds available
+    for payout.
+    """
+
+    ajo_round = (
+        AjoRound.objects
+        .select_related("cycle")
+        .filter(pk=round_id)
+        .first()
+    )
+
+    if not ajo_round:
+        raise ValidationError("The selected payout round does not exist.")
+
+    cycle = ajo_round.cycle
+
+    participant_count = CycleParticipant.objects.filter(
+        cycle=cycle,
+        status=CycleParticipant.Status.ACTIVE,
+    ).count()
+
+    expected_amount = (
+        cycle.contribution_amount * participant_count
+    )
+
+    verified_amount = (
+        ContributionSubmission.objects
+        .filter(
+            ajo_round=ajo_round,
+            status=ContributionSubmission.Status.VERIFIED,
+        )
+        .aggregate(total=Sum("amount"))["total"]
+        or Decimal("0.00")
+    )
+
+    pending_amount = (
+        ContributionSubmission.objects
+        .filter(
+            ajo_round=ajo_round,
+            status=ContributionSubmission.Status.PENDING,
+        )
+        .aggregate(total=Sum("amount"))["total"]
+        or Decimal("0.00")
+    )
+
+    outstanding_amount = max(
+        expected_amount - verified_amount,
+        Decimal("0.00"),
+    )
+
+    return {
+        "round": ajo_round,
+        "participant_count": participant_count,
+        "expected_amount": expected_amount,
+        "verified_amount": verified_amount,
+        "pending_amount": pending_amount,
+        "outstanding_amount": outstanding_amount,
+        "is_fully_funded": verified_amount >= expected_amount,
+    }
+
+@transaction.atomic
+def record_payout(
+    *,
+    round_id,
+    actor,
+    amount,
+    transfer_reference,
+    payout_date,
+    evidence=None,
+):
+    """
+    Record a full payout after the entire round contribution pool
+    has been verified.
+
+    Only the group owner can record a payout.
+    """
+
+    if not actor or not actor.is_authenticated:
+        raise ValidationError("Authentication is required.")
+
+    round_reference = (
+        AjoRound.objects
+        .filter(pk=round_id)
+        .values("cycle_id")
+        .first()
+    )
+
+    if not round_reference:
+        raise ValidationError("The selected payout round does not exist.")
+
+    cycle_reference = (
+        AjoCycle.objects
+        .filter(pk=round_reference["cycle_id"])
+        .values("group_id")
+        .first()
+    )
+
+    if not cycle_reference:
+        raise ValidationError("The selected cycle does not exist.")
+
+    group = (
+        AjoGroup.objects
+        .select_for_update()
+        .filter(pk=cycle_reference["group_id"])
+        .first()
+    )
+
+    if not group:
+        raise ValidationError("The selected group does not exist.")
+
+    if group.owner_id != actor.pk:
+        raise ValidationError(
+            "Only the group owner can record a payout."
+        )
+
+    cycle = (
+        AjoCycle.objects
+        .select_for_update()
+        .filter(
+            pk=round_reference["cycle_id"],
+            group=group,
+        )
+        .first()
+    )
+
+    if not cycle:
+        raise ValidationError("The selected cycle does not exist.")
+
+    ajo_round = (
+        AjoRound.objects
+        .select_for_update()
+        .filter(
+            pk=round_id,
+            cycle=cycle,
+        )
+        .first()
+    )
+
+    if not ajo_round:
+        raise ValidationError("The selected payout round does not exist.")
+
+    if ajo_round.record_source != AjoRound.RecordSource.PLATFORM:
+        raise ValidationError(
+            "Live payouts cannot be recorded against historical rounds."
+        )
+
+    if ajo_round.status not in [
+        AjoRound.Status.ACTIVE,
+        AjoRound.Status.COMPLETED,
+    ]:
+        raise ValidationError(
+            "Payouts can only be recorded for active or completed rounds."
+        )
+
+    # Check the most recent payout attempt for this round.
+    latest_payout = (
+        Payout.objects
+        .select_for_update()
+        .filter(ajo_round=ajo_round)
+        .order_by("-recorded_at", "-pk")
+        .first()
+    )
+
+    if latest_payout:
+        if latest_payout.status == Payout.Status.AWAITING_CONFIRMATION:
+            raise ValidationError(
+                "This round already has a payout awaiting recipient confirmation."
+            )
+
+        if latest_payout.status == Payout.Status.CONFIRMED:
+            raise ValidationError(
+                "This round's payout has already been confirmed. "
+                "No further payout attempt is allowed."
+            )
+
+        if latest_payout.status != Payout.Status.DISPUTED:
+            raise ValidationError(
+                "A replacement payout can only be recorded after a dispute."
+            )
+
+    try:
+        amount = Decimal(str(amount))
+    except (TypeError, ValueError, ArithmeticError):
+        raise ValidationError("Enter a valid payout amount.")
+
+    if not amount.is_finite() or amount <= Decimal("0"):
+        raise ValidationError(
+            "The payout amount must be greater than zero."
+        )
+
+    transfer_reference = (transfer_reference or "").strip()
+
+    if not transfer_reference:
+        raise ValidationError(
+            "A transfer reference is required."
+        )
+
+    if (
+        not isinstance(payout_date, date)
+        or isinstance(payout_date, datetime)
+    ):
+        raise ValidationError("A valid payout date is required.")
+
+    if payout_date > timezone.localdate():
+        raise ValidationError(
+            "The payout date cannot be in the future."
+        )
+
+    funding = get_round_funding_summary(
+        round_id=ajo_round.id,
+    )
+
+    if not funding["is_fully_funded"]:
+        raise ValidationError(
+            "This round is not fully funded. "
+            f"Outstanding amount: "
+            f"₦{funding['outstanding_amount']:,.2f}."
+        )
+
+    if amount != funding["expected_amount"]:
+        raise ValidationError(
+            "The payout amount must equal the full expected contribution pool "
+            f"of ₦{funding['expected_amount']:,.2f}."
+        )
+
+    payout = Payout(
+        ajo_round=ajo_round,
+        amount=amount,
+        transfer_reference=transfer_reference,
+        payout_date=payout_date,
+        evidence=evidence,
+        recorded_by=actor,
+        status=Payout.Status.AWAITING_CONFIRMATION,
+    )
+
+    payout.full_clean()
+    payout.save()
+
+    create_group_notification(
+        group=group,
+        recipient=ajo_round.participant.membership.user,
+        actor=actor,
+        notification_type="payout_recorded",
+        title="Your Ajo payout has been recorded",
+        message=(
+            f"The owner has recorded a payout of ₦{amount:,.2f} "
+            f"for Round {ajo_round.round_number} in {group.name}. "
+            "Please confirm receipt or report a problem."
+        ),
+    )
+
+    return payout
+
+@transaction.atomic
+def advance_round(*, cycle_id, actor):
+    """
+    Advance a cycle to its next scheduled round.
+
+    Payout settlement is deliberately independent of round progression.
+    An outstanding payout does not prevent the next round from starting.
+    """
+
+    if not actor or not actor.is_authenticated:
+        raise ValidationError("Authentication is required.")
+
+    cycle_reference = (
+        AjoCycle.objects
+        .filter(pk=cycle_id)
+        .values("group_id")
+        .first()
+    )
+
+    if not cycle_reference:
+        raise ValidationError("The selected cycle does not exist.")
+
+    group = (
+        AjoGroup.objects
+        .select_for_update()
+        .filter(pk=cycle_reference["group_id"])
+        .first()
+    )
+
+    if not group:
+        raise ValidationError("The selected group does not exist.")
+
+    if group.owner_id != actor.pk:
+        raise ValidationError(
+            "Only the group owner can advance a cycle."
+        )
+
+    cycle = (
+        AjoCycle.objects
+        .select_for_update()
+        .filter(pk=cycle_id, group=group)
+        .first()
+    )
+
+    if not cycle:
+        raise ValidationError("The selected cycle does not exist.")
+
+    if cycle.status != AjoCycle.Status.ACTIVE:
+        raise ValidationError(
+            "Only an active cycle can advance."
+        )
+
+    current_round = (
+        AjoRound.objects
+        .select_for_update()
+        .filter(
+            cycle=cycle,
+            status=AjoRound.Status.ACTIVE,
+            record_source=AjoRound.RecordSource.PLATFORM,
+        )
+        .first()
+    )
+
+    if not current_round:
+        raise ValidationError(
+            "There is no active platform-managed round to advance."
+        )
+
+    next_round = (
+        AjoRound.objects
+        .select_for_update()
+        .filter(
+            cycle=cycle,
+            round_number__gt=current_round.round_number,
+            status=AjoRound.Status.UPCOMING,
+            record_source=AjoRound.RecordSource.PLATFORM,
+        )
+        .order_by("round_number")
+        .first()
+    )
+
+    if next_round:
+        if (
+            next_round.scheduled_date
+            and next_round.scheduled_date > timezone.localdate()
+        ):
+            raise ValidationError(
+                "The next round's scheduled date has not arrived."
+            )
+
+    funding = get_round_funding_summary(
+        round_id=current_round.id,
+    )
+
+    current_round.status = AjoRound.Status.COMPLETED
+
+    # Outstanding contributions remain acceptable after advancement.
+    current_round.contributions_open = not funding["is_fully_funded"]
+
+    current_round.save(update_fields=[
+        "status",
+        "contributions_open",
+        "updated_at",
+    ])
+
+    if next_round:
+        next_round.status = AjoRound.Status.ACTIVE
+        next_round.save(update_fields=[
+            "status",
+            "updated_at",
+        ])
+
+        return next_round
+
+    # All scheduled rounds have now been activated and completed.
+    # Outstanding collections and payouts remain independently trackable.
+    cycle.status = AjoCycle.Status.COMPLETED
+    cycle.save(update_fields=[
+        "status",
+        "updated_at",
+    ])
+
+    return None

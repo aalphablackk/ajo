@@ -8,6 +8,8 @@ from .models import (
     GroupMembershipHistory,
     AjoCycle,
     CycleParticipant,
+    Payout,
+    PayoutReviewEvent,
 )
 
 
@@ -348,3 +350,84 @@ class CycleParticipantAdmin(admin.ModelAdmin):
 
     def has_view_permission(self, request, obj=None):
         return True
+
+# --------------------------------------------------
+# PAYOUTS
+# --------------------------------------------------
+
+@admin.register(Payout)
+class PayoutAdmin(admin.ModelAdmin):
+
+    list_display = (
+        "ajo_round",
+        "amount",
+        "transfer_reference",
+        "payout_date",
+        "status",
+        "recorded_by",
+        "recorded_at",
+    )
+
+    list_filter = (
+        "status",
+        "payout_date",
+        "recorded_at",
+    )
+
+    search_fields = (
+        "transfer_reference",
+        "ajo_round__cycle__group__name",
+        "ajo_round__participant__membership__user__email",
+    )
+
+    readonly_fields = tuple(
+        field.name for field in Payout._meta.fields
+    )
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+
+# --------------------------------------------------
+# PAYOUT REVIEW HISTORY
+# --------------------------------------------------
+
+@admin.register(PayoutReviewEvent)
+class PayoutReviewEventAdmin(admin.ModelAdmin):
+
+    list_display = (
+        "payout",
+        "action",
+        "performed_by",
+        "created_at",
+    )
+
+    list_filter = (
+        "action",
+        "created_at",
+    )
+
+    search_fields = (
+        "payout__transfer_reference",
+        "performed_by__email",
+        "payout__ajo_round__cycle__group__name",
+    )
+
+    readonly_fields = tuple(
+        field.name for field in PayoutReviewEvent._meta.fields
+    )
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False

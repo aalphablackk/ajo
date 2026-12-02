@@ -67,11 +67,6 @@
         </a>
     {% endfor %}
 
-    <span class="workspace-nav-disabled workspace-tab-disabled"
-          aria-disabled="true"
-          title="This feature is not available yet">
-        Payouts
-    </span>
 
     <span class="workspace-nav-disabled workspace-tab-disabled"
           aria-disabled="true"
@@ -113,7 +108,8 @@
 
     {% elif active_tab == "contributions" %}
         {% include "groups/partials/contributions_panel.html" %}
-
+    {% elif active_tab == "payouts" %}
+        {% include "groups/partials/payouts_panel.html" %}
     {% elif active_tab == "settings" and is_owner %}
         {% include "groups/partials/settings_panel.html" %}
     {% endif %}

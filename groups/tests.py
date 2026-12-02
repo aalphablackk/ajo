@@ -4,7 +4,7 @@ from django.test import TestCase
 from django.contrib.auth import get_user_model
 from django.urls import reverse
 from django.utils import timezone
-from django.db import IntegrityError, transaction
+from django.db import IntegrityError, transaction, connection
 from .models import (
     AjoGroup,
     GroupMembership,
@@ -20,7 +20,9 @@ from .models import (
     GroupPaymentDetailsHistory,
     GroupNotification,
     ContributionSubmission,
-    ContributionReviewEvent
+    ContributionReviewEvent,
+    Payout,
+    PayoutReviewEvent,
 )
 from datetime import date, timedelta
 from .services import (
@@ -31,6 +33,11 @@ from .services import (
     submit_contribution,
     verify_contribution_submission,
     reject_contribution_submission,
+    get_round_funding_summary,
+    record_payout,
+    advance_round,
+    confirm_payout,
+    dispute_payout,
 )
 from .scheduling import calculate_payout_dates
 from django.core.exceptions import ValidationError
@@ -39,8 +46,8 @@ from .services import create_historical_rounds
 from .services import create_historical_contribution
 from django.http import HttpResponse
 from django.core.files.uploadedfile import SimpleUploadedFile
-from .forms import ContributionSubmissionForm
-
+from .forms import ContributionSubmissionForm, PayoutRecordForm
+from django.test.utils import CaptureQueriesContext
 
 User = get_user_model()
 
@@ -3762,6 +3769,583 @@ class ContributionServiceTests(GroupTestBase):
         self.assertIn(own_submission.id, displayed_ids)
         self.assertNotIn(foreign_submission.id, displayed_ids)
 
+class PayoutFundingServiceTests(ContributionServiceTests):
+
+    def test_funding_summary_counts_only_verified_contributions(self):
+        submission = self.submit("5000.00")
+
+        verify_contribution_submission(
+            submission_id=submission.id,
+            actor=self.owner,
+        )
+
+        summary = get_round_funding_summary(
+            round_id=self.ajo_round.id,
+        )
+
+        self.assertEqual(
+            summary["expected_amount"],
+            Decimal("20000.00"),
+        )
+        self.assertEqual(
+            summary["verified_amount"],
+            Decimal("5000.00"),
+        )
+        self.assertEqual(
+            summary["outstanding_amount"],
+            Decimal("15000.00"),
+        )
+        self.assertFalse(summary["is_fully_funded"])
+
+    def test_pending_contributions_do_not_make_round_fully_funded(self):
+        self.submit("10000.00")
+
+        summary = get_round_funding_summary(
+            round_id=self.ajo_round.id,
+        )
+
+        self.assertEqual(
+            summary["pending_amount"],
+            Decimal("10000.00"),
+        )
+        self.assertEqual(
+            summary["verified_amount"],
+            Decimal("0.00"),
+        )
+        self.assertFalse(summary["is_fully_funded"])
+
+    def test_owner_cannot_record_payout_before_full_funding(self):
+        with self.assertRaises(ValidationError):
+            record_payout(
+                round_id=self.ajo_round.id,
+                actor=self.owner,
+                amount=Decimal("20000.00"),
+                transfer_reference="PAYOUT-001",
+                payout_date=timezone.localdate(),
+            )
+
+        self.assertFalse(
+            Payout.objects.filter(
+                ajo_round=self.ajo_round,
+            ).exists()
+        )
+
+    def test_owner_can_record_full_payout_after_all_contributions_are_verified(self):
+        owner_submission = submit_contribution(
+            round_id=self.ajo_round.id,
+            participant_id=self.owner_participant.id,
+            actor=self.owner,
+            amount=Decimal("10000.00"),
+            payment_reference="OWNER-CONTRIB-001",
+        )
+
+        member_submission = self.submit(
+            "10000.00",
+            "MEMBER-CONTRIB-001",
+        )
+
+        verify_contribution_submission(
+            submission_id=owner_submission.id,
+            actor=self.owner,
+        )
+
+        verify_contribution_submission(
+            submission_id=member_submission.id,
+            actor=self.owner,
+        )
+
+        payout = record_payout(
+            round_id=self.ajo_round.id,
+            actor=self.owner,
+            amount=Decimal("20000.00"),
+            transfer_reference="PAYOUT-001",
+            payout_date=timezone.localdate(),
+        )
+
+        self.assertEqual(
+            payout.status,
+            Payout.Status.AWAITING_CONFIRMATION,
+        )
+        self.assertEqual(
+            payout.amount,
+            Decimal("20000.00"),
+        )
+
+    def test_non_owner_cannot_record_payout(self):
+        with self.assertRaises(ValidationError):
+            record_payout(
+                round_id=self.ajo_round.id,
+                actor=self.member,
+                amount=Decimal("20000.00"),
+                transfer_reference="PAYOUT-002",
+                payout_date=timezone.localdate(),
+            )
+
+    def test_payout_amount_must_equal_full_expected_pool(self):
+        owner_submission = submit_contribution(
+            round_id=self.ajo_round.id,
+            participant_id=self.owner_participant.id,
+            actor=self.owner,
+            amount=Decimal("10000.00"),
+            payment_reference="OWNER-CONTRIB-002",
+        )
+
+        member_submission = self.submit(
+            "10000.00",
+            "MEMBER-CONTRIB-002",
+        )
+
+        verify_contribution_submission(
+            submission_id=owner_submission.id,
+            actor=self.owner,
+        )
+
+        verify_contribution_submission(
+            submission_id=member_submission.id,
+            actor=self.owner,
+        )
+
+        with self.assertRaises(ValidationError):
+            record_payout(
+                round_id=self.ajo_round.id,
+                actor=self.owner,
+                amount=Decimal("15000.00"),
+                transfer_reference="PAYOUT-003",
+                payout_date=timezone.localdate(),
+            )
+    def create_fully_funded_payout(self, reference="PAYOUT-ATTEMPT-001"):
+        """Create a fully funded payout with the member as recipient."""
+
+        self.ajo_round.participant = self.member_participant
+        self.ajo_round.save(update_fields=["participant"])
+
+        owner_submission = submit_contribution(
+            round_id=self.ajo_round.id,
+            participant_id=self.owner_participant.id,
+            actor=self.owner,
+            amount=Decimal("10000.00"),
+            payment_reference=f"{reference}-OWNER",
+        )
+
+        member_submission = self.submit(
+            "10000.00",
+            f"{reference}-MEMBER",
+        )
+
+        verify_contribution_submission(
+            submission_id=owner_submission.id,
+            actor=self.owner,
+        )
+
+        verify_contribution_submission(
+            submission_id=member_submission.id,
+            actor=self.owner,
+        )
+
+        return record_payout(
+            round_id=self.ajo_round.id,
+            actor=self.owner,
+            amount=Decimal("20000.00"),
+            transfer_reference=reference,
+            payout_date=timezone.localdate(),
+        )
+
+    def test_owner_can_record_replacement_after_payout_is_disputed(self):
+        first_payout = self.create_fully_funded_payout()
+
+        dispute_payout(
+            payout_id=first_payout.id,
+            actor=self.member,
+            reason="The transfer has not reflected in my account.",
+        )
+
+        replacement = record_payout(
+            round_id=self.ajo_round.id,
+            actor=self.owner,
+            amount=Decimal("20000.00"),
+            transfer_reference="PAYOUT-ATTEMPT-002",
+            payout_date=timezone.localdate(),
+        )
+
+        self.assertNotEqual(first_payout.id, replacement.id)
+        self.assertEqual(
+            replacement.status,
+            Payout.Status.AWAITING_CONFIRMATION,
+        )
+
+        first_payout.refresh_from_db()
+
+        self.assertEqual(
+            first_payout.status,
+            Payout.Status.DISPUTED,
+        )
+
+        self.assertEqual(
+            Payout.objects.filter(
+                ajo_round=self.ajo_round,
+            ).count(),
+            2,
+        )
+
+    def test_replacement_preserves_previous_payout_and_dispute_history(self):
+        first_payout = self.create_fully_funded_payout()
+
+        dispute_reason = (
+            "The transfer has not reflected in my account."
+        )
+
+        dispute_payout(
+            payout_id=first_payout.id,
+            actor=self.member,
+            reason=dispute_reason,
+        )
+
+        original_reference = first_payout.transfer_reference
+
+        replacement = record_payout(
+            round_id=self.ajo_round.id,
+            actor=self.owner,
+            amount=Decimal("20000.00"),
+            transfer_reference="PAYOUT-ATTEMPT-002",
+            payout_date=timezone.localdate(),
+        )
+
+        first_payout.refresh_from_db()
+
+        self.assertTrue(
+            Payout.objects.filter(pk=first_payout.id).exists()
+        )
+
+        self.assertEqual(
+            first_payout.transfer_reference,
+            original_reference,
+        )
+
+        self.assertEqual(
+            first_payout.status,
+            Payout.Status.DISPUTED,
+        )
+
+        self.assertTrue(
+            PayoutReviewEvent.objects.filter(
+                payout=first_payout,
+                action=PayoutReviewEvent.Action.DISPUTED,
+                performed_by=self.member,
+                reason=dispute_reason,
+            ).exists()
+        )
+
+        self.assertTrue(
+            Payout.objects.filter(pk=replacement.id).exists()
+        )
+
+        self.assertEqual(
+            Payout.objects.filter(
+                ajo_round=self.ajo_round,
+            ).count(),
+            2,
+        )
+
+    def test_owner_cannot_record_replacement_while_previous_payout_awaits_confirmation(self):
+        self.create_fully_funded_payout()
+
+        with self.assertRaises(ValidationError):
+            record_payout(
+                round_id=self.ajo_round.id,
+                actor=self.owner,
+                amount=Decimal("20000.00"),
+                transfer_reference="PAYOUT-ATTEMPT-002",
+                payout_date=timezone.localdate(),
+            )
+
+        self.assertEqual(
+            Payout.objects.filter(
+                ajo_round=self.ajo_round,
+            ).count(),
+            1,
+        )
+
+    def test_owner_cannot_record_replacement_after_payout_is_confirmed(self):
+        first_payout = self.create_fully_funded_payout()
+
+        confirm_payout(
+            payout_id=first_payout.id,
+            actor=self.member,
+        )
+
+        with self.assertRaises(ValidationError):
+            record_payout(
+                round_id=self.ajo_round.id,
+                actor=self.owner,
+                amount=Decimal("20000.00"),
+                transfer_reference="PAYOUT-ATTEMPT-002",
+                payout_date=timezone.localdate(),
+            )
+
+        first_payout.refresh_from_db()
+
+        self.assertEqual(
+            first_payout.status,
+            Payout.Status.CONFIRMED,
+        )
+
+        self.assertEqual(
+            Payout.objects.filter(
+                ajo_round=self.ajo_round,
+            ).count(),
+            1,
+        )
+
+class PayoutReviewServiceTests(ContributionServiceTests):
+
+    def create_payout(self):
+        # Make the member the designated recipient for these tests.
+        self.ajo_round.participant = self.member_participant
+        self.ajo_round.save(update_fields=["participant"])
+
+        return Payout.objects.create(
+            ajo_round=self.ajo_round,
+            amount=Decimal("20000.00"),
+            transfer_reference="TRANSFER-TEST-001",
+            payout_date=timezone.localdate(),
+            recorded_by=self.owner,
+        )
+
+    def create_owner_recipient_payout(self):
+        """Create a payout where the group owner is the recipient."""
+        self.ajo_round.participant = self.owner_participant
+        self.ajo_round.save(update_fields=["participant"])
+
+        return Payout.objects.create(
+            ajo_round=self.ajo_round,
+            amount=Decimal("20000.00"),
+            transfer_reference="OWNER-TRANSFER-001",
+            payout_date=timezone.localdate(),
+            recorded_by=self.owner,
+        )
+
+    def test_owner_can_confirm_payout_when_owner_is_recipient(self):
+        payout = self.create_owner_recipient_payout()
+
+        confirm_payout(
+            payout_id=payout.id,
+            actor=self.owner,
+        )
+
+        payout.refresh_from_db()
+
+        self.assertEqual(payout.status, Payout.Status.CONFIRMED)
+        self.assertIsNotNone(payout.confirmed_at)
+
+        self.assertTrue(
+            PayoutReviewEvent.objects.filter(
+                payout=payout,
+                action=PayoutReviewEvent.Action.CONFIRMED,
+                performed_by=self.owner,
+            ).exists()
+        )
+
+    def test_owner_can_dispute_payout_when_owner_is_recipient(self):
+        payout = self.create_owner_recipient_payout()
+        reason = "The transfer has not reflected in my account."
+
+        dispute_payout(
+            payout_id=payout.id,
+            actor=self.owner,
+            reason=reason,
+        )
+
+        payout.refresh_from_db()
+
+        self.assertEqual(payout.status, Payout.Status.DISPUTED)
+        self.assertEqual(payout.dispute_reason, reason)
+        self.assertIsNotNone(payout.disputed_at)
+
+        self.assertTrue(
+            PayoutReviewEvent.objects.filter(
+                payout=payout,
+                action=PayoutReviewEvent.Action.DISPUTED,
+                performed_by=self.owner,
+                reason=reason,
+            ).exists()
+        )
+
+    def test_recipient_can_confirm_payout(self):
+        payout = self.create_payout()
+
+        result = confirm_payout(
+            payout_id=payout.id,
+            actor=self.member,
+        )
+
+        payout.refresh_from_db()
+
+        self.assertEqual(result, payout)
+        self.assertEqual(payout.status, Payout.Status.CONFIRMED)
+        self.assertIsNotNone(payout.confirmed_at)
+
+        self.assertTrue(
+            PayoutReviewEvent.objects.filter(
+                payout=payout,
+                action=PayoutReviewEvent.Action.CONFIRMED,
+                performed_by=self.member,
+            ).exists()
+        )
+
+        self.assertTrue(
+            GroupNotification.objects.filter(
+                group=self.group,
+                recipient=self.owner,
+                notification_type="payout_confirmed",
+            ).exists()
+        )
+
+    def test_non_recipient_cannot_confirm_payout(self):
+        payout = self.create_payout()
+
+        with self.assertRaises(ValidationError):
+            confirm_payout(
+                payout_id=payout.id,
+                actor=self.other_user,
+            )
+
+        payout.refresh_from_db()
+
+        self.assertEqual(
+            payout.status,
+            Payout.Status.AWAITING_CONFIRMATION,
+        )
+
+        self.assertFalse(
+            PayoutReviewEvent.objects.filter(payout=payout).exists()
+        )
+
+    def test_recipient_cannot_confirm_payout_twice(self):
+        payout = self.create_payout()
+
+        confirm_payout(
+            payout_id=payout.id,
+            actor=self.member,
+        )
+
+        with self.assertRaises(ValidationError):
+            confirm_payout(
+                payout_id=payout.id,
+                actor=self.member,
+            )
+
+        self.assertEqual(
+            PayoutReviewEvent.objects.filter(payout=payout).count(),
+            1,
+        )
+
+    def test_recipient_can_dispute_payout(self):
+        payout = self.create_payout()
+        reason = "The amount received is incorrect."
+
+        result = dispute_payout(
+            payout_id=payout.id,
+            actor=self.member,
+            reason=reason,
+        )
+
+        payout.refresh_from_db()
+
+        self.assertEqual(result, payout)
+        self.assertEqual(payout.status, Payout.Status.DISPUTED)
+        self.assertEqual(payout.dispute_reason, reason)
+        self.assertIsNotNone(payout.disputed_at)
+
+        self.assertTrue(
+            PayoutReviewEvent.objects.filter(
+                payout=payout,
+                action=PayoutReviewEvent.Action.DISPUTED,
+                performed_by=self.member,
+                reason=reason,
+            ).exists()
+        )
+
+        self.assertTrue(
+            GroupNotification.objects.filter(
+                group=self.group,
+                recipient=self.owner,
+                notification_type="payout_disputed",
+            ).exists()
+        )
+
+    def test_non_recipient_cannot_dispute_payout(self):
+        payout = self.create_payout()
+
+        with self.assertRaises(ValidationError):
+            dispute_payout(
+                payout_id=payout.id,
+                actor=self.other_user,
+                reason="I did not receive it.",
+            )
+
+        payout.refresh_from_db()
+
+        self.assertEqual(
+            payout.status,
+            Payout.Status.AWAITING_CONFIRMATION,
+        )
+
+    def test_dispute_requires_a_reason(self):
+        payout = self.create_payout()
+
+        with self.assertRaises(ValidationError):
+            dispute_payout(
+                payout_id=payout.id,
+                actor=self.member,
+                reason="No",
+            )
+
+        payout.refresh_from_db()
+
+        self.assertEqual(
+            payout.status,
+            Payout.Status.AWAITING_CONFIRMATION,
+        )
+
+    def test_confirmed_payout_cannot_be_disputed(self):
+        payout = self.create_payout()
+
+        confirm_payout(
+            payout_id=payout.id,
+            actor=self.member,
+        )
+
+        with self.assertRaises(ValidationError):
+            dispute_payout(
+                payout_id=payout.id,
+                actor=self.member,
+                reason="I want to dispute this.",
+            )
+
+        self.assertEqual(
+            PayoutReviewEvent.objects.filter(payout=payout).count(),
+            1,
+        )
+
+    def test_disputed_payout_cannot_be_confirmed(self):
+        payout = self.create_payout()
+
+        dispute_payout(
+            payout_id=payout.id,
+            actor=self.member,
+            reason="The amount received is incorrect.",
+        )
+
+        with self.assertRaises(ValidationError):
+            confirm_payout(
+                payout_id=payout.id,
+                actor=self.member,
+            )
+
+        self.assertEqual(
+            PayoutReviewEvent.objects.filter(payout=payout).count(),
+            1,
+        )
 
 class GroupCreationParticipationTests(TestCase):
 
@@ -3922,3 +4506,425 @@ def test_owner_participation_checkbox_is_checked_by_default(self):
     self.assertTrue(
         form.fields["owner_participates"].initial
     )
+
+class RoundAdvancementServiceTests(ContributionServiceTests):
+
+    def create_next_round(self, scheduled_date=None):
+        return AjoRound.objects.create(
+            cycle=self.cycle,
+            round_number=2,
+            participant=self.member_participant,
+            scheduled_date=scheduled_date or timezone.localdate(),
+            status=AjoRound.Status.UPCOMING,
+        )
+
+    def test_round_advances_even_when_previous_round_is_underfunded(self):
+        next_round = self.create_next_round()
+
+        result = advance_round(
+            cycle_id=self.cycle.id,
+            actor=self.owner,
+        )
+
+        self.ajo_round.refresh_from_db()
+
+        self.assertEqual(result, next_round)
+        self.assertEqual(
+            self.ajo_round.status,
+            AjoRound.Status.COMPLETED,
+        )
+        self.assertTrue(self.ajo_round.contributions_open)
+
+        next_round.refresh_from_db()
+        self.assertEqual(
+            next_round.status,
+            AjoRound.Status.ACTIVE,
+        )
+
+    def test_round_cannot_advance_before_next_scheduled_date(self):
+        next_round = self.create_next_round(
+            scheduled_date=timezone.localdate() + timedelta(days=5),
+        )
+
+        with self.assertRaises(ValidationError):
+            advance_round(
+                cycle_id=self.cycle.id,
+                actor=self.owner,
+            )
+
+        self.ajo_round.refresh_from_db()
+        next_round.refresh_from_db()
+
+        self.assertEqual(
+            self.ajo_round.status,
+            AjoRound.Status.ACTIVE,
+        )
+        self.assertEqual(
+            next_round.status,
+            AjoRound.Status.UPCOMING,
+        )
+
+    def test_member_can_submit_late_contribution_to_completed_open_round(self):
+        next_round = self.create_next_round()
+
+        advance_round(
+            cycle_id=self.cycle.id,
+            actor=self.owner,
+        )
+
+        self.client.force_login(self.member)
+
+        submission = submit_contribution(
+            round_id=self.ajo_round.id,
+            participant_id=self.member_participant.id,
+            actor=self.member,
+            amount=Decimal("5000.00"),
+            payment_reference="LATE-CONTRIBUTION-001",
+        )
+
+        self.assertEqual(
+            submission.status,
+            ContributionSubmission.Status.PENDING,
+        )
+
+    def test_member_cannot_submit_to_completed_closed_round(self):
+        self.create_next_round()
+
+        advance_round(
+            cycle_id=self.cycle.id,
+            actor=self.owner,
+        )
+
+        # Explicitly close collection after advancement.
+        self.ajo_round.contributions_open = False
+        self.ajo_round.save(update_fields=["contributions_open"])
+
+        with self.assertRaises(ValidationError):
+            submit_contribution(
+                round_id=self.ajo_round.id,
+                participant_id=self.member_participant.id,
+                actor=self.member,
+                amount=Decimal("5000.00"),
+                payment_reference="CLOSED-ROUND-001",
+            )
+
+    def test_non_owner_cannot_advance_round(self):
+        self.create_next_round()
+
+        with self.assertRaises(ValidationError):
+            advance_round(
+                cycle_id=self.cycle.id,
+                actor=self.member,
+            )
+
+        self.ajo_round.refresh_from_db()
+
+        self.assertEqual(
+            self.ajo_round.status,
+            AjoRound.Status.ACTIVE,
+        )
+
+    def test_final_round_completes_cycle_without_payout_settlement(self):
+        result = advance_round(
+            cycle_id=self.cycle.id,
+            actor=self.owner,
+        )
+
+        self.cycle.refresh_from_db()
+        self.ajo_round.refresh_from_db()
+
+        self.assertIsNone(result)
+        self.assertEqual(
+            self.cycle.status,
+            AjoCycle.Status.COMPLETED,
+        )
+        self.assertEqual(
+            self.ajo_round.status,
+            AjoRound.Status.COMPLETED,
+        )
+        self.assertTrue(self.ajo_round.contributions_open)
+
+class PayoutRecordFormTests(TestCase):
+
+    def test_valid_payout_form(self):
+        form = PayoutRecordForm(data={
+            "amount": "20000.00",
+            "transfer_reference": "BANK-TRANSFER-001",
+            "payout_date": timezone.localdate().isoformat(),
+        })
+
+        self.assertTrue(form.is_valid(), form.errors)
+
+    def test_future_payout_date_is_rejected(self):
+        future_date = (
+            timezone.localdate() + timedelta(days=2)
+        )
+
+        form = PayoutRecordForm(data={
+            "amount": "20000.00",
+            "transfer_reference": "BANK-TRANSFER-002",
+            "payout_date": future_date.isoformat(),
+        })
+
+        self.assertFalse(form.is_valid())
+        self.assertIn("payout_date", form.errors)
+
+    def test_empty_transfer_reference_is_rejected(self):
+        form = PayoutRecordForm(data={
+            "amount": "20000.00",
+            "transfer_reference": "   ",
+            "payout_date": timezone.localdate().isoformat(),
+        })
+
+        self.assertFalse(form.is_valid())
+        self.assertIn("transfer_reference", form.errors)
+
+    def test_non_positive_amount_is_rejected(self):
+        form = PayoutRecordForm(data={
+            "amount": "0",
+            "transfer_reference": "BANK-TRANSFER-003",
+            "payout_date": timezone.localdate().isoformat(),
+        })
+
+        self.assertFalse(form.is_valid())
+        self.assertIn("amount", form.errors)
+
+
+class PayoutEndpointTests(GroupTestBase):
+
+    def setUp(self):
+        super().setUp()
+
+        # Approve the recipient and add them to the cycle.
+        self.member_membership.status = GroupMembership.Status.APPROVED
+        self.member_membership.reviewed_by = self.owner
+        self.member_membership.reviewed_at = timezone.now()
+        self.member_membership.save(
+            update_fields=["status", "reviewed_by", "reviewed_at"]
+        )
+
+        self.member_participant = CycleParticipant.objects.create(
+            cycle=self.cycle,
+            membership=self.member_membership,
+            status=CycleParticipant.Status.ACTIVE,
+        )
+
+        self.ajo_round = AjoRound.objects.create(
+            cycle=self.cycle,
+            round_number=1,
+            participant=self.member_participant,
+            status=AjoRound.Status.ACTIVE,
+        )
+
+        self.payout = Payout.objects.create(
+            ajo_round=self.ajo_round,
+            amount=Decimal("20000.00"),
+            transfer_reference="ENDPOINT-TEST-001",
+            payout_date=timezone.localdate(),
+            recorded_by=self.owner,
+        )
+
+    def payout_url(self, action):
+        return reverse(
+            f"groups:{action}",
+            args=[self.group.id, self.payout.id],
+        )
+
+    def test_recipient_can_confirm_payout_through_endpoint(self):
+        self.client.force_login(self.member)
+
+        response = self.client.post(
+            self.payout_url("confirm_round_payout")
+        )
+
+        self.assertEqual(response.status_code, 302)
+
+        self.payout.refresh_from_db()
+        self.assertEqual(
+            self.payout.status,
+            Payout.Status.CONFIRMED,
+        )
+
+    def test_non_recipient_cannot_confirm_through_endpoint(self):
+        self.client.force_login(self.other_user)
+
+        response = self.client.post(
+            self.payout_url("confirm_round_payout")
+        )
+
+        self.assertEqual(response.status_code, 302)
+
+        self.payout.refresh_from_db()
+        self.assertEqual(
+            self.payout.status,
+            Payout.Status.AWAITING_CONFIRMATION,
+        )
+
+    def test_recipient_can_dispute_through_endpoint(self):
+        self.client.force_login(self.member)
+
+        response = self.client.post(
+            self.payout_url("dispute_round_payout"),
+            {
+                "reason": "The transfer has not reflected in my account."
+            },
+        )
+
+        self.assertEqual(response.status_code, 302)
+
+        self.payout.refresh_from_db()
+        self.assertEqual(
+            self.payout.status,
+            Payout.Status.DISPUTED,
+        )
+
+    def test_non_recipient_cannot_dispute_through_endpoint(self):
+        self.client.force_login(self.other_user)
+
+        response = self.client.post(
+            self.payout_url("dispute_round_payout"),
+            {
+                "reason": "I did not receive this payout."
+            },
+        )
+
+        self.assertEqual(response.status_code, 302)
+
+        self.payout.refresh_from_db()
+        self.assertEqual(
+            self.payout.status,
+            Payout.Status.AWAITING_CONFIRMATION,
+        )
+
+    def test_confirm_endpoint_requires_post(self):
+        self.client.force_login(self.member)
+
+        response = self.client.get(
+            self.payout_url("confirm_round_payout")
+        )
+
+        self.assertEqual(response.status_code, 405)
+
+    def test_dispute_endpoint_requires_post(self):
+        self.client.force_login(self.member)
+
+        response = self.client.get(
+            self.payout_url("dispute_round_payout")
+        )
+
+        self.assertEqual(response.status_code, 405)
+
+    def attach_test_evidence(self):
+        self.payout.evidence.save(
+            "payout-proof.pdf",
+            SimpleUploadedFile(
+                "payout-proof.pdf",
+                b"%PDF-1.4\nTest payout evidence\n%%EOF",
+                content_type="application/pdf",
+            ),
+            save=True,
+        )
+
+    def tearDown(self):
+        print(
+            "\n[DEBUG] Transaction needs rollback before evidence cleanup:",
+            connection.needs_rollback,
+        )
+
+        # if getattr(self, "payout", None) and self.payout.evidence:
+        #     self.payout.evidence.delete(save=False)
+
+        # print(
+        #     "[DEBUG] Transaction needs rollback after evidence cleanup:",
+        #     connection.needs_rollback,
+        # )
+
+        super().tearDown()
+
+    def evidence_url(self):
+        return reverse(
+            "groups:download_payout_evidence",
+            args=[self.group.id, self.payout.id],
+        )
+    def close_file_response(self, response):
+        """Close streaming response resources without triggering request_finished."""
+        for closer in list(response._resource_closers):
+            closer()
+
+        response._resource_closers.clear()
+        response.closed = True
+    def test_group_owner_can_view_payout_evidence(self):
+        self.attach_test_evidence()
+        self.client.force_login(self.owner)
+
+        response = self.client.get(self.evidence_url() + "?view=1")
+
+        self.assertEqual(response.status_code, 200)
+
+        closers = list(response._resource_closers)
+
+        for index, closer in enumerate(closers):
+            print(f"\n[DEBUG] Closing resource {index}: {closer}")
+
+            try:
+                closer()
+            except Exception as exc:
+                print("[DEBUG] Cleanup exception:", repr(exc))
+
+            print(
+                "[DEBUG] Transaction needs rollback:",
+                connection.needs_rollback,
+            )
+
+            if connection.needs_rollback:
+                print("[DEBUG] Rollback triggered by resource:", index)
+                break
+    def test_payout_recipient_can_view_payout_evidence(self):
+        self.attach_test_evidence()
+        self.client.force_login(self.member)
+
+        response = self.client.get(
+            self.evidence_url() + "?view=1"
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response["Content-Type"], "application/pdf")
+        self.assertIn("inline", response["Content-Disposition"])
+        self.close_file_response(response)
+    def test_unrelated_user_cannot_view_payout_evidence(self):
+        self.attach_test_evidence()
+        self.client.force_login(self.other_user)
+
+        response = self.client.get(self.evidence_url())
+
+        self.assertEqual(response.status_code, 404)
+    def test_anonymous_user_is_redirected_from_payout_evidence(self):
+        self.attach_test_evidence()
+        self.client.logout()
+
+        response = self.client.get(self.evidence_url())
+
+        self.assertEqual(response.status_code, 302)
+
+
+    def test_payout_evidence_download_has_security_headers(self):
+        self.attach_test_evidence()
+        self.client.force_login(self.member)
+
+        response = self.client.get(self.evidence_url())
+
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("attachment", response["Content-Disposition"])
+        self.assertEqual(
+            response["X-Content-Type-Options"],
+            "nosniff",
+        )
+        self.assertEqual(
+            response["Cache-Control"],
+            "private, no-store",
+        )
+        self.assertEqual(
+            response["X-Frame-Options"],
+            "SAMEORIGIN",
+        )
+        self.close_file_response(response)

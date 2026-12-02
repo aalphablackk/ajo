@@ -1,8 +1,9 @@
 from django import forms
 from django.core.exceptions import ValidationError
 from django.utils import timezone
-from .models import AjoGroup, AjoCycle, GroupMembership
+from .models import AjoGroup, AjoCycle, GroupMembership, Payout
 from .validators import validate_contribution_evidence
+from decimal import Decimal
 
 class AjoGroupForm(forms.ModelForm):
 
@@ -362,3 +363,73 @@ class ContributionRejectionForm(forms.Form):
                 "Please provide a clear rejection reason."
             )
         return reason
+
+class PayoutRecordForm(forms.Form):
+
+    amount = forms.DecimalField(
+        max_digits=12,
+        decimal_places=2,
+        min_value=Decimal("0.01"),
+        label="Payout amount",
+        widget=forms.NumberInput(attrs={
+            "class": "form-control",
+            "min": "0.01",
+            "step": "0.01",
+            "placeholder": "Enter the full payout amount",
+        }),
+    )
+
+    transfer_reference = forms.CharField(
+        max_length=150,
+        label="Bank transfer reference",
+        widget=forms.TextInput(attrs={
+            "class": "form-control",
+            "placeholder": "Enter the transaction reference",
+        }),
+    )
+
+    payout_date = forms.DateField(
+        label="Transfer date",
+        widget=forms.DateInput(attrs={
+            "class": "form-control",
+            "type": "date",
+        }),
+    )
+
+    evidence = forms.FileField(
+        required=False,
+        label="Transfer evidence (optional)",
+        help_text="Accepted formats: JPG, JPEG, PNG or PDF. Maximum size: 5MB.",
+        widget=forms.ClearableFileInput(attrs={
+            "class": "form-control",
+            "accept": ".jpg,.jpeg,.png,.pdf",
+        }),
+    )
+
+    def clean_transfer_reference(self):
+        reference = self.cleaned_data["transfer_reference"].strip()
+
+        if not reference:
+            raise forms.ValidationError(
+                "A bank transfer reference is required."
+            )
+
+        return reference
+
+    def clean_payout_date(self):
+        payout_date = self.cleaned_data["payout_date"]
+
+        if payout_date > timezone.localdate():
+            raise forms.ValidationError(
+                "The transfer date cannot be in the future."
+            )
+
+        return payout_date
+
+    def clean_evidence(self):
+        evidence = self.cleaned_data.get("evidence")
+
+        if evidence:
+            validate_contribution_evidence(evidence)
+
+        return evidence

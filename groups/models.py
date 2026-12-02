@@ -439,7 +439,7 @@ class AjoRound(models.Model):
         choices=Status.choices,
         default=Status.UPCOMING
     )
-
+    contributions_open = models.BooleanField(default=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -1092,4 +1092,142 @@ class ContributionReviewEvent(models.Model):
         return (
             f"{self.get_action_display()} - "
             f"{self.submission_id}"
+        )
+
+
+class Payout(models.Model):
+
+    class Status(models.TextChoices):
+        AWAITING_CONFIRMATION = (
+            "awaiting_confirmation",
+            "Awaiting recipient confirmation",
+        )
+        CONFIRMED = "confirmed", "Confirmed"
+        DISPUTED = "disputed", "Disputed"
+
+    ajo_round = models.ForeignKey(
+        AjoRound,
+        on_delete=models.PROTECT,
+        related_name="payout_attempts",
+    )
+
+    amount = models.DecimalField(
+        max_digits=12,
+        decimal_places=2,
+        validators=[MinValueValidator(0.01)],
+    )
+
+    transfer_reference = models.CharField(
+        max_length=150,
+    )
+
+    payout_date = models.DateField()
+
+    evidence = models.FileField(
+        storage=private_evidence_storage,
+        upload_to="payout_evidence/%Y/%m/",
+        validators=[validate_contribution_evidence],
+        blank=True,
+        null=True,
+    )
+
+    status = models.CharField(
+        max_length=24,
+        choices=Status.choices,
+        default=Status.AWAITING_CONFIRMATION,
+    )
+
+    recorded_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        related_name="recorded_ajo_payouts",
+    )
+
+    recorded_at = models.DateTimeField(auto_now_add=True)
+
+    confirmed_at = models.DateTimeField(
+        blank=True,
+        null=True,
+    )
+
+    disputed_at = models.DateTimeField(
+        blank=True,
+        null=True,
+    )
+
+    dispute_reason = models.TextField(blank=True)
+
+    class Meta:
+        ordering = ["-recorded_at"]
+
+    def clean(self):
+        errors = {}
+
+        if self.ajo_round_id:
+            if self.ajo_round.record_source != AjoRound.RecordSource.PLATFORM:
+                errors["ajo_round"] = (
+                    "Live payouts must belong to platform-managed rounds."
+                )
+
+        if self.status == self.Status.CONFIRMED:
+            if not self.confirmed_at:
+                errors["confirmed_at"] = (
+                    "A confirmed payout must have a confirmation date."
+                )
+
+        if self.status == self.Status.DISPUTED:
+            if not self.disputed_at:
+                errors["disputed_at"] = (
+                    "A disputed payout must have a dispute date."
+                )
+
+            if not self.dispute_reason.strip():
+                errors["dispute_reason"] = (
+                    "A reason is required when disputing a payout."
+                )
+
+        if errors:
+            raise ValidationError(errors)
+
+    def __str__(self):
+        return (
+            f"{self.ajo_round} - "
+            f"₦{self.amount} - {self.get_status_display()}"
+        )
+
+
+class PayoutReviewEvent(models.Model):
+
+    class Action(models.TextChoices):
+        CONFIRMED = "confirmed", "Confirmed"
+        DISPUTED = "disputed", "Disputed"
+
+    payout = models.ForeignKey(
+        Payout,
+        on_delete=models.PROTECT,
+        related_name="review_events",
+    )
+
+    action = models.CharField(
+        max_length=10,
+        choices=Action.choices,
+    )
+
+    performed_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        related_name="payout_review_events",
+    )
+
+    reason = models.TextField(blank=True)
+
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["created_at"]
+
+    def __str__(self):
+        return (
+            f"{self.get_action_display()} - "
+            f"Payout {self.payout_id}"
         )

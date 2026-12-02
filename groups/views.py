@@ -13,6 +13,7 @@ from .forms import (
     GroupPaymentDetailsForm,
     ContributionSubmissionForm,
     ContributionRejectionForm,
+    PayoutRecordForm
 )
 
 from .models import (
@@ -26,6 +27,7 @@ from .models import (
     ContributionSubmission,
     ContributionReviewEvent,
     AjoRound,
+    Payout,
 )
 
 from .services import (
@@ -36,6 +38,10 @@ from .services import (
     submit_contribution,
     verify_contribution_submission,
     reject_contribution_submission,
+    get_round_funding_summary,
+    record_payout,
+    confirm_payout,
+    dispute_payout,
 )
 from django.db.models import Count, Q, Sum
 import random
@@ -229,7 +235,7 @@ def group_workspace(request, group_id):
     # ---------------------------------------------------------
     active_tab = request.GET.get("tab", "overview")
 
-    allowed_tabs = {"overview", "cycles", "contributions"}
+    allowed_tabs = {"overview", "cycles", "contributions", "payouts"}
 
     if is_owner:
         allowed_tabs.update({"members", "settings"})
@@ -241,6 +247,7 @@ def group_workspace(request, group_id):
         {"id": "overview", "label": "Overview"},
         {"id": "cycles", "label": "Cycles"},
         {"id": "contributions", "label": "Contributions"},
+        {"id": "payouts", "label": "Payouts"},
     ]
 
     if is_owner:
@@ -478,6 +485,56 @@ def group_workspace(request, group_id):
                 return redirect(
                     f"{reverse('groups:group_workspace', args=[group.id])}?tab=contributions"
                 )
+    # ---------------------------------------------------------
+    # PAYOUT WORKSPACE DATA
+    # ---------------------------------------------------------
+    payout_rounds = AjoRound.objects.none()
+    payout_summaries = []
+
+    if active_tab == "payouts":
+
+        payout_rounds = (
+            AjoRound.objects
+            .filter(
+                cycle__group=group,
+                record_source=AjoRound.RecordSource.PLATFORM,
+            )
+            .select_related(
+                "cycle",
+                "participant__membership__user",
+            )
+            .prefetch_related("payout_attempts__review_events")
+            .order_by("-cycle__cycle_number", "round_number")
+        )
+
+        for ajo_round in payout_rounds:
+            funding = get_round_funding_summary(
+                round_id=ajo_round.id,
+            )
+
+            payout_attempts = list(
+                ajo_round.payout_attempts.all().order_by(
+                    "-recorded_at",
+                    "-pk",
+                )
+            )
+
+            latest_payout = payout_attempts[0] if payout_attempts else None
+
+            if latest_payout:
+                payout_status = latest_payout.status
+            elif funding["is_fully_funded"]:
+                payout_status = "ready"
+            else:
+                payout_status = "awaiting_funds"
+
+            payout_summaries.append({
+                "round": ajo_round,
+                "funding": funding,
+                "payout": latest_payout,
+                "payout_attempts": payout_attempts,
+                "payout_status": payout_status,
+            })
     # ---------------------------------------------------------
     # SETTINGS FORMS
     # ---------------------------------------------------------
@@ -753,6 +810,7 @@ def group_workspace(request, group_id):
         "pending_total": pending_total,
         "rejected_total": rejected_total,
         "outstanding": outstanding,
+        "payout_summaries": payout_summaries,
     }
 
     return render(
@@ -2616,6 +2674,189 @@ def download_contribution_evidence(request, group_id, submission_id):
     if view_inline:
         response["Content-Disposition"] = (
             f'inline; filename="contribution-evidence-{submission.id}{extension}"'
+        )
+
+    response["X-Content-Type-Options"] = "nosniff"
+    response["Cache-Control"] = "private, no-store"
+    response["X-Frame-Options"] = "SAMEORIGIN"
+
+    return response
+@login_required
+@require_POST
+def record_round_payout(request, group_id, round_id):
+
+    group = get_object_or_404(
+        AjoGroup,
+        pk=group_id,
+        owner=request.user,
+    )
+
+    ajo_round = get_object_or_404(
+        AjoRound,
+        pk=round_id,
+        cycle__group=group,
+        record_source=AjoRound.RecordSource.PLATFORM,
+    )
+
+    form = PayoutRecordForm(
+        request.POST,
+        request.FILES,
+    )
+
+    if not form.is_valid():
+        messages.error(
+            request,
+            "Please correct the payout details and try again.",
+        )
+        return redirect(
+            f"{reverse('groups:group_workspace', args=[group.id])}?tab=payouts"
+        )
+
+    try:
+        record_payout(
+            round_id=ajo_round.id,
+            actor=request.user,
+            amount=form.cleaned_data["amount"],
+            transfer_reference=form.cleaned_data["transfer_reference"],
+            payout_date=form.cleaned_data["payout_date"],
+            evidence=form.cleaned_data.get("evidence"),
+        )
+
+    except ValidationError as error:
+        messages.error(
+            request,
+            " ".join(error.messages),
+        )
+    else:
+        messages.success(
+            request,
+            "Payout recorded successfully. The recipient has been notified.",
+        )
+
+    return redirect(
+        f"{reverse('groups:group_workspace', args=[group.id])}?tab=payouts"
+    )
+
+@login_required
+@require_POST
+def confirm_round_payout(request, group_id, payout_id):
+    payout = get_object_or_404(
+        Payout.objects.select_related(
+            "ajo_round__cycle__group",
+            "ajo_round__participant__membership__user",
+        ),
+        pk=payout_id,
+        ajo_round__cycle__group_id=group_id,
+    )
+
+    try:
+        confirm_payout(
+            payout_id=payout.id,
+            actor=request.user,
+        )
+    except ValidationError as error:
+        messages.error(request, " ".join(error.messages))
+    else:
+        messages.success(
+            request,
+            "Payout receipt confirmed successfully.",
+        )
+
+    return redirect(
+        f"{reverse('groups:group_workspace', args=[group_id])}?tab=payouts"
+    )
+
+
+@login_required
+@require_POST
+def dispute_round_payout(request, group_id, payout_id):
+    payout = get_object_or_404(
+        Payout.objects.select_related(
+            "ajo_round__cycle__group",
+            "ajo_round__participant__membership__user",
+        ),
+        pk=payout_id,
+        ajo_round__cycle__group_id=group_id,
+    )
+
+    reason = request.POST.get("reason", "").strip()
+
+    try:
+        dispute_payout(
+            payout_id=payout.id,
+            actor=request.user,
+            reason=reason,
+        )
+    except ValidationError as error:
+        messages.error(request, " ".join(error.messages))
+    else:
+        messages.success(
+            request,
+            "Your payout dispute has been submitted.",
+        )
+
+    return redirect(
+        f"{reverse('groups:group_workspace', args=[group_id])}?tab=payouts"
+    )
+
+
+@login_required
+def download_payout_evidence(request, group_id, payout_id):
+    payout = get_object_or_404(
+        Payout.objects.select_related(
+            "ajo_round__cycle__group",
+            "ajo_round__participant__membership__user",
+        ),
+        pk=payout_id,
+        ajo_round__cycle__group_id=group_id,
+    )
+
+    group = payout.ajo_round.cycle.group
+
+    is_group_owner = group.owner_id == request.user.id
+    is_recipient = (
+        payout.ajo_round.participant.membership.user_id == request.user.id
+    )
+
+    if not (is_group_owner or is_recipient):
+        raise Http404
+
+    if not payout.evidence:
+        raise Http404
+
+    extension = ""
+    if "." in payout.evidence.name:
+        extension = "." + payout.evidence.name.rsplit(".", 1)[-1].lower()
+
+    content_types = {
+        ".jpg": "image/jpeg",
+        ".jpeg": "image/jpeg",
+        ".png": "image/png",
+        ".pdf": "application/pdf",
+    }
+
+    content_type = content_types.get(extension)
+
+    if not content_type:
+        raise Http404
+
+    try:
+        evidence_file = payout.evidence.open("rb")
+    except (FileNotFoundError, OSError, ValueError):
+        raise Http404
+
+    view_inline = request.GET.get("view") == "1"
+
+    response = FileResponse(
+        evidence_file,
+        as_attachment=not view_inline,
+        filename=f"payout-evidence-{payout.id}{extension}",
+        content_type=content_type,
+    )
+
+    if view_inline:
+        response["Content-Disposition"] = (
+            f'inline; filename="payout-evidence-{payout.id}{extension}"'
         )
 
     response["X-Content-Type-Options"] = "nosniff"
