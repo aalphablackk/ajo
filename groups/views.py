@@ -14,7 +14,10 @@ from .forms import (
     ContributionSubmissionForm,
     ContributionRejectionForm,
     PayoutRecordForm,
-    ExistingAjoParticipantsForm
+    ExistingAjoParticipantsForm,
+    HistoricalImportSetupForm,
+    HistoricalPayoutForm,
+    HistoricalReviewForm,
 )
 
 from .models import (
@@ -39,6 +42,9 @@ from .services import (
     create_historical_import_batch,
     create_historical_rounds,
     finalize_historical_import,
+    record_historical_payout,
+    request_historical_record_review,
+    submit_historical_record_review,
     update_group_payment_details,
     create_group_notification,
     notify_cycle_participants,
@@ -2323,6 +2329,187 @@ def confirm_rotation(request, group_id, cycle_id):
         "groups:cycle_overview",
         group_id=group.id
     )
+
+@login_required
+def manage_historical_import(request, group_id, cycle_id):
+    group = get_object_or_404(AjoGroup, pk=group_id, owner=request.user)
+    cycle = get_object_or_404(
+        AjoCycle,
+        pk=cycle_id,
+        group=group,
+        onboarding_type=AjoCycle.OnboardingType.EXISTING,
+    )
+
+    if cycle.status not in [AjoCycle.Status.DRAFT, AjoCycle.Status.SETUP, AjoCycle.Status.READY]:
+        messages.error(request, "Historical setup is no longer available for this cycle.")
+        return redirect("groups:cycle_overview", group_id=group.id)
+
+    batch = getattr(cycle, "historical_import", None)
+
+    if request.method == "POST":
+        action = request.POST.get("action")
+
+        if action == "create_import" and not batch:
+            form = HistoricalImportSetupForm(request.POST, cycle=cycle)
+            if form.is_valid():
+                paid = list(form.cleaned_data["paid_participants"])
+                try:
+                    with transaction.atomic():
+                        batch = create_historical_import_batch(
+                            cycle_id=cycle.id,
+                            actor=request.user,
+                            total_completed_rounds=len(paid),
+                            migration_mode=HistoricalImportBatch.MigrationMode.DETAILED,
+                            notes="Detailed historical records supplied by the group owner.",
+                        )
+                        create_historical_rounds(
+                            batch_id=batch.id,
+                            actor=request.user,
+                            paid_participant_ids=[participant.id for participant in paid],
+                        )
+                except ValidationError as exc:
+                    for error in exc.messages:
+                        form.add_error(None, error)
+                else:
+                    messages.success(request, "Historical rounds created. Record the actual payout details for each completed round.")
+                    return redirect("groups:manage_historical_import", group_id=group.id, cycle_id=cycle.id)
+
+        elif action == "record_payout" and batch:
+            round_id = request.POST.get("round_id")
+            payout_form = HistoricalPayoutForm(request.POST)
+            if payout_form.is_valid():
+                try:
+                    record_historical_payout(
+                        batch_id=batch.id,
+                        round_id=round_id,
+                        actor=request.user,
+                        **payout_form.cleaned_data,
+                    )
+                except ValidationError as exc:
+                    for error in exc.messages:
+                        payout_form.add_error(None, error)
+                else:
+                    messages.success(request, "Historical payout details saved.")
+                    return redirect("groups:manage_historical_import", group_id=group.id, cycle_id=cycle.id)
+
+        elif action == "request_review" and batch:
+            completed_rounds = batch.rounds.filter(
+                record_source=AjoRound.RecordSource.HISTORICAL,
+                status=AjoRound.Status.COMPLETED,
+            )
+            if completed_rounds.count() != batch.payouts.count():
+                messages.error(request, "Record the actual payout amount and date for every completed historical round before requesting member review.")
+            else:
+                try:
+                    request_historical_record_review(batch_id=batch.id, actor=request.user)
+                except ValidationError as exc:
+                    for error in exc.messages:
+                        messages.error(request, error)
+                else:
+                    notify_cycle_participants(
+                        cycle=cycle,
+                        actor=request.user,
+                        notification_type=GroupNotification.NotificationType.HISTORICAL_REVIEW_REQUESTED,
+                        title="Review existing Ajo records",
+                        message=f"The owner has submitted the historical records for {group.name} for your confirmation.",
+                    )
+                    messages.success(request, "Historical records have been sent to participants for review.")
+                    return redirect("groups:cycle_overview", group_id=group.id)
+
+    else:
+        form = HistoricalImportSetupForm(cycle=cycle)
+
+    rounds = []
+    if batch:
+        for ajo_round in batch.cycle.rounds.filter(
+            record_source=AjoRound.RecordSource.HISTORICAL
+        ).select_related("participant__membership__user").order_by("round_number"):
+            rounds.append({
+                "round": ajo_round,
+                "payout": batch.payouts.filter(ajo_round=ajo_round).first(),
+                "form": HistoricalPayoutForm(),
+            })
+
+    return render(
+        request,
+        "groups/manage_historical_import.html",
+        {
+            "group": group,
+            "cycle": cycle,
+            "batch": batch,
+            "form": form if not batch else None,
+            "rounds": rounds,
+            "payout_count": batch.payouts.count() if batch else 0,
+        },
+    )
+
+
+@login_required
+def review_historical_import(request, group_id, cycle_id):
+    group = get_object_or_404(AjoGroup, pk=group_id)
+    membership = get_object_or_404(
+        GroupMembership,
+        group=group,
+        user=request.user,
+        status=GroupMembership.Status.APPROVED,
+    )
+    cycle = get_object_or_404(
+        AjoCycle,
+        pk=cycle_id,
+        group=group,
+        onboarding_type=AjoCycle.OnboardingType.EXISTING,
+        participants__membership=membership,
+        participants__status=CycleParticipant.Status.ACTIVE,
+    )
+    batch = get_object_or_404(
+        HistoricalImportBatch,
+        cycle=cycle,
+        migration_mode=HistoricalImportBatch.MigrationMode.DETAILED,
+        status__in=[
+            HistoricalImportBatch.Status.REVIEW,
+            HistoricalImportBatch.Status.DISPUTED,
+        ],
+    )
+    review = get_object_or_404(
+        HistoricalRecordReview,
+        batch=batch,
+        participant__membership=membership,
+    )
+
+    if request.method == "POST":
+        form = HistoricalReviewForm(request.POST)
+        if form.is_valid():
+            try:
+                submit_historical_record_review(
+                    batch_id=batch.id,
+                    actor=request.user,
+                    decision=form.cleaned_data["decision"],
+                    dispute_reason=form.cleaned_data["dispute_reason"],
+                )
+            except ValidationError as exc:
+                for error in exc.messages:
+                    form.add_error(None, error)
+            else:
+                messages.success(request, "Your historical record review has been submitted.")
+                return redirect("groups:cycle_overview", group_id=group.id)
+    else:
+        form = HistoricalReviewForm()
+
+    return render(
+        request,
+        "groups/review_historical_import.html",
+        {
+            "group": group,
+            "cycle": cycle,
+            "batch": batch,
+            "review": review,
+            "form": form,
+            "historical_rounds": batch.cycle.rounds.filter(
+                record_source=AjoRound.RecordSource.HISTORICAL
+            ).select_related("participant__membership__user").order_by("round_number"),
+        },
+    )
+
 
 @login_required
 def activate_cycle(request, group_id, cycle_id):
