@@ -177,9 +177,9 @@
                     <div class="alert alert-info mt-4 mb-3">
                         <strong>Existing Ajo setup</strong>
                         <p class="mb-2">
-                            Add existing participants, arrange the original
-                            payout order and import completed rounds before
-                            activating the remaining rounds on Digital Ajo.
+                            Add the people in your current arrangement and
+                            confirm their payout order. You can import past
+                            records or skip history and start tracking from AjoCircle.
                         </p>
 
                         <a href="{% url 'groups:manage_existing_ajo_participants' group.id cycle.id %}"
@@ -407,6 +407,16 @@
                             <a href="{% url 'groups:manage_rotation' group.id cycle.id %}"
                                class="btn btn-outline-brand btn-sm">
                                 Manage payout rotation
+                            </a>
+
+                        {% elif cycle.status == "ready" and cycle.rotation_confirmed_at %}
+
+                            <span class="status-pill status-success">
+                                Rotation confirmed
+                            </span>
+                            <a href="{% url 'groups:activate_cycle' group.id cycle.id %}"
+                               class="btn btn-brand btn-sm ms-2">
+                                Activate cycle
                             </a>
 
                         {% elif cycle.rotation_confirmed_at %}
