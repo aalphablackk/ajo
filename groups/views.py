@@ -406,7 +406,7 @@ def group_workspace(request, group_id):
         {"id": "overview", "label": "Overview"},
         {"id": "cycles", "label": "Cycles", "count": cycle_attention_count},
         {"id": "contributions", "label": "Contributions", "count": contribution_attention_count},
-        {"id": "payouts", "label": "Payouts"},
+        {"id": "payouts", "label": "Payouts", "count": payout_attention_count},
     ]
 
     if is_owner:
