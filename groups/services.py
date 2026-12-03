@@ -73,6 +73,7 @@ def create_historical_import_batch(
     if cycle.status not in [
         AjoCycle.Status.DRAFT,
         AjoCycle.Status.SETUP,
+        AjoCycle.Status.READY,
     ]:
         raise ValidationError(
             "Historical records cannot be imported after the cycle starts."
@@ -180,6 +181,7 @@ def create_historical_rounds(
     if cycle.status not in [
         AjoCycle.Status.DRAFT,
         AjoCycle.Status.SETUP,
+        AjoCycle.Status.READY,
     ]:
         raise ValidationError(
             "Historical rounds cannot be created after the cycle starts."
@@ -355,6 +357,7 @@ def create_historical_contribution(
     if cycle.status not in [
         AjoCycle.Status.DRAFT,
         AjoCycle.Status.SETUP,
+        AjoCycle.Status.READY,
     ]:
         raise ValidationError(
             "Historical contributions cannot be recorded after the cycle starts."
@@ -471,6 +474,7 @@ def record_historical_payout(
     if cycle.status not in [
         AjoCycle.Status.DRAFT,
         AjoCycle.Status.SETUP,
+        AjoCycle.Status.READY,
     ]:
         raise ValidationError(
             "Historical payouts cannot be recorded after the cycle starts."
@@ -596,6 +600,7 @@ def request_historical_record_review(*, batch_id, actor):
     if cycle.status not in [
         AjoCycle.Status.DRAFT,
         AjoCycle.Status.SETUP,
+        AjoCycle.Status.READY,
     ]:
         raise ValidationError(
             "Historical records cannot be reviewed after the cycle starts."
@@ -833,6 +838,7 @@ def resolve_historical_record_dispute(
     if cycle.status not in [
         AjoCycle.Status.DRAFT,
         AjoCycle.Status.SETUP,
+        AjoCycle.Status.READY,
     ]:
         raise ValidationError(
             "Historical disputes cannot be resolved after the cycle starts."
@@ -984,6 +990,7 @@ def finalize_historical_import(
     if cycle.status not in [
         AjoCycle.Status.DRAFT,
         AjoCycle.Status.SETUP,
+        AjoCycle.Status.READY,
     ]:
         raise ValidationError(
             "This Ajo cycle has already started or cannot be activated."
