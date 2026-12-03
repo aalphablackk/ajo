@@ -7,7 +7,7 @@
     <div class="workspace-section-heading">
         <div>
             <span class="section-eyebrow">SAVINGS MANAGEMENT</span>
-            <h2>Group cycles</h2>
+            <div class="d-flex align-items-center gap-2 flex-wrap"><h2>Group cycles</h2>{% if tab_notification_counts.cycles %}<span class="status-pill status-warning">{{ tab_notification_counts.cycles }} new</span>{% endif %}</div>
             <p>
                 View cycle arrangements, participants and payout rotation status.
             </p>
