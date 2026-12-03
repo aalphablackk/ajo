@@ -59,9 +59,7 @@
         {% for membership in visible_pending %}
             <div class="member-row">
                 <div class="member-identity">
-                    <div class="member-avatar">
-                        {{ membership.user.full_name|default:membership.user.email|first|upper }}
-                    </div>
+                    {% include "components/user_avatar.html" with avatar_user=membership.user avatar_class="member-avatar" %}
 
                     <div>
                         <strong>{{ membership.user.full_name|default:membership.user.email }}</strong>
@@ -159,9 +157,7 @@
         {% for membership in remaining_pending %}
             <div class="member-row">
                 <div class="member-identity">
-                    <div class="member-avatar">
-                        {{ membership.user.full_name|default:membership.user.email|first|upper }}
-                    </div>
+                    {% include "components/user_avatar.html" with avatar_user=membership.user avatar_class="member-avatar" %}
 
                     <div>
                         <strong>{{ membership.user.full_name|default:membership.user.email }}</strong>
@@ -260,9 +256,7 @@
         {% for membership in visible_approved %}
             <div class="member-row">
                 <div class="member-identity">
-                    <div class="member-avatar">
-                        {{ membership.user.full_name|default:membership.user.email|first|upper }}
-                    </div>
+                    {% include "components/user_avatar.html" with avatar_user=membership.user avatar_class="member-avatar" %}
 
                     <div>
                         <strong>{{ membership.user.full_name|default:membership.user.email }}</strong>
@@ -354,9 +348,7 @@
         {% for membership in remaining_approved %}
             <div class="member-row">
                 <div class="member-identity">
-                    <div class="member-avatar">
-                        {{ membership.user.full_name|default:membership.user.email|first|upper }}
-                    </div>
+                    {% include "components/user_avatar.html" with avatar_user=membership.user avatar_class="member-avatar" %}
 
                     <div>
                         <strong>{{ membership.user.full_name|default:membership.user.email }}</strong>
@@ -470,9 +462,7 @@
         {% for membership in visible_rejected %}
             <div class="member-row">
                 <div class="member-identity">
-                    <div class="member-avatar member-avatar-muted">
-                        {{ membership.user.full_name|default:membership.user.email|first|upper }}
-                    </div>
+                    {% include "components/user_avatar.html" with avatar_user=membership.user avatar_class="member-avatar" %}
                     <div>
                         <strong>{{ membership.user.full_name|default:membership.user.email }}</strong>
                         <span>{{ membership.user.email }}</span>
@@ -495,9 +485,7 @@
         {% for membership in remaining_rejected %}
             <div class="member-row">
                 <div class="member-identity">
-                    <div class="member-avatar member-avatar-muted">
-                        {{ membership.user.full_name|default:membership.user.email|first|upper }}
-                    </div>
+                    {% include "components/user_avatar.html" with avatar_user=membership.user avatar_class="member-avatar" %}
                     <div>
                         <strong>{{ membership.user.full_name|default:membership.user.email }}</strong>
                         <span>{{ membership.user.email }}</span>
@@ -541,9 +529,7 @@
             <div class="member-row member-row-stacked">
                 <div class="member-row-top">
                     <div class="member-identity">
-                        <div class="member-avatar member-avatar-muted">
-                            {{ membership.user.full_name|default:membership.user.email|first|upper }}
-                        </div>
+                        {% include "components/user_avatar.html" with avatar_user=membership.user avatar_class="member-avatar" %}
                         <div>
                             <strong>{{ membership.user.full_name|default:membership.user.email }}</strong>
                             <span>{{ membership.user.email }}</span>
@@ -623,9 +609,7 @@
             <div class="member-row member-row-stacked">
                 <div class="member-row-top">
                     <div class="member-identity">
-                        <div class="member-avatar member-avatar-muted">
-                            {{ membership.user.full_name|default:membership.user.email|first|upper }}
-                        </div>
+                        {% include "components/user_avatar.html" with avatar_user=membership.user avatar_class="member-avatar" %}
                         <div>
                             <strong>{{ membership.user.full_name|default:membership.user.email }}</strong>
                             <span>{{ membership.user.email }}</span>
