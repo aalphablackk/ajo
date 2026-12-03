@@ -102,21 +102,6 @@
             </div>
         </div>
         {% if not latest_cycle %}<p class="small text-muted mt-2 mb-0">You are approved. The group owner will share cycle details when the Ajo is ready.</p>{% elif latest_cycle.status != "active" %}<p class="small text-muted mt-2 mb-0">Your cycle is {{ latest_cycle.get_status_display|lower }}. Check the Cycles tab for updates.</p>{% endif %}
-        {% if can_leave_group %}
-            <div class="border-top mt-3 pt-3 d-flex justify-content-between align-items-center flex-wrap gap-2">
-                <div><strong class="small">Leaving this group?</strong><p class="small text-muted mb-0">You can leave while there is no cycle ready to start or currently running.</p></div>
-                <button type="button" class="btn btn-outline-danger btn-sm" data-bs-toggle="modal" data-bs-target="#leaveGroupModal">Leave group</button>
-            </div>
-            <div class="modal fade" id="leaveGroupModal" tabindex="-1" aria-labelledby="leaveGroupModalLabel" aria-hidden="true">
-                <div class="modal-dialog modal-dialog-centered"><div class="modal-content">
-                    <div class="modal-header"><h2 class="modal-title fs-5" id="leaveGroupModalLabel">Leave {{ group.name }}?</h2><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button></div>
-                    <div class="modal-body"><p>Are you sure you want to leave this group?</p><p class="small text-muted mb-0">Your group access will end. If you are listed in an unstarted cycle, you will be withdrawn and its payout order will need to be arranged again. Your membership history will be retained.</p></div>
-                    <div class="modal-footer"><button type="button" class="btn btn-light" data-bs-dismiss="modal">Stay in group</button><form method="post" action="{% url 'groups:leave_group' group.id %}">{% csrf_token %}<button type="submit" class="btn btn-danger">Yes, leave group</button></form></div>
-                </div></div>
-            </div>
-        {% else %}
-            <div class="border-top mt-3 pt-3"><span class="small text-muted">Leaving is unavailable while a cycle is ready to start or in progress. Contact the group owner if you need assistance.</span></div>
-        {% endif %}
     </div>
 </section>
 {% endif %}
