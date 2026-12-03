@@ -2430,8 +2430,24 @@ def manage_historical_import(request, group_id, cycle_id):
                 record_source=AjoRound.RecordSource.HISTORICAL,
                 status=AjoRound.Status.COMPLETED,
             )
+            missing_contributions = [
+                (ajo_round.round_number, participant.payout_position)
+                for ajo_round in completed_rounds
+                for participant in cycle.participants.filter(
+                    status=CycleParticipant.Status.ACTIVE
+                )
+                if not batch.contributions.filter(
+                    ajo_round=ajo_round,
+                    participant=participant,
+                ).exists()
+            ]
             if completed_rounds.count() != batch.payouts.count():
                 messages.error(request, "Record the actual payout amount and date for every completed historical round before requesting member review.")
+            elif missing_contributions:
+                messages.error(
+                    request,
+                    "Record the actual contribution amount and date for every participant in every completed round before requesting review.",
+                )
             else:
                 try:
                     request_historical_record_review(batch_id=batch.id, actor=request.user)
