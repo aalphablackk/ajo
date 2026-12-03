@@ -1,7 +1,7 @@
 from django import forms
 from django.core.exceptions import ValidationError
 from django.utils import timezone
-from .models import AjoGroup, AjoCycle, GroupMembership, Payout
+from .models import AjoGroup, AjoCycle, GroupMembership, CycleParticipant, Payout
 from .validators import validate_contribution_evidence
 from decimal import Decimal
 
@@ -166,6 +166,54 @@ class AjoCycleForm(forms.ModelForm):
         return participants
 
 class ActivateNewCycleForm(forms.Form):
+    existing_ajo_mode = forms.ChoiceField(
+        choices=[
+            ("start_fresh", "Start tracking from AjoCircle"),
+            ("basic", "Basic migration — mark members already paid"),
+        ],
+        required=False,
+        initial="start_fresh",
+        label="How should we handle previous rounds?",
+        widget=forms.RadioSelect,
+    )
+
+    already_paid_participants = forms.ModelMultipleChoiceField(
+        queryset=CycleParticipant.objects.none(),
+        required=False,
+        label="Members who have already received their payout",
+        help_text="Select only participants who have already received their turn.",
+        widget=forms.CheckboxSelectMultiple,
+    )
+
+    def __init__(self, *args, cycle=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.cycle = cycle
+        if cycle:
+            self.fields["already_paid_participants"].queryset = (
+                CycleParticipant.objects
+                .filter(
+                    cycle=cycle,
+                    status=CycleParticipant.Status.ACTIVE,
+                )
+                .select_related("membership__user")
+                .order_by("payout_position")
+            )
+
+    def clean(self):
+        cleaned_data = super().clean()
+        mode = cleaned_data.get("existing_ajo_mode")
+        paid = cleaned_data.get("already_paid_participants")
+        if mode == "basic" and self.cycle and paid is not None:
+            participant_count = self.cycle.participants.filter(
+                status=CycleParticipant.Status.ACTIVE
+            ).count()
+            if paid.count() >= participant_count:
+                self.add_error(
+                    "already_paid_participants",
+                    "At least one participant must remain for the live Ajo rotation.",
+                )
+        return cleaned_data
+
     first_payout_date = forms.DateField(
         label="First scheduled payout date",
         required=True,
