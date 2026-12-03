@@ -84,6 +84,43 @@
 {% endwith %}
 {% endif %}
 
+{% if not is_owner %}
+<section class="workspace-section pb-3" aria-label="Member Ajo guide">
+    <div class="app-card p-3 p-md-4">
+        <div class="d-flex justify-content-between align-items-start flex-wrap gap-2 mb-3">
+            <div><span class="section-eyebrow">YOUR MEMBER GUIDE</span><h2 class="h5 mb-1">Your Ajo, step by step</h2><p class="small text-muted mb-0">Follow these steps to take part in your group's savings cycle.</p></div>
+            <span class="status-pill status-info">Member guide</span>
+        </div>
+        <div class="overflow-auto pb-2">
+            <div class="position-relative d-flex" style="min-width:620px;">
+                <div class="position-absolute" style="height:2px;background:var(--bs-border-color);top:18px;left:10%;right:10%;"></div>
+                <div class="flex-fill text-center position-relative px-1"><div class="rounded-circle mx-auto d-flex align-items-center justify-content-center fw-semibold bg-success text-white" style="width:38px;height:38px;position:relative;z-index:1;">✓</div><div class="small fw-semibold mt-3">Join group</div><div class="small text-success">Approved</div></div>
+                <div class="flex-fill text-center position-relative px-1"><div class="rounded-circle mx-auto d-flex align-items-center justify-content-center fw-semibold {% if latest_cycle %}bg-success text-white{% else %}bg-light text-body border{% endif %}" style="width:38px;height:38px;position:relative;z-index:1;">{% if latest_cycle %}✓{% else %}2{% endif %}</div><div class="small fw-semibold mt-3">Review cycle</div><div class="small text-muted">{% if latest_cycle %}<a href="?tab=cycles">View details</a>{% else %}Waiting for owner{% endif %}</div></div>
+                <div class="flex-fill text-center position-relative px-1"><div class="rounded-circle mx-auto d-flex align-items-center justify-content-center fw-semibold {% if latest_cycle and latest_cycle.rotation_confirmed_at %}bg-success text-white{% else %}bg-light text-body border{% endif %}" style="width:38px;height:38px;position:relative;z-index:1;">{% if latest_cycle and latest_cycle.rotation_confirmed_at %}✓{% else %}3{% endif %}</div><div class="small fw-semibold mt-3">Check your turn</div><div class="small text-muted">{% if latest_cycle and latest_cycle.rotation_confirmed_at %}<a href="?tab=cycles">View payout order</a>{% else %}Order not confirmed{% endif %}</div></div>
+                <div class="flex-fill text-center position-relative px-1"><div class="rounded-circle mx-auto d-flex align-items-center justify-content-center fw-semibold {% if latest_cycle and latest_cycle.status == 'active' %}bg-primary text-white{% else %}bg-light text-body border{% endif %}" style="width:38px;height:38px;position:relative;z-index:1;">4</div><div class="small fw-semibold mt-3">Contribute</div><div class="small text-muted">{% if latest_cycle and latest_cycle.status == 'active' %}<a href="?tab=contributions">Submit payment</a>{% else %}When cycle starts{% endif %}</div></div>
+                <div class="flex-fill text-center position-relative px-1"><div class="rounded-circle mx-auto d-flex align-items-center justify-content-center fw-semibold bg-light text-body border" style="width:38px;height:38px;position:relative;z-index:1;">5</div><div class="small fw-semibold mt-3">Track payout</div><div class="small text-muted"><a href="?tab=payouts">View payouts</a></div></div>
+            </div>
+        </div>
+        {% if not latest_cycle %}<p class="small text-muted mt-2 mb-0">You are approved. The group owner will share cycle details when the Ajo is ready.</p>{% elif latest_cycle.status != "active" %}<p class="small text-muted mt-2 mb-0">Your cycle is {{ latest_cycle.get_status_display|lower }}. Check the Cycles tab for updates.</p>{% endif %}
+        {% if can_leave_group %}
+            <div class="border-top mt-3 pt-3 d-flex justify-content-between align-items-center flex-wrap gap-2">
+                <div><strong class="small">Leaving this group?</strong><p class="small text-muted mb-0">You can leave while there is no cycle ready to start or currently running.</p></div>
+                <button type="button" class="btn btn-outline-danger btn-sm" data-bs-toggle="modal" data-bs-target="#leaveGroupModal">Leave group</button>
+            </div>
+            <div class="modal fade" id="leaveGroupModal" tabindex="-1" aria-labelledby="leaveGroupModalLabel" aria-hidden="true">
+                <div class="modal-dialog modal-dialog-centered"><div class="modal-content">
+                    <div class="modal-header"><h2 class="modal-title fs-5" id="leaveGroupModalLabel">Leave {{ group.name }}?</h2><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button></div>
+                    <div class="modal-body"><p>Are you sure you want to leave this group?</p><p class="small text-muted mb-0">Your group access will end. If you are listed in an unstarted cycle, you will be withdrawn and its payout order will need to be arranged again. Your membership history will be retained.</p></div>
+                    <div class="modal-footer"><button type="button" class="btn btn-light" data-bs-dismiss="modal">Stay in group</button><form method="post" action="{% url 'groups:leave_group' group.id %}">{% csrf_token %}<button type="submit" class="btn btn-danger">Yes, leave group</button></form></div>
+                </div></div>
+            </div>
+        {% else %}
+            <div class="border-top mt-3 pt-3"><span class="small text-muted">Leaving is unavailable while a cycle is ready to start or in progress. Contact the group owner if you need assistance.</span></div>
+        {% endif %}
+    </div>
+</section>
+{% endif %}
+
 {% if is_owner %}
 <section class="workspace-section" id="groupLaunch">
     <div class="workspace-section-heading">
