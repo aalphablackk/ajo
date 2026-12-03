@@ -186,6 +186,10 @@
                            class="btn btn-success btn-sm">
                             Continue Existing Ajo Setup →
                         </a>
+                        <a href="{% url 'groups:manage_historical_import' group.id cycle.id %}"
+                           class="btn btn-outline-secondary btn-sm ms-2">
+                            Import detailed history (optional)
+                        </a>
                     </div>
 
                 {% elif is_owner and cycle.onboarding_type == "new" and cycle.status == "draft" or is_owner and cycle.onboarding_type == "new" and cycle.status == "setup" %}
@@ -245,7 +249,14 @@
                                             </div>
                                         </div>
 
-                                        <span class="status-pill status-info">
+                                        {% if participant.membership.user_id == request.user.id and cycle.historical_import.status == "review" or participant.membership.user_id == request.user.id and cycle.historical_import.status == "disputed" %}
+                                    <a href="{% url 'groups:review_historical_import' group.id cycle.id %}"
+                                       class="btn btn-outline-primary btn-sm">
+                                        Review historical records
+                                    </a>
+                                {% endif %}
+
+                                <span class="status-pill status-info">
                                             {% if participant.payout_position %}
                                                 Position {{ participant.payout_position }}
                                             {% else %}
