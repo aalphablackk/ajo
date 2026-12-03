@@ -3237,6 +3237,14 @@ class ActivateCycleViewTests(GroupTestBase):
 
         self.first_payout_date = timezone.localdate() + timedelta(days=1)
 
+        self.payment_details = GroupPaymentDetails.objects.create(
+            group=self.group,
+            bank_name="Access Bank",
+            account_name="Group Owner",
+            account_number="0123456789",
+            updated_by=self.owner,
+        )
+
         self.activation_url = reverse(
             "groups:activate_cycle",
             args=[self.group.id, self.cycle.id],
@@ -3302,6 +3310,43 @@ class ActivateCycleViewTests(GroupTestBase):
             self.cycle.status,
             AjoCycle.Status.READY,
         )
+        self.assertEqual(self.cycle.rounds.count(), 0)
+
+    def test_activation_page_shows_bank_details_readiness(self):
+        with patch(
+            "groups.views.render",
+            return_value=HttpResponse("Activation page"),
+        ) as mock_render:
+            response = self.client.get(self.activation_url)
+
+        self.assertEqual(response.status_code, 200)
+        context = mock_render.call_args.args[2]
+        self.assertTrue(context["bank_details_configured"])
+        self.assertEqual(context["payment_details"], self.payment_details)
+
+    def test_owner_cannot_activate_cycle_without_bank_details(self):
+        self.payment_details.delete()
+
+        with patch(
+            "groups.views.render",
+            return_value=HttpResponse("Activation page"),
+        ) as mock_render, patch(
+            "groups.views.activate_new_cycle"
+        ) as mock_activate:
+            response = self.client.post(
+                self.activation_url,
+                {"first_payout_date": self.first_payout_date.isoformat()},
+            )
+
+        self.assertEqual(response.status_code, 200)
+        mock_activate.assert_not_called()
+        form = mock_render.call_args.args[2]["form"]
+        self.assertTrue(
+            any("bank details" in error.lower() for error in form.non_field_errors())
+        )
+        self.assertFalse(mock_render.call_args.args[2]["bank_details_configured"])
+        self.cycle.refresh_from_db()
+        self.assertEqual(self.cycle.status, AjoCycle.Status.READY)
         self.assertEqual(self.cycle.rounds.count(), 0)
 
     def test_owner_can_activate_cycle_with_valid_date(self):
