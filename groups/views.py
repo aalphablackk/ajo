@@ -2867,6 +2867,8 @@ def activate_cycle(request, group_id, cycle_id):
             group_id=group.id,
         )
 
+    payment_details = GroupPaymentDetails.objects.filter(group=group).first()
+
     participants = (
         CycleParticipant.objects
         .filter(
@@ -2880,7 +2882,12 @@ def activate_cycle(request, group_id, cycle_id):
     if request.method == "POST":
         form = ActivateNewCycleForm(request.POST, cycle=cycle)
 
-        if form.is_valid():
+        if not payment_details:
+            form.add_error(
+                None,
+                "Add the group's contribution bank details before activating this cycle. Open Group Settings and save the bank account first.",
+            )
+        if form.is_valid() and payment_details:
             try:
                 if (
                     cycle.onboarding_type == AjoCycle.OnboardingType.EXISTING
@@ -2971,6 +2978,8 @@ def activate_cycle(request, group_id, cycle_id):
             "form": form,
             "participants": participants,
             "historical_batch": getattr(cycle, "historical_import", None),
+            "payment_details": payment_details,
+            "bank_details_configured": bool(payment_details),
         },
     )
 
