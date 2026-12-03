@@ -44,6 +44,47 @@ document.addEventListener("DOMContentLoaded", () => {
         window.showAppModal(title, message, variant);
     }
 
+    // Existing Ajo: selected paid members automatically switch to Basic migration.
+    const activationForm = document.getElementById("activationForm");
+    if (activationForm) {
+        const paidCheckboxes = Array.from(
+            activationForm.querySelectorAll('input[name="already_paid_participants"]')
+        );
+        const startCard = document.getElementById("startTrackingCard");
+        const basicCard = document.getElementById("basicMigrationCard");
+        const startState = document.getElementById("startTrackingState");
+        const basicState = document.getElementById("basicMigrationState");
+        const countBadge = document.getElementById("paidParticipantCount");
+        const liveNote = document.getElementById("migrationLiveNote");
+
+        const updateMigrationChoice = () => {
+            const selectedCount = paidCheckboxes.filter((checkbox) => checkbox.checked).length;
+            const basicSelected = selectedCount > 0;
+
+            if (countBadge) {
+                countBadge.textContent = selectedCount + (selectedCount === 1 ? " selected" : " selected");
+                countBadge.className = "status-pill " + (basicSelected ? "status-success" : "status-neutral");
+            }
+            if (startCard) startCard.classList.toggle("is-selected", !basicSelected);
+            if (basicCard) basicCard.classList.toggle("is-selected", basicSelected);
+            if (startState) startState.textContent = basicSelected ? "Not selected" : "Selected by default";
+            if (basicState) basicState.textContent = basicSelected ? "Selected automatically" : "Not selected";
+            if (liveNote) {
+                liveNote.textContent = basicSelected
+                    ? selectedCount + (selectedCount === 1
+                        ? " participant will be marked as already paid. Basic migration is selected."
+                        : " participants will be marked as already paid. Basic migration is selected.")
+                    : "No members selected. The app will start tracking from the first payout.";
+                liveNote.classList.toggle("is-basic", basicSelected);
+            }
+        };
+
+        paidCheckboxes.forEach((checkbox) => {
+            checkbox.addEventListener("change", updateMigrationChoice);
+        });
+        updateMigrationChoice();
+    }
+
     // Mobile navigation
     const mobileNavigation = document.getElementById("mobileNavigation");
 
@@ -104,6 +145,18 @@ document.addEventListener("DOMContentLoaded", () => {
                         "X-Requested-With": "XMLHttpRequest",
                     },
                 });
+
+                const contentType = response.headers.get("content-type") || "";
+                if (!contentType.includes("application/json")) {
+                    // A completed save can sometimes be followed by a normal
+                    // HTML redirect response. Reload instead of showing a false
+                    // network error after the server has already saved the data.
+                    if (response.ok) {
+                        window.location.reload();
+                        return;
+                    }
+                    throw new Error("The server returned an unexpected response.");
+                }
 
                 const data = await response.json();
 
