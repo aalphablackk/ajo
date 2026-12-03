@@ -1,412 +1,261 @@
-
 {% extends "public_base.html" %}
 {% load static %}
 
-{% block title %}Digital Ajo — Run your Ajo group with confidence{% endblock %}
+{% block title %}Digital Ajo | Manage your group savings{% endblock %}
 
 {% block meta_description %}
-Organise your Ajo group online. Manage members, track contribution records,
-confirm payout rotations and keep your group organised with Digital Ajo.
+Create an Ajo group, invite members, set payout turns, track contributions and record payouts in one place.
 {% endblock %}
 
 {% block content %}
-
-<!-- HERO -->
 <section class="hero-section">
     <div class="container">
         <div class="row align-items-center g-5">
-
             <div class="col-lg-6">
                 <div class="hero-content">
-
                     <span class="hero-label">
                         <span class="hero-label-dot"></span>
-                        Rotational savings, simplified
+                        Group savings, made easier
                     </span>
-
                     <h1 class="hero-title">
-                        Run your Ajo group online,
-                        <span>with clarity and confidence.</span>
+                        Your Ajo group,
+                        <span>from first step to final payout.</span>
                     </h1>
-
                     <p class="hero-description">
-                        Organise your members, track contribution records,
-                        manage payout rotations and keep a clear record of
-                        your savings group — all in one place.
+                        Bring your members together, agree on the rules, track contributions
+                        and follow each payout turn. Keep your group work and records in one place.
                     </p>
-
                     <div class="hero-actions">
-
                         {% if request.user.is_authenticated %}
-    <a href="{% url 'groups:create_group' %}" class="btn btn-brand">
-        Create an Ajo group
-        <span aria-hidden="true">&rarr;</span>
-    </a>
-{% else %}
-    <a href="{% url 'accounts:register' %}" class="btn btn-brand">
-        Create an Ajo group
-        <span aria-hidden="true">&rarr;</span>
-    </a>
-{% endif %}
-
-                        <a
-                            href="#how-it-works"
-                            class="btn btn-outline-brand"
-                        >
-                            <span aria-hidden="true">▷</span>
-                            How it works
-                        </a>
-
+                            <a href="{% url 'groups:create_group' %}" class="btn btn-brand">
+                                Create a group <span aria-hidden="true">&rarr;</span>
+                            </a>
+                            <a href="{% url 'groups:my_groups' %}" class="btn btn-outline-brand">
+                                View my groups
+                            </a>
+                        {% else %}
+                            <a href="{% url 'accounts:register' %}" class="btn btn-brand">
+                                Create your account <span aria-hidden="true">&rarr;</span>
+                            </a>
+                            <a href="{% url 'home' %}#how-it-works" class="btn btn-outline-brand">
+                                See how it works
+                            </a>
+                        {% endif %}
                     </div>
-
                     <div class="hero-trust-note">
                         <span class="trust-check">✓</span>
-                        Built around the way group savings work
+                        Clear steps and shared records for every group
                     </div>
-
                 </div>
             </div>
 
             <div class="col-lg-6">
                 <div class="hero-visual">
-
-                    <!--
-                        IMAGE PLACEHOLDER:
-                        Add your real hero photograph at:
-                        static/images/landing/hero-community.jpg
-
-                        Recommended:
-                        Landscape photograph, 4:5 crop,
-                        Nigerian Ajo group member using a phone,
-                        natural lighting, authentic environment.
-                    -->
-
                     <div class="hero-photo-frame">
-
                         <img
                             src="{% static 'images/landing/hero-community.jpg' %}"
-                            alt="A member of a savings group using a mobile phone"
+                            alt="Friends planning their group savings"
                             onerror="this.style.display='none'; this.nextElementSibling.hidden=false;"
                         >
-
                         <div class="hero-photo-placeholder" hidden>
                             <div class="hero-photo-placeholder-inner">
-                                <div class="hero-photo-placeholder-icon">✦</div>
-                                <strong>Your Digital Ajo lifestyle image</strong>
-                                <span>
-                                    Add hero-community.jpg to
-                                    static/images/landing/ to replace this placeholder.
-                                </span>
+                                <div class="hero-photo-placeholder-icon">A</div>
+                                <strong>Save together, stay organised</strong>
+                                <span>Group setup, contributions and payout records in one place.</span>
                             </div>
                         </div>
-
                         <div class="hero-photo-overlay"></div>
                     </div>
-
                     <div class="hero-floating-card card-one">
-                        <span class="hero-floating-icon">₦</span>
-                        <span>
-                            <strong>₦50,000</strong>
-                            <small>Example contribution</small>
-                        </span>
+                        <span class="hero-floating-icon">01</span>
+                        <span><strong>Set up your group</strong><small>Members and payout order</small></span>
                     </div>
-
                     <div class="hero-floating-card card-two">
                         <span class="hero-floating-icon">✓</span>
-                        <span>
-                            <strong>Stay organised</strong>
-                            <small>Keep group records together</small>
-                        </span>
+                        <span><strong>Track each round</strong><small>Contributions and payouts</small></span>
                     </div>
-
                 </div>
             </div>
-
         </div>
     </div>
 </section>
 
-
-<!-- BENEFITS -->
 <section class="benefit-strip">
     <div class="container">
         <div class="row g-4">
-
             <div class="col-md-4">
                 <div class="benefit-item">
                     <span class="benefit-icon">01</span>
-                    <div>
-                        <strong>Create groups</strong>
-                        <p>Set up your Ajo group and bring members together.</p>
-                    </div>
+                    <div><strong>Bring people together</strong><p>Create a group and approve members.</p></div>
                 </div>
             </div>
-
             <div class="col-md-4">
                 <div class="benefit-item">
                     <span class="benefit-icon">02</span>
-                    <div>
-                        <strong>Track contributions</strong>
-                        <p>Keep records of submitted and verified contributions.</p>
-                    </div>
+                    <div><strong>Keep track</strong><p>Record contributions and check payment evidence.</p></div>
                 </div>
             </div>
-
             <div class="col-md-4">
                 <div class="benefit-item">
                     <span class="benefit-icon">03</span>
-                    <div>
-                        <strong>Manage payouts</strong>
-                        <p>Organise payout turns and record payout confirmations.</p>
-                    </div>
+                    <div><strong>Follow each turn</strong><p>Record payouts and move to the next round.</p></div>
                 </div>
             </div>
-
         </div>
     </div>
 </section>
 
-
-<!-- HOW IT WORKS -->
-<section class="public-section" id="how-it-works">
+<section class="journey-section public-section" id="how-it-works">
     <div class="container">
-
         <div class="section-heading text-center">
-            <span class="section-eyebrow">HOW IT WORKS</span>
-
-            <h2>
-                Your group savings,
-                <br class="d-none d-md-block">
-                organised from the start.
-            </h2>
-
-            <p>
-                From creating your group to managing payout turns,
-                keep the important details in one shared space.
-            </p>
+            <span class="section-eyebrow">HOW THE APP WORKS</span>
+            <h2>One clear process for your whole Ajo cycle.</h2>
+            <p>Here is the journey from creating a group to finishing the rotation.</p>
         </div>
 
-        <div class="row g-4 mt-3">
+        <div class="journey-grid">
+            <article class="journey-step">
+                <span class="journey-step-number">01</span>
+                <h3>Create your account</h3>
+                <p>Sign up with your name, email and phone number. Your account is your space to manage groups.</p>
+            </article>
+            <article class="journey-step">
+                <span class="journey-step-number">02</span>
+                <h3>Create an Ajo group</h3>
+                <p>Add the group name, contribution amount, payment frequency and member limit.</p>
+            </article>
+            <article class="journey-step">
+                <span class="journey-step-number">03</span>
+                <h3>Invite and approve members</h3>
+                <p>Share the group link. Review requests and approve the people who will take part.</p>
+            </article>
+            <article class="journey-step">
+                <span class="journey-step-number">04</span>
+                <h3>Set the participants and payout order</h3>
+                <p>Choose who is taking part in the cycle and confirm who receives each turn.</p>
+            </article>
+            <article class="journey-step">
+                <span class="journey-step-number">05</span>
+                <h3>Add the group bank details</h3>
+                <p>Save the bank details members will use to make their contributions.</p>
+            </article>
+            <article class="journey-step">
+                <span class="journey-step-number">06</span>
+                <h3>Set the dates and activate</h3>
+                <p>Choose the payout schedule. Check that the setup is complete, then activate the cycle.</p>
+            </article>
+            <article class="journey-step">
+                <span class="journey-step-number">07</span>
+                <h3>Submit and check contributions</h3>
+                <p>Members submit their payment details or evidence. The group owner reviews and confirms each payment.</p>
+            </article>
+            <article class="journey-step">
+                <span class="journey-step-number">08</span>
+                <h3>Record payouts and start the next turn</h3>
+                <p>Record the payout for the current turn. The owner closes the round and moves the group to the next one.</p>
+            </article>
+        </div>
 
-            <div class="col-md-4">
-                <article class="how-card">
-                    <span class="how-number">01</span>
-
-                    <h3>Create your group</h3>
-
-                    <p>
-                        Set your contribution amount, payment frequency
-                        and membership limit.
-                    </p>
-                </article>
+        <div class="journey-finish">
+            <div>
+                <strong>When the last turn is complete</strong>
+                <p>The cycle is marked as complete, and the group can keep its records for future reference.</p>
             </div>
-
-            <div class="col-md-4">
-                <article class="how-card">
-                    <span class="how-number">02</span>
-
-                    <h3>Bring members together</h3>
-
-                    <p>
-                        Invite people to join, review membership requests
-                        and approve participants.
-                    </p>
-                </article>
-            </div>
-
-            <div class="col-md-4">
-                <article class="how-card">
-                    <span class="how-number">03</span>
-
-                    <h3>Manage the rotation</h3>
-
-                    <p>
-                        Confirm payout positions, follow contribution
-                        records and keep members informed.
-                    </p>
-                </article>
-            </div>
-
+            <span class="journey-finish-icon">✓</span>
         </div>
     </div>
 </section>
 
-
-<!-- FEATURES -->
 <section class="features-section" id="features">
     <div class="container">
         <div class="row align-items-center g-5">
-
             <div class="col-lg-5">
-                <span class="section-eyebrow">MADE FOR GROUP SAVINGS</span>
-
-                <h2 class="features-heading">
-                    Less confusion.
-                    <span>More clarity.</span>
-                </h2>
-
+                <span class="section-eyebrow">TOOLS FOR YOUR GROUP</span>
+                <h2 class="features-heading">Everything has <span>a place.</span></h2>
                 <p class="features-description">
-                    Ajo works best when everyone understands the agreement
-                    and the records are clear. Digital Ajo gives your group
-                    a structured place to manage the process.
+                    Group owners and members can see the information they need,
+                    based on their role in the group.
                 </p>
-
-                <a href="{% url 'accounts:register' %}" class="btn btn-brand">
-                    Get started
-                    <span aria-hidden="true">&rarr;</span>
-                </a>
+                {% if request.user.is_authenticated %}
+                    <a href="{% url 'groups:my_groups' %}" class="btn btn-brand">Go to my groups <span aria-hidden="true">&rarr;</span></a>
+                {% else %}
+                    <a href="{% url 'accounts:register' %}" class="btn btn-brand">Get started <span aria-hidden="true">&rarr;</span></a>
+                {% endif %}
             </div>
-
             <div class="col-lg-7">
                 <div class="feature-list">
-
                     <div class="feature-row">
                         <span class="feature-check">✓</span>
-                        <div>
-                            <h3>Group management</h3>
-                            <p>
-                                Manage group details, invitations
-                                and membership approvals.
-                            </p>
-                        </div>
+                        <div><h3>Group and member management</h3><p>Share group links, review requests and manage the member list.</p></div>
                     </div>
-
                     <div class="feature-row">
                         <span class="feature-check">✓</span>
-                        <div>
-                            <h3>Contribution records</h3>
-                            <p>
-                                Record member submissions and owner
-                                verification separately.
-                            </p>
-                        </div>
+                        <div><h3>Cycle setup and payout order</h3><p>Set participants, bank details, dates and payout turns before activation.</p></div>
                     </div>
-
                     <div class="feature-row">
                         <span class="feature-check">✓</span>
-                        <div>
-                            <h3>Payout rotation</h3>
-                            <p>
-                                Organise payout positions and
-                                scheduled rounds.
-                            </p>
-                        </div>
+                        <div><h3>Contribution and payout records</h3><p>See payment submissions, owner checks and payout history.</p></div>
                     </div>
-
                     <div class="feature-row">
                         <span class="feature-check">✓</span>
-                        <div>
-                            <h3>Historical Ajo onboarding</h3>
-                            <p>
-                                Bring an existing savings group into
-                                Digital Ajo while preserving its history.
-                            </p>
-                        </div>
+                        <div><h3>Updates and reminders</h3><p>Get in-app updates about group requests, contributions and cycle progress.</p></div>
                     </div>
-
+                    <div class="feature-row">
+                        <span class="feature-check">✓</span>
+                        <div><h3>Existing Ajo groups</h3><p>Bring an ongoing group into the app and record its earlier progress without mixing it with new records.</p></div>
+                    </div>
                 </div>
             </div>
-
         </div>
     </div>
 </section>
 
-
-<!-- TRUST AND TRANSPARENCY -->
-<section class="public-section">
+<section class="public-section journey-responsibility">
     <div class="container">
         <div class="row align-items-center g-5">
-
             <div class="col-lg-6">
-                <span class="section-eyebrow">BUILT AROUND TRANSPARENCY</span>
-
-                <h2 class="features-heading">
-                    Clear records.
-                    <span>Clear responsibilities.</span>
-                </h2>
-
+                <span class="section-eyebrow">WHO DOES WHAT</span>
+                <h2 class="features-heading">The group stays <span>in control.</span></h2>
                 <p class="features-description">
-                    Digital Ajo helps your group coordinate its savings
-                    activities and maintain records everyone can understand.
-                    Payment verification and payout confirmation remain
-                    accountable group processes.
+                    Digital Ajo helps the group keep track of its process.
+                    Members and group owners still handle payments and confirm
+                    that money has been received or sent.
                 </p>
             </div>
-
             <div class="col-lg-6">
                 <div class="feature-list">
-
                     <div class="feature-row">
-                        <span class="feature-check">✓</span>
-                        <div>
-                            <h3>Members submit payment records</h3>
-                            <p>
-                                Members provide payment references or
-                                evidence for review.
-                            </p>
-                        </div>
+                        <span class="feature-check">M</span>
+                        <div><h3>Members</h3><p>Join a group, check the schedule, submit payment details and follow updates.</p></div>
                     </div>
-
                     <div class="feature-row">
-                        <span class="feature-check">✓</span>
-                        <div>
-                            <h3>Group owners verify submissions</h3>
-                            <p>
-                                A submitted contribution is not treated
-                                as verified until the owner confirms it.
-                            </p>
-                        </div>
+                        <span class="feature-check">O</span>
+                        <div><h3>Group owners</h3><p>Approve members, set up the cycle, check contributions and record payouts.</p></div>
                     </div>
-
                     <div class="feature-row">
-                        <span class="feature-check">✓</span>
-                        <div>
-                            <h3>Groups coordinate payouts</h3>
-                            <p>
-                                The platform records payout information
-                                and confirmation. It does not hold
-                                members' funds.
-                            </p>
-                        </div>
+                        <span class="feature-check">A</span>
+                        <div><h3>The app</h3><p>Keeps the group details, cycle steps, updates and records together. It does not hold members' money.</p></div>
                     </div>
-
                 </div>
             </div>
-
         </div>
     </div>
 </section>
 
-
-<!-- FINAL CTA -->
 <section class="closing-section">
     <div class="container">
         <div class="closing-card">
-
             <div>
-                <span class="closing-eyebrow">START WITH YOUR GROUP</span>
-
-                <h2>
-                    Make your next Ajo cycle
-                    easier to manage.
-                </h2>
-
-                <p>
-                    Create your account and bring your savings group
-                    into one organised space.
-                </p>
+                <span class="closing-eyebrow">READY TO GET STARTED?</span>
+                <h2>Bring your Ajo group into one clear space.</h2>
+                <p>Create an account, set up your group and guide each round from start to finish.</p>
             </div>
-
-            <a
-                href="{% url 'accounts:register' %}"
-                class="btn btn-light btn-lg"
-            >
-                Create your account
-                <span aria-hidden="true">&rarr;</span>
-            </a>
-
+            {% if request.user.is_authenticated %}
+                <a href="{% url 'groups:create_group' %}" class="btn btn-light btn-lg">Create a group <span aria-hidden="true">&rarr;</span></a>
+            {% else %}
+                <a href="{% url 'accounts:register' %}" class="btn btn-light btn-lg">Create your account <span aria-hidden="true">&rarr;</span></a>
+            {% endif %}
         </div>
     </div>
 </section>
-
 {% endblock %}
