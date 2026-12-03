@@ -3233,8 +3233,15 @@ def mark_notification_read(request, notification_id):
         notification.read_at = timezone.now()
         notification.save(update_fields=["is_read", "read_at"])
 
+    if notification.notification_type in {
+        GroupNotification.NotificationType.MEMBERSHIP_REJECTED,
+        GroupNotification.NotificationType.MEMBER_REMOVED,
+    }:
+        return redirect("groups:my_groups")
+
     destination_tabs = {
         GroupNotification.NotificationType.MEMBERSHIP_REQUESTED: "members",
+        GroupNotification.NotificationType.MEMBERSHIP_APPROVED: "cycles",
         GroupNotification.NotificationType.PAYMENT_DETAILS_UPDATED: (
             "settings" if notification.group.owner_id == request.user.id else "contributions"
         ),
