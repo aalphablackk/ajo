@@ -36,6 +36,9 @@ from django.db.models.deletion import ProtectedError
 from .services import (
     activate_new_cycle,
     advance_round,
+    create_historical_import_batch,
+    create_historical_rounds,
+    finalize_historical_import,
     update_group_payment_details,
     create_group_notification,
     notify_cycle_participants,
@@ -2365,21 +2368,57 @@ def activate_cycle(request, group_id, cycle_id):
     )
 
     if request.method == "POST":
-        form = ActivateNewCycleForm(request.POST)
+        form = ActivateNewCycleForm(request.POST, cycle=cycle)
 
         if form.is_valid():
             try:
-                activate_new_cycle(
-                    cycle_id=cycle.id,
-                    actor=request.user,
-                    first_payout_date=form.cleaned_data[
-                        "first_payout_date"
-                    ],
-                    allow_existing=(
-                        cycle.onboarding_type
-                        == AjoCycle.OnboardingType.EXISTING
-                    ),
-                )
+                if (
+                    cycle.onboarding_type == AjoCycle.OnboardingType.EXISTING
+                    and form.cleaned_data.get("existing_ajo_mode") == "basic"
+                ):
+                    with transaction.atomic():
+                        paid_participants = list(
+                            form.cleaned_data["already_paid_participants"]
+                        )
+                        batch = create_historical_import_batch(
+                            cycle_id=cycle.id,
+                            actor=request.user,
+                            total_completed_rounds=len(paid_participants),
+                            migration_mode=(
+                                HistoricalImportBatch.MigrationMode.BASIC
+                            ),
+                            notes=(
+                                "Basic migration: previously paid participants "
+                                "were identified without importing financial details."
+                            ),
+                        )
+                        create_historical_rounds(
+                            batch_id=batch.id,
+                            actor=request.user,
+                            paid_participant_ids=[
+                                participant.id
+                                for participant in paid_participants
+                            ],
+                        )
+                        finalize_historical_import(
+                            batch_id=batch.id,
+                            actor=request.user,
+                            first_payout_date=form.cleaned_data[
+                                "first_payout_date"
+                            ],
+                        )
+                else:
+                    activate_new_cycle(
+                        cycle_id=cycle.id,
+                        actor=request.user,
+                        first_payout_date=form.cleaned_data[
+                            "first_payout_date"
+                        ],
+                        allow_existing=(
+                            cycle.onboarding_type
+                            == AjoCycle.OnboardingType.EXISTING
+                        ),
+                    )
 
             except ValidationError as exc:
                 for error in exc.messages:
@@ -2398,6 +2437,7 @@ def activate_cycle(request, group_id, cycle_id):
 
     else:
         form = ActivateNewCycleForm(
+            cycle=cycle,
             initial={
                 "first_payout_date": cycle.start_date,
             }
