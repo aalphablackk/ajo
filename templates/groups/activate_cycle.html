@@ -113,13 +113,10 @@
                                     {{ participant.payout_position }}
                                 </span>
 
+                                {% include "components/user_avatar.html" with avatar_user=participant.membership.user avatar_class="member-avatar" %}
                                 <div>
-                                    <strong>
-                                        {{ participant.membership.user.full_name|default:participant.membership.user.email }}
-                                    </strong>
-                                    <small>
-                                        {{ participant.membership.user.email }}
-                                    </small>
+                                    <strong>{{ participant.membership.user.full_name|default:participant.membership.user.email }}</strong>
+                                    <small>{{ participant.membership.user.email }}</small>
                                 </div>
 
                             </div>
