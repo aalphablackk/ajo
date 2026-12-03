@@ -632,13 +632,12 @@
                             <small>Phone: {{ membership.user.phone_number|default:"Not provided" }}</small>
                         </div>
                     </div>
-                    <span class="status-pill status-danger">Removed</span>
+                    <span class="status-pill {% if membership.removal_reason == "Left group voluntarily" %}status-neutral{% else %}status-danger{% endif %}">{% if membership.removal_reason == "Left group voluntarily" %}Left group{% else %}Removed{% endif %}</span>
                 </div>
 
                 <div class="member-record-details">
                     <span>
-                        Removed by:
-                        <strong>{{ membership.removed_by.full_name|default:membership.removed_by.email|default:"Unknown" }}</strong>
+                        {% if membership.removal_reason == "Left group voluntarily" %}Left voluntarily{% else %}Removed by: <strong>{{ membership.removed_by.full_name|default:membership.removed_by.email|default:"Unknown" }}</strong>{% endif %}
                     </span>
                     <span>
                         Date:
@@ -739,7 +738,7 @@
                     </strong>
 
                     {% if event.event_type == "removed" %}
-                        <span class="status-pill status-danger">Removed</span>
+                        <span class="status-pill {% if membership.removal_reason == "Left group voluntarily" %}status-neutral{% else %}status-danger{% endif %}">{% if membership.removal_reason == "Left group voluntarily" %}Left group{% else %}Removed{% endif %}</span>
                     {% else %}
                         <span class="status-pill status-success">Rejoined</span>
                     {% endif %}
@@ -777,7 +776,7 @@
                     </strong>
 
                     {% if event.event_type == "removed" %}
-                        <span class="status-pill status-danger">Removed</span>
+                        <span class="status-pill {% if membership.removal_reason == "Left group voluntarily" %}status-neutral{% else %}status-danger{% endif %}">{% if membership.removal_reason == "Left group voluntarily" %}Left group{% else %}Removed{% endif %}</span>
                     {% else %}
                         <span class="status-pill status-success">Rejoined</span>
                     {% endif %}
