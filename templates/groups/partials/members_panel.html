@@ -46,7 +46,7 @@
 <section class="app-card mb-4">
     <div class="section-card-heading">
         <div>
-            <h2>Pending requests</h2>
+            <div class="d-flex align-items-center gap-2 flex-wrap"><h2>Pending requests</h2>{% if tab_notification_counts.members %}<span class="status-pill status-warning">{{ tab_notification_counts.members }} new</span>{% endif %}</div>
             <p>Review people who have requested to join this group.</p>
         </div>
 
