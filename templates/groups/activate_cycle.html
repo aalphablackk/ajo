@@ -24,8 +24,7 @@
             <span class="section-eyebrow">FINAL SETUP</span>
             <h1 class="page-title">Activate Cycle {{ cycle.cycle_number }}</h1>
             <p class="page-description">
-                Review the payout arrangement and confirm when the first
-                payout is scheduled.
+                Check the payout order and choose when the first payout should happen.
             </p>
         </div>
 
@@ -95,8 +94,7 @@
                         <span class="section-eyebrow">CONFIRMED ARRANGEMENT</span>
                         <h2>Payout order</h2>
                         <p>
-                            This is the order in which members are scheduled
-                            to receive their payouts.
+                            This is the order in which members will receive payouts.
                         </p>
                     </div>
 
@@ -150,9 +148,8 @@
                         <span class="section-eyebrow">EXISTING AJO HISTORY</span>
                         <h2>Previous rounds</h2>
                         <p>
-                            You do not have to recreate your old contribution history.
-                            Choose whether to start tracking now or identify who has
-                            already received a payout.
+                            You do not need to enter all your past payments again.
+                            Choose whether to start tracking from now or mark members who have already received a payout.
                         </p>
                     </div>
                 </div>
@@ -161,7 +158,7 @@
                     <div class="alert alert-success">
                         Detailed historical import status:
                         <strong>{{ historical_batch.get_status_display }}</strong>.
-                        Once every participant confirms, activation will create the remaining live rounds.
+                        After all members confirm, the app will create the remaining rounds.
                         <a href="{% url 'groups:manage_historical_import' group.id cycle.id %}">View imported records</a>
                     </div>
                 {% else %}
@@ -180,7 +177,7 @@
                 <div class="border rounded p-3">
                     <strong>Basic migration — already paid participants</strong>
                     <p class="small text-muted">
-                        Select members who have already received their turn.
+                        Choose the members who have already received a payout.
                         AjoCircle will preserve their positions as completed
                         historical rounds without inventing contribution or payout amounts.
                     </p>
@@ -193,7 +190,7 @@
                         </div>
                     {% empty %}
                         <p class="small text-muted mb-0">
-                            Participants must be added before migration can be completed.
+                            Add all members before you finish this setup.
                         </p>
                     {% endfor %}
                     {% for error in form.already_paid_participants.errors %}
@@ -239,7 +236,7 @@
                         {% endfor %}
 
                         <div class="form-text">
-                            The date must be today or a future date.
+                            Choose today or a later date.
                         </div>
 
                     </div>
@@ -296,14 +293,12 @@
 
                                 <div class="modal-body">
                                     <p>
-                                        You are about to activate
+                                        You are about to start
                                         <strong>{{ group.name }} — Cycle {{ cycle.cycle_number }}</strong>.
                                     </p>
 
                                     <p class="mb-0">
-                                        The confirmed payout order will be used
-                                        to create the cycle's rounds. Check the
-                                        first scheduled payout date before proceeding.
+                                        The app will use the confirmed payout order to create the rounds. Check the first payout date before you continue.
                                     </p>
                                 </div>
 
@@ -349,9 +344,7 @@
                 <span class="section-eyebrow">FINANCIAL RECORDS</span>
                 <strong>Activation does not mean a payout has happened.</strong>
                 <p>
-                    A scheduled payout date is a plan. Actual payout completion
-                    must be recorded separately when the recipient receives
-                    the funds.
+                    A scheduled date is only a plan. Record the payout after the member receives the money.
                 </p>
             </section>
 
