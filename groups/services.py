@@ -996,6 +996,11 @@ def finalize_historical_import(
             "This Ajo cycle has already started or cannot be activated."
         )
 
+    if not cycle.rotation_confirmed_at or not cycle.rotation_confirmed_by_id:
+        raise ValidationError(
+            "The payout rotation must be confirmed before historical activation."
+        )
+
     if batch.migration_mode == HistoricalImportBatch.MigrationMode.DETAILED:
         if batch.status != HistoricalImportBatch.Status.READY:
             raise ValidationError(
