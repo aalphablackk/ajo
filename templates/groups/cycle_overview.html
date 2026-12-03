@@ -129,7 +129,13 @@
                                     <strong>Round {{ round.round_number }}</strong>
                                     <div class="small text-muted">
                                         {{ round.participant.membership.user.full_name|default:round.participant.membership.user.email }}
-                                        {% if round.scheduled_date %} · {{ round.scheduled_date|date:"M d, Y" }}{% endif %}
+                                        {% if round.scheduled_date %}
+                                            · {{ round.scheduled_date|date:"M d, Y" }}
+                                        {% elif round.record_source == "historical" %}
+                                            {% with historical_payout=round.historical_payouts.first %}
+                                                {% if historical_payout %}· Paid {{ historical_payout.payout_date|date:"M d, Y" }}{% endif %}
+                                            {% endwith %}
+                                        {% endif %}
                                     </div>
                                     <div class="small text-muted">
                                         {% if round.record_source == "historical" %}Imported historical record{% else %}Managed by AjoCircle{% endif %}
