@@ -892,6 +892,10 @@ def cycle_overview(request, group_id):
         .order_by("-cycle_number")
         .first()
     )
+    payment_details = GroupPaymentDetails.objects.filter(group=group).first()
+    approved_member_count = group.memberships.filter(
+        status=GroupMembership.Status.APPROVED,
+    ).count()
     return render(
         request,
         "groups/cycle_overview.html",
@@ -900,6 +904,8 @@ def cycle_overview(request, group_id):
             "cycles": cycles,
             "membership": membership,
             "latest_cycle": latest_cycle,
+            "payment_details": payment_details,
+            "approved_member_count": approved_member_count,
         }
     )
 
@@ -2110,14 +2116,23 @@ def manage_existing_ajo_participants(request, group_id, cycle_id):
                     form.cleaned_data["participants"]
                 )
 
-                CycleParticipant.objects.bulk_create([
-                    CycleParticipant(
+                for selected_membership in selected_members:
+                    participant, created = CycleParticipant.objects.get_or_create(
                         cycle=cycle,
-                        membership=membership,
-                        status=CycleParticipant.Status.ACTIVE,
+                        membership=selected_membership,
+                        defaults={"status": CycleParticipant.Status.ACTIVE},
                     )
-                    for membership in selected_members
-                ])
+                    if not created and participant.status == CycleParticipant.Status.WITHDRAWN:
+                        participant.status = CycleParticipant.Status.ACTIVE
+                        participant.payout_position = None
+                        participant.save(update_fields=["status", "payout_position"])
+
+                # Adding or restoring a participant invalidates the old order.
+                if selected_members:
+                    CycleParticipant.objects.filter(
+                        cycle=cycle,
+                        status=CycleParticipant.Status.ACTIVE,
+                    ).update(payout_position=None)
 
                 cycle.status = AjoCycle.Status.SETUP
                 cycle.save(update_fields=["status", "updated_at"])
@@ -2145,6 +2160,12 @@ def manage_existing_ajo_participants(request, group_id, cycle_id):
             "cycle": cycle,
             "form": form,
             "existing_participants": existing_participants,
+            "withdrawn_participants": (
+                CycleParticipant.objects
+                .filter(cycle=cycle, status=CycleParticipant.Status.WITHDRAWN)
+                .select_related("membership__user")
+                .order_by("joined_at")
+            ),
         },
     )
 
