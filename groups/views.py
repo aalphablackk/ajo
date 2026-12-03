@@ -36,6 +36,8 @@ from .models import (
     Payout,
     HistoricalImportBatch,
     HistoricalRecordReview,
+    HistoricalPayout,
+    HistoricalContribution,
     GroupPaymentDetailsHistory
 )
 from django.db.models.deletion import ProtectedError
@@ -47,6 +49,8 @@ from .services import (
     finalize_historical_import,
     record_historical_payout,
     create_historical_contribution,
+    update_historical_payout,
+    update_historical_contribution,
     request_historical_record_review,
     submit_historical_record_review,
     resolve_historical_record_dispute,
@@ -2410,6 +2414,26 @@ def manage_historical_import(request, group_id, cycle_id):
                     messages.success(request, "Historical payout details saved.")
                     return redirect("groups:manage_historical_import", group_id=group.id, cycle_id=cycle.id)
 
+        elif action == "update_payout" and batch:
+            payout_id = request.POST.get("payout_id")
+            payout = get_object_or_404(HistoricalPayout, pk=payout_id, batch=batch)
+            payout_form = HistoricalPayoutForm(request.POST)
+            submitted_payout_form = payout_form
+            submitted_round_id = str(payout.ajo_round_id)
+            if payout_form.is_valid():
+                try:
+                    update_historical_payout(
+                        payout_id=payout.id,
+                        actor=request.user,
+                        **payout_form.cleaned_data,
+                    )
+                except ValidationError as exc:
+                    for error in exc.messages:
+                        payout_form.add_error(None, error)
+                else:
+                    messages.success(request, "Historical payout correction saved.")
+                    return redirect("groups:manage_historical_import", group_id=group.id, cycle_id=cycle.id)
+
         elif action == "record_contribution" and batch:
             round_id = request.POST.get("round_id")
             contribution_form = HistoricalContributionForm(
@@ -2434,6 +2458,39 @@ def manage_historical_import(request, group_id, cycle_id):
                         contribution_form.add_error(None, error)
                 else:
                     messages.success(request, "Historical contribution saved.")
+                    return redirect("groups:manage_historical_import", group_id=group.id, cycle_id=cycle.id)
+
+        elif action == "update_contribution" and batch:
+            contribution_id = request.POST.get("contribution_id")
+            contribution = get_object_or_404(
+                HistoricalContribution,
+                pk=contribution_id,
+                batch=batch,
+            )
+            contribution_form = HistoricalContributionForm(
+                request.POST,
+                cycle=cycle,
+            )
+            submitted_contribution_form = contribution_form
+            submitted_round_id = str(contribution.ajo_round_id)
+            if contribution_form.is_valid():
+                try:
+                    contribution_data = contribution_form.cleaned_data.copy()
+                    participant = contribution_data.pop("participant")
+                    if participant.id != contribution.participant_id:
+                        raise ValidationError(
+                            "A historical contribution cannot be reassigned to another participant."
+                        )
+                    update_historical_contribution(
+                        contribution_id=contribution.id,
+                        actor=request.user,
+                        **contribution_data,
+                    )
+                except ValidationError as exc:
+                    for error in exc.messages:
+                        contribution_form.add_error(None, error)
+                else:
+                    messages.success(request, "Historical contribution correction saved.")
                     return redirect("groups:manage_historical_import", group_id=group.id, cycle_id=cycle.id)
 
         elif action == "request_review" and batch:
@@ -2484,6 +2541,21 @@ def manage_historical_import(request, group_id, cycle_id):
             rounds.append({
                 "round": ajo_round,
                 "payout": batch.payouts.filter(ajo_round=ajo_round).first(),
+                "payout_edit_form": (
+                    submitted_payout_form
+                    if submitted_round_id == str(ajo_round.id)
+                    and submitted_payout_form is not None
+                    and request.POST.get("payout_id")
+                    else HistoricalPayoutForm(
+                        initial={
+                            "amount": batch.payouts.filter(ajo_round=ajo_round).first().amount,
+                            "payout_date": batch.payouts.filter(ajo_round=ajo_round).first().payout_date,
+                            "reference": batch.payouts.filter(ajo_round=ajo_round).first().reference,
+                            "notes": batch.payouts.filter(ajo_round=ajo_round).first().notes,
+                        }
+                    ) if batch.payouts.filter(ajo_round=ajo_round).exists()
+                    else None
+                ),
                 "form": (
                     submitted_payout_form
                     if submitted_round_id == str(ajo_round.id)
@@ -2496,9 +2568,30 @@ def manage_historical_import(request, group_id, cycle_id):
                     and submitted_contribution_form is not None
                     else HistoricalContributionForm(cycle=cycle)
                 ),
-                "contributions": batch.contributions.filter(
-                    ajo_round=ajo_round
-                ).select_related("participant__membership__user"),
+                "contributions": [
+                    {
+                        "record": contribution,
+                        "form": (
+                            submitted_contribution_form
+                            if submitted_round_id == str(ajo_round.id)
+                            and submitted_contribution_form is not None
+                            and request.POST.get("contribution_id") == str(contribution.id)
+                            else HistoricalContributionForm(
+                                cycle=cycle,
+                                initial={
+                                    "participant": contribution.participant_id,
+                                    "amount": contribution.amount,
+                                    "contribution_date": contribution.contribution_date,
+                                    "reference": contribution.reference,
+                                    "notes": contribution.notes,
+                                },
+                            )
+                        ),
+                    }
+                    for contribution in batch.contributions.filter(
+                        ajo_round=ajo_round
+                    ).select_related("participant__membership__user")
+                ],
             })
 
     return render(
