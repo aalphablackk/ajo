@@ -3065,7 +3065,7 @@ def activate_cycle(request, group_id, cycle_id):
                     )
                 elif (
                     cycle.onboarding_type == AjoCycle.OnboardingType.EXISTING
-                    and form.cleaned_data.get("existing_ajo_mode") == "basic"
+                    and form.cleaned_data["already_paid_participants"].exists()
                 ):
                     with transaction.atomic():
                         paid_participants = list(
