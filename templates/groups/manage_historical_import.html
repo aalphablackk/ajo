@@ -201,6 +201,7 @@
                 {% csrf_token %}
                 <input type="hidden" name="action" value="record_contribution">
                 <input type="hidden" name="round_id" value="{{ item.round.id }}">
+                {% if item.contribution_form.non_field_errors %}<div class="alert alert-danger">{{ item.contribution_form.non_field_errors }}</div>{% endif %}
                 <div class="row g-3">
                     <div class="col-md-6">
                         <label class="form-label">Participant</label>
