@@ -123,6 +123,7 @@
 
             </section>
 
+            <form method="POST" id="activationForm" novalidate>
             {% if cycle.onboarding_type == "existing" %}
             <section class="workspace-section">
                 <div class="workspace-section-heading">
@@ -196,8 +197,6 @@
                         </p>
                     </div>
                 </div>
-
-                <form method="POST" id="activationForm" novalidate>
 
                     {% csrf_token %}
 
