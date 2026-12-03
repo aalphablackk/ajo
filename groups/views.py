@@ -382,7 +382,12 @@ def group_workspace(request, group_id):
         GroupNotification.NotificationType.HISTORICAL_REVIEW_REQUESTED,
         GroupNotification.NotificationType.CYCLE_COMPLETED,
     }
+    cycle_attention_types.discard(GroupNotification.NotificationType.ROUND_ACTIVATED)
     cycle_attention_count = sum(1 for item in unread_types if item in cycle_attention_types)
+    payout_attention_count = sum(
+        1 for item in unread_types
+        if item == GroupNotification.NotificationType.ROUND_ACTIVATED
+    )
     contribution_attention_types = {
         GroupNotification.NotificationType.CONTRIBUTION_SUBMITTED,
         GroupNotification.NotificationType.CONTRIBUTION_VERIFIED,
@@ -394,7 +399,7 @@ def group_workspace(request, group_id):
         "members": member_attention_count,
         "cycles": cycle_attention_count,
         "contributions": contribution_attention_count,
-        "payouts": 0,
+        "payouts": payout_attention_count,
     }
 
     workspace_tabs = [
@@ -3238,7 +3243,7 @@ def mark_notification_read(request, notification_id):
         GroupNotification.NotificationType.CYCLE_CREATED: "cycles",
         GroupNotification.NotificationType.ROTATION_CONFIRMED: "cycles",
         GroupNotification.NotificationType.CYCLE_ACTIVATED: "cycles",
-        GroupNotification.NotificationType.ROUND_ACTIVATED: "cycles",
+        GroupNotification.NotificationType.ROUND_ACTIVATED: "payouts",
         GroupNotification.NotificationType.HISTORICAL_REVIEW_REQUESTED: "cycles",
         GroupNotification.NotificationType.CYCLE_COMPLETED: "cycles",
         GroupNotification.NotificationType.CONTRIBUTION_SUBMITTED: "contributions",
