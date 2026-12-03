@@ -1,6 +1,7 @@
 from django import forms
 from django.core.exceptions import ValidationError
 from django.utils import timezone
+from django.db.models import Q
 from .models import AjoGroup, AjoCycle, GroupMembership, CycleParticipant, Payout
 from .validators import validate_contribution_evidence
 from decimal import Decimal
@@ -513,8 +514,12 @@ class ExistingAjoParticipantsForm(forms.Form):
                     group=cycle.group,
                     status=GroupMembership.Status.APPROVED,
                 )
-                .exclude(
-                    cycle_participations__cycle=cycle,
+                .filter(
+                    Q(cycle_participations__isnull=True)
+                    | Q(
+                        cycle_participations__cycle=cycle,
+                        cycle_participations__status=CycleParticipant.Status.WITHDRAWN,
+                    )
                 )
                 .select_related("user")
                 .order_by("joined_at")
