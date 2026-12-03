@@ -9,7 +9,7 @@
             <span class="section-eyebrow">SAVINGS MANAGEMENT</span>
             <div class="d-flex align-items-center gap-2 flex-wrap"><h2>Group cycles</h2>{% if tab_notification_counts.cycles %}<span class="status-pill status-warning">{{ tab_notification_counts.cycles }} new</span>{% endif %}</div>
             <p>
-                View cycle arrangements, participants and payout rotation status.
+                View each cycle, its members and payout order.
             </p>
         </div>
 
@@ -177,9 +177,7 @@
                     <div class="alert alert-info mt-4 mb-3">
                         <strong>Existing Ajo setup</strong>
                         <p class="mb-2">
-                            Add the people in your current arrangement and
-                            confirm their payout order. You can import past
-                            records or skip history and start tracking from AjoCircle.
+                            Add the members in your group and set their payout order. You can also add past records or start tracking from now.
                         </p>
 
                         <a href="{% url 'groups:manage_existing_ajo_participants' group.id cycle.id %}"
@@ -194,8 +192,7 @@
                     <div class="alert alert-light border mt-4 mb-3">
                         <strong>New Ajo setup</strong>
                         <p class="mb-0">
-                            Select participants, arrange the payout rotation
-                            and confirm the first payout date before activation.
+                            Choose the members, set their payout order and choose the first payout date before you start the cycle.
                         </p>
                     </div>
 
@@ -391,8 +388,7 @@
                             </button>
                         </form>
                         <p class="small text-muted mt-2 mb-0">
-                            This closes the current round and activates the next scheduled round.
-                            Outstanding contributions remain trackable when the round is ended.
+                            This closes the current round and starts the next one. You can still track unpaid contributions.
                         </p>
                     </div>
                 {% endif %}
