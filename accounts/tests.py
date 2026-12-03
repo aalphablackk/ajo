@@ -26,6 +26,30 @@ class RegistrationTests(TestCase):
 
         self.assertEqual(response.status_code, 200)
 
+    def test_phone_number_is_required(self):
+        data = self.user_data.copy()
+        data["phone_number"] = ""
+
+        response = self.client.post(self.register_url, data)
+
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(
+            User.objects.filter(email="james@example.com").exists()
+        )
+        self.assertIn("phone_number", response.context["form"].errors)
+
+    def test_registration_rejects_missing_phone_number(self):
+        data = self.user_data.copy()
+        data.pop("phone_number")
+
+        response = self.client.post(self.register_url, data)
+
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(
+            User.objects.filter(email="james@example.com").exists()
+        )
+        self.assertIn("phone_number", response.context["form"].errors)
+
     def test_user_can_register(self):
         response = self.client.post(
             self.register_url,
