@@ -44,77 +44,21 @@
                 <div class="card-body">
 
                     {% if membership.role == "owner" %}
-                        <section class="border rounded-3 p-3 mb-4 bg-light-subtle" aria-label="Owner cycle progress">
+                        <section class="border rounded-3 p-3 mb-4 bg-light-subtle" aria-label="Owner cycle setup progress">
                             <div class="d-flex justify-content-between align-items-start flex-wrap gap-2 mb-3">
-                                <div>
-                                    <span class="small text-uppercase fw-semibold text-success">OWNER CHECKLIST</span>
-                                    <h6 class="mb-1">Your next steps for this cycle</h6>
-                                    <p class="small text-muted mb-0">
-                                        Follow the steps below to set up, run and complete this Ajo cycle.
-                                    </p>
-                                </div>
-                                {% if cycle.status == "completed" %}
-                                    <span class="badge bg-success">Cycle completed</span>
-                                {% elif cycle.status == "active" %}
-                                    <span class="badge bg-primary">Cycle in progress</span>
-                                {% elif cycle.status == "ready" %}
-                                    <span class="badge bg-warning text-dark">Ready to activate</span>
-                                {% else %}
-                                    <span class="badge bg-secondary">Setup in progress</span>
-                                {% endif %}
+                                <div><span class="small text-uppercase fw-semibold text-success">OWNER SETUP FLOW</span><h6 class="mb-1">Get this Ajo ready, step by step</h6><p class="small text-muted mb-0">Complete these steps in order. You can return to earlier steps while the cycle is still being set up.</p></div>
+                                {% if cycle.status == "completed" %}<span class="badge bg-success">Cycle completed</span>{% elif cycle.status == "active" %}<span class="badge bg-primary">Cycle in progress</span>{% else %}<span class="badge bg-secondary">Setup checklist</span>{% endif %}
                             </div>
                             <div class="row g-2">
-                                <div class="col-6 col-lg-3">
-                                    <div class="h-100 rounded-2 border bg-white p-2">
-                                        <div class="small fw-semibold {% if cycle.active_participant_count %}text-success{% else %}text-muted{% endif %}">
-                                            {% if cycle.active_participant_count %}✓{% else %}1{% endif %} Participants
-                                        </div>
-                                        <div class="small text-muted">Confirm who is taking part</div>
-                                    </div>
-                                </div>
-                                <div class="col-6 col-lg-3">
-                                    <div class="h-100 rounded-2 border bg-white p-2">
-                                        <div class="small fw-semibold {% if cycle.rotation_confirmed_at %}text-success{% else %}text-muted{% endif %}">
-                                            {% if cycle.rotation_confirmed_at %}✓{% else %}2{% endif %} Payout order
-                                        </div>
-                                        <div class="small text-muted">Arrange and lock the turn order</div>
-                                    </div>
-                                </div>
-                                <div class="col-6 col-lg-3">
-                                    <div class="h-100 rounded-2 border bg-white p-2">
-                                        <div class="small fw-semibold {% if cycle.status == 'active' or cycle.status == 'completed' %}text-success{% else %}text-muted{% endif %}">
-                                            {% if cycle.status == "active" or cycle.status == "completed" %}✓{% else %}3{% endif %} Activate
-                                        </div>
-                                        <div class="small text-muted">Set the first payout date</div>
-                                    </div>
-                                </div>
-                                <div class="col-6 col-lg-3">
-                                    <div class="h-100 rounded-2 border bg-white p-2">
-                                        <div class="small fw-semibold {% if cycle.status == 'completed' %}text-success{% elif cycle.status == 'active' %}text-primary{% else %}text-muted{% endif %}">
-                                            {% if cycle.status == "completed" %}✓{% else %}4{% endif %} Run rounds
-                                        </div>
-                                        <div class="small text-muted">Track collections and close each round</div>
-                                    </div>
-                                </div>
+                                <div class="col-12 col-md-6 col-xl-4"><div class="h-100 rounded-3 border p-3 {% if group.status != 'draft' %}border-success bg-success-subtle{% else %}bg-white{% endif %}"><div class="small fw-bold mb-1">{% if group.status != "draft" %}<span class="text-success">✓ STEP 1 · PUBLISHED</span>{% else %}<span class="text-primary">STEP 1 · START HERE</span>{% endif %}</div><div class="fw-semibold">Publish your group</div><p class="small text-muted mb-2">Open the group so people can join through your invitation link.</p>{% if group.status == "draft" %}<form method="post" action="{% url 'groups:publish_group' group.id %}">{% csrf_token %}<button type="submit" class="btn btn-sm btn-success">Publish group</button></form>{% else %}<a class="small" href="{% url 'groups:invitation_detail' group.invitation_token %}">Open invitation link</a>{% endif %}</div></div>
+                                <div class="col-12 col-md-6 col-xl-4"><div class="h-100 rounded-3 border p-3 {% if approved_member_count >= 2 %}border-success bg-success-subtle{% else %}bg-white{% endif %}"><div class="small fw-bold mb-1">{% if approved_member_count >= 2 %}<span class="text-success">✓ STEP 2 · READY</span>{% else %}<span class="text-primary">STEP 2</span>{% endif %}</div><div class="fw-semibold">Add and approve group members</div><p class="small text-muted mb-2">{{ approved_member_count }} approved member(s). Share the invitation, then approve requests from your Members page.</p><a class="btn btn-sm btn-outline-primary" href="{% url 'groups:manage_members' group.id %}">Manage members</a>{% if group.status != "draft" %}<a class="small ms-2" href="{% url 'groups:invitation_detail' group.invitation_token %}">View invite</a>{% endif %}</div></div>
+                                <div class="col-12 col-md-6 col-xl-4"><div class="h-100 rounded-3 border p-3 {% if cycle.active_participant_count >= 2 %}border-success bg-success-subtle{% else %}bg-white{% endif %}"><div class="small fw-bold mb-1">{% if cycle.active_participant_count >= 2 %}<span class="text-success">✓ STEP 3 · READY</span>{% else %}<span class="text-primary">STEP 3</span>{% endif %}</div><div class="fw-semibold">Add cycle participants</div><p class="small text-muted mb-2">{{ cycle.active_participant_count }} active participant(s). Only approved group members can be added to this rotation.</p>{% if cycle.onboarding_type == "existing" and cycle.status == "draft" or cycle.onboarding_type == "existing" and cycle.status == "setup" %}<a class="btn btn-sm btn-outline-primary" href="{% url 'groups:manage_existing_ajo_participants' group.id cycle.id %}">Add / manage participants</a>{% else %}<span class="small text-muted">Participants are selected when a new cycle is created.</span>{% endif %}</div></div>
+                                <div class="col-12 col-md-6 col-xl-4"><div class="h-100 rounded-3 border p-3 {% if cycle.rotation_confirmed_at %}border-success bg-success-subtle{% else %}bg-white{% endif %}"><div class="small fw-bold mb-1">{% if cycle.rotation_confirmed_at %}<span class="text-success">✓ STEP 4 · CONFIRMED</span>{% else %}<span class="text-primary">STEP 4</span>{% endif %}</div><div class="fw-semibold">Arrange payout order</div><p class="small text-muted mb-2">Set who receives the Ajo first, second, and next. Adding or restoring a participant resets this order.</p>{% if cycle.status == "draft" or cycle.status == "setup" %}<a class="btn btn-sm btn-outline-primary" href="{% url 'groups:manage_rotation' group.id cycle.id %}">Sort payout order</a>{% else %}<span class="small text-success">Payout order locked</span>{% endif %}</div></div>
+                                <div class="col-12 col-md-6 col-xl-4"><div class="h-100 rounded-3 border p-3 {% if cycle.start_date %}border-success bg-success-subtle{% else %}bg-white{% endif %}"><div class="small fw-bold mb-1">{% if cycle.start_date %}<span class="text-success">✓ STEP 5 · SCHEDULE SET</span>{% else %}<span class="text-primary">STEP 5</span>{% endif %}</div><div class="fw-semibold">Set the payout schedule</div><p class="small text-muted mb-2">{{ cycle.get_frequency_display }} contributions{% if cycle.start_date %} · Cycle starts {{ cycle.start_date|date:"M d, Y" }}{% else %} · Confirm the first payout date before activation{% endif %}.</p>{% if cycle.status == "ready" %}<a class="btn btn-sm btn-outline-primary" href="{% url 'groups:activate_cycle' group.id cycle.id %}">Review payout date</a>{% else %}<span class="small text-muted">Available after payout order is confirmed.</span>{% endif %}</div></div>
+                                <div class="col-12 col-md-6 col-xl-4"><div class="h-100 rounded-3 border p-3 {% if payment_details %}border-success bg-success-subtle{% else %}bg-white{% endif %}"><div class="small fw-bold mb-1">{% if payment_details %}<span class="text-success">✓ STEP 6 · ADDED</span>{% else %}<span class="text-primary">STEP 6</span>{% endif %}</div><div class="fw-semibold">Add group bank details</div><p class="small text-muted mb-2">{% if payment_details %}{{ payment_details.bank_name }} · Account ending {{ payment_details.account_number|slice:"-4:" }}{% else %}Add the account members will use to send their contributions.{% endif %}</p><a class="btn btn-sm btn-outline-primary" href="{% url 'groups:group_workspace' group.id %}?tab=settings">{% if payment_details %}Manage bank details{% else %}Add bank details{% endif %}</a></div></div>
+                                <div class="col-12"><div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-2 rounded-3 border p-3 {% if cycle.status == 'active' or cycle.status == 'completed' %}border-success bg-success-subtle{% else %}bg-white{% endif %}"><div><div class="small fw-bold mb-1">{% if cycle.status == "active" or cycle.status == "completed" %}<span class="text-success">✓ STEP 7 · LIVE</span>{% else %}<span class="text-primary">STEP 7 · FINAL STEP</span>{% endif %}</div><div class="fw-semibold">Review and activate the cycle</div><div class="small text-muted">Activation is available after the participant order is confirmed and bank details are saved.</div></div>{% if cycle.status == "ready" and payment_details %}<a class="btn btn-success" href="{% url 'groups:activate_cycle' group.id cycle.id %}">Review and activate</a>{% elif cycle.status == "active" or cycle.status == "completed" %}<span class="badge bg-success">Cycle {{ cycle.get_status_display }}</span>{% else %}<button class="btn btn-secondary" type="button" disabled>Complete steps above first</button>{% endif %}</div></div>
                             </div>
-                            <div class="mt-3 small">
-                                {% if cycle.status == "draft" or cycle.status == "setup" %}
-                                    <strong>Next:</strong> Review the participants, then arrange and confirm the payout order.
-                                    {% if cycle.onboarding_type == "existing" %}
-                                        <a href="{% url 'groups:manage_existing_ajo_participants' group.id cycle.id %}" class="ms-1">Manage participants</a>
-                                    {% endif %}
-                                    <a href="{% url 'groups:manage_rotation' group.id cycle.id %}" class="ms-1">Arrange payout order</a>
-                                {% elif cycle.status == "ready" %}
-                                    <strong>Next:</strong> Activate the cycle to create its scheduled payout rounds.
-                                    <a href="{% url 'groups:activate_cycle' group.id cycle.id %}" class="ms-1">Activate cycle</a>
-                                {% elif cycle.status == "active" %}
-                                    <strong>Next:</strong> Monitor contributions and payout records. When you are ready to move on, use <em>End Round</em> in the Payouts tab.
-                                    <a href="{% url 'groups:group_workspace' group.id %}?tab=payouts" class="ms-1">Open payouts</a>
-                                {% else %}
-                                    <strong>Next:</strong> This cycle is complete. You can create the next cycle when appropriate.
-                                {% endif %}
-                            </div>
-                        </section>
+                        </section>              </section>
                     {% endif %}
 
                     <div class="d-flex justify-content-between align-items-start">
