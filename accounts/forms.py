@@ -3,7 +3,7 @@ from django import forms
 from django.contrib.auth.forms import ReadOnlyPasswordHashField
 from django.contrib.auth.password_validation import validate_password
 
-from .models import User
+from .models import User, normalize_phone_number
 
 
 # Admin user creation form
@@ -64,6 +64,19 @@ class RegistrationForm(forms.ModelForm):
     class Meta:
         model = User
         fields = ("email", "full_name", "phone_number")
+
+    def clean_phone_number(self):
+        phone_number = self.cleaned_data.get("phone_number")
+        try:
+            phone_number = normalize_phone_number(phone_number)
+        except ValueError as exc:
+            raise forms.ValidationError(str(exc))
+
+        if phone_number and User.objects.filter(phone_number=phone_number).exists():
+            raise forms.ValidationError(
+                "This phone number is already linked to another account."
+            )
+        return phone_number
 
     def clean_email(self):
         email = self.cleaned_data["email"].strip().lower()
