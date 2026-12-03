@@ -415,7 +415,7 @@ def group_workspace(request, group_id):
             {
                 "id": "members",
                 "label": "Members",
-                "count": pending_member_count + member_attention_count,
+                "count": max(pending_member_count, member_attention_count),
             },
         )
 
