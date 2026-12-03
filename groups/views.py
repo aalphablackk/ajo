@@ -237,7 +237,6 @@ def my_groups(request):
                 AjoCycle.objects.filter(
                     group_id=OuterRef("group_id"),
                     status__in=[
-                        AjoCycle.Status.READY,
                         AjoCycle.Status.ACTIVE,
                         AjoCycle.Status.PAUSED,
                     ],
