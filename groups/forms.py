@@ -209,6 +209,12 @@ class ActivateNewCycleForm(forms.Form):
         mode = cleaned_data.get("existing_ajo_mode")
         paid = cleaned_data.get("already_paid_participants")
         if mode == "basic" and self.cycle and paid is not None:
+            if not paid.exists():
+                self.add_error(
+                    "already_paid_participants",
+                    "Select at least one participant who has already received a payout, or choose Start tracking from AjoCircle.",
+                )
+                return cleaned_data
             participant_count = self.cycle.participants.filter(
                 status=CycleParticipant.Status.ACTIVE
             ).count()
