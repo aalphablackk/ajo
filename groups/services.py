@@ -2682,7 +2682,7 @@ def advance_round(*, cycle_id, actor):
         notify_cycle_participants(
             cycle=cycle,
             actor=actor,
-            notification_type=GroupNotification.NotificationType.CYCLE_ACTIVATED,
+            notification_type=GroupNotification.NotificationType.ROUND_ACTIVATED,
             title=f"Round {next_round.round_number} is now active",
             message=(
                 f"Round {next_round.round_number} of {cycle.group.name} is now active. "
@@ -2704,7 +2704,7 @@ def advance_round(*, cycle_id, actor):
     notify_cycle_participants(
         cycle=cycle,
         actor=actor,
-        notification_type=GroupNotification.NotificationType.CYCLE_ACTIVATED,
+        notification_type=GroupNotification.NotificationType.CYCLE_COMPLETED,
         title="Ajo cycle completed",
         message=(
             f"All scheduled rounds in {cycle.group.name} Cycle "
