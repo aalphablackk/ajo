@@ -6462,7 +6462,7 @@ class MyGroupsAttentionAndNotificationTests(GroupTestBase):
         self.assertNotContains(response, "Leave group")
         self.assertContains(
             response,
-            "Leaving is unavailable while a cycle is ready to start or in progress.",
+            "Leaving is unavailable while a cycle is active or paused.",
         )
 
     def test_notification_redirects_to_relevant_workspace_tab(self):
