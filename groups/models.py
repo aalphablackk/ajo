@@ -880,6 +880,11 @@ class GroupNotification(models.Model):
             "Payout round activated",
         )
 
+        HISTORICAL_REVIEW_REQUESTED = (
+            "historical_review_requested",
+            "Historical records need review",
+        )
+
         CYCLE_COMPLETED = (
             "cycle_completed",
             "Ajo cycle completed",
