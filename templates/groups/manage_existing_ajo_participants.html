@@ -4,7 +4,7 @@
 
 {% block content %}
 
-{% include "components/page_header.html" with title="Existing Ajo Participants" description="Add the approved members who are already part of this Ajo arrangement." %}
+{% include "components/page_header.html" with title="Existing Ajo Participants" description="Add approved group members to this Ajo arrangement, including anyone you previously removed." %}
 
 <div class="mb-4">
     <a href="{% url 'groups:group_workspace' group.id %}"
@@ -110,9 +110,9 @@
 
 <div class="card border-0 shadow-sm">
     <div class="card-body">
-        <h5 class="mb-2">Add Participants</h5>
+        <h5 class="mb-2">Add or restore participants</h5>
         <p class="text-muted small">
-            Select the approved members who should be added to this cycle.
+            Select approved group members to add or restore to this cycle. Previously removed members will appear here again.
         </p>
 
         <form method="POST">
@@ -141,7 +141,7 @@
                     </div>
                 {% empty %}
                     <p class="text-muted mb-0">
-                        There are no additional approved members available.
+                        There are no additional approved members available. Previously removed members will appear here again if they are still approved group members.
                     </p>
                 {% endfor %}
             </div>
