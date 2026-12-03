@@ -87,7 +87,6 @@ def leave_group(request, group_id):
         )
         locked_cycles = group.cycles.select_for_update().filter(
             status__in=[
-                AjoCycle.Status.READY,
                 AjoCycle.Status.ACTIVE,
                 AjoCycle.Status.PAUSED,
             ]
@@ -103,7 +102,7 @@ def leave_group(request, group_id):
             CycleParticipant.objects.filter(
                 membership=membership,
                 cycle__group=group,
-                cycle__status__in=[AjoCycle.Status.DRAFT, AjoCycle.Status.SETUP],
+                cycle__status__in=[AjoCycle.Status.DRAFT, AjoCycle.Status.SETUP, AjoCycle.Status.READY],
                 status=CycleParticipant.Status.ACTIVE,
             ).values_list("cycle_id", flat=True)
         )
