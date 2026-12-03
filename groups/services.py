@@ -2686,7 +2686,7 @@ def advance_round(*, cycle_id, actor):
             title=f"Round {next_round.round_number} is now active",
             message=(
                 f"Round {next_round.round_number} of {cycle.group.name} is now active. "
-                f"{next_round.participant.membership.user.get_full_name() or next_round.participant.membership.user.email} "
+                f"{next_round.participant.membership.user.full_name or next_round.participant.membership.user.email} "
                 "is the scheduled payout recipient."
             ),
         )
