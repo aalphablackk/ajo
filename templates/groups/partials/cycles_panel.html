@@ -441,6 +441,12 @@
                                     </a>
                                 {% endif %}
                             {% else %}
+                                {% if cycle.onboarding_type == "existing" and not cycle.historical_import.status %}
+                                    <a href="{% url 'groups:manage_historical_import' group.id cycle.id %}"
+                                       class="btn btn-outline-secondary btn-sm ms-2">
+                                        Import detailed history (optional)
+                                    </a>
+                                {% endif %}
                                 <a href="{% url 'groups:activate_cycle' group.id cycle.id %}"
                                    class="btn btn-brand btn-sm ms-2">
                                     Activate cycle
