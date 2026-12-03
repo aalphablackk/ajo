@@ -3,7 +3,46 @@
    DIGITAL AJO — SHARED JAVASCRIPT
 ========================================================= */
 
+window.showAppModal = function (title, message, variant = "info") {
+    const modalElement = document.getElementById("appFeedbackModal");
+    if (!modalElement || !window.bootstrap) {
+        console.error(message);
+        return;
+    }
+
+    const header = document.getElementById("appFeedbackModalHeader");
+    const titleElement = document.getElementById("appFeedbackModalLabel");
+    const bodyElement = document.getElementById("appFeedbackModalBody");
+
+    titleElement.textContent = title;
+    bodyElement.textContent = message;
+    header.classList.remove("border-danger", "border-success", "border-warning", "border-info");
+    header.classList.add(
+        variant === "danger" ? "border-danger" :
+        variant === "success" ? "border-success" :
+        variant === "warning" ? "border-warning" : "border-info"
+    );
+
+    bootstrap.Modal.getOrCreateInstance(modalElement).show();
+};
+
 document.addEventListener("DOMContentLoaded", () => {
+    // Show Django messages in the shared modal instead of inline alert banners.
+    const serverMessages = Array.from(
+        document.querySelectorAll(".app-server-message")
+    );
+
+    if (serverMessages.length) {
+        const firstTags = serverMessages[0].dataset.tags || "";
+        const variant = firstTags.includes("error") ? "danger" :
+            firstTags.includes("success") ? "success" :
+            firstTags.includes("warning") ? "warning" : "info";
+        const title = variant === "danger" ? "Something needs your attention" :
+            variant === "success" ? "Completed successfully" :
+            variant === "warning" ? "Please note" : "AjoCircle update";
+        const message = serverMessages.map((item) => item.textContent.trim()).join("\n\n");
+        window.showAppModal(title, message, variant);
+    }
 
     // Mobile navigation
     const mobileNavigation = document.getElementById("mobileNavigation");
@@ -155,7 +194,7 @@ document.addEventListener("click", async function (event) {
     const input = document.getElementById(targetId);
 
     if (!input || !input.value) {
-        alert("Invitation link not found.");
+        window.showAppModal("Invitation link unavailable", "The invitation link could not be found. Refresh the page and try again.", "warning");
         return;
     }
 
@@ -186,7 +225,7 @@ document.addEventListener("click", async function (event) {
 
     } catch (error) {
         console.error("Copy failed:", error);
-        alert("Unable to copy automatically. Please select and copy the link manually.");
+        window.showAppModal("Unable to copy link", "Automatic copying was unsuccessful. You can still select and copy the invitation link manually.", "warning");
     }
 });
 // Move modal elements to the document body before Bootstrap opens them.
