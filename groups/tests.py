@@ -43,6 +43,8 @@ from .services import (
     request_historical_record_review,
     submit_historical_record_review,
     resolve_historical_record_dispute,
+    update_historical_payout,
+    update_historical_contribution,
     finalize_historical_import,
 )
 from .scheduling import calculate_payout_dates
@@ -6193,3 +6195,101 @@ class RoundProgressionEndpointTests(ContributionServiceTests):
         self.assertEqual(response.status_code, 404)
         self.ajo_round.refresh_from_db()
         self.assertEqual(self.ajo_round.status, AjoRound.Status.ACTIVE)
+
+
+class HistoricalRecordCorrectionTests(GroupTestBase):
+
+    def setUp(self):
+        super().setUp()
+        self.cycle.onboarding_type = AjoCycle.OnboardingType.EXISTING
+        self.cycle.status = AjoCycle.Status.READY
+        self.cycle.rotation_confirmed_at = timezone.now()
+        self.cycle.rotation_confirmed_by = self.owner
+        self.cycle.save(update_fields=[
+            "onboarding_type",
+            "status",
+            "rotation_confirmed_at",
+            "rotation_confirmed_by",
+        ])
+
+        self.member_membership.status = GroupMembership.Status.APPROVED
+        self.member_membership.reviewed_by = self.owner
+        self.member_membership.reviewed_at = timezone.now()
+        self.member_membership.save()
+
+        self.member_participant = CycleParticipant.objects.create(
+            cycle=self.cycle,
+            membership=self.member_membership,
+            status=CycleParticipant.Status.ACTIVE,
+            payout_position=2,
+        )
+        self.owner_participant = self.cycle.participants.get(
+            membership=self.owner_membership
+        )
+        self.owner_participant.payout_position = 1
+        self.owner_participant.save(update_fields=["payout_position"])
+
+        self.batch = HistoricalImportBatch.objects.create(
+            cycle=self.cycle,
+            created_by=self.owner,
+            total_completed_rounds=1,
+            migration_mode=HistoricalImportBatch.MigrationMode.DETAILED,
+            status=HistoricalImportBatch.Status.DISPUTED,
+        )
+        self.historical_round = AjoRound.objects.create(
+            cycle=self.cycle,
+            round_number=1,
+            participant=self.owner_participant,
+            record_source=AjoRound.RecordSource.HISTORICAL,
+            status=AjoRound.Status.COMPLETED,
+        )
+        self.payout = HistoricalPayout.objects.create(
+            batch=self.batch,
+            ajo_round=self.historical_round,
+            amount=Decimal("20000.00"),
+            payout_date=date(2026, 11, 1),
+        )
+        self.contribution = HistoricalContribution.objects.create(
+            batch=self.batch,
+            ajo_round=self.historical_round,
+            participant=self.member_participant,
+            amount=Decimal("10000.00"),
+            contribution_date=date(2026, 11, 1),
+        )
+
+    def test_owner_can_correct_disputed_historical_payout(self):
+        updated = update_historical_payout(
+            payout_id=self.payout.id,
+            actor=self.owner,
+            amount=Decimal("21000.00"),
+            payout_date=date(2026, 11, 2),
+            reference="CORRECTED-PAYOUT",
+            notes="Corrected after participant dispute.",
+        )
+        self.payout.refresh_from_db()
+        self.assertEqual(updated, self.payout)
+        self.assertEqual(self.payout.amount, Decimal("21000.00"))
+        self.assertEqual(self.payout.payout_date, date(2026, 11, 2))
+
+    def test_owner_can_correct_disputed_historical_contribution(self):
+        updated = update_historical_contribution(
+            contribution_id=self.contribution.id,
+            actor=self.owner,
+            amount=Decimal("10500.00"),
+            contribution_date=date(2026, 11, 2),
+            reference="CORRECTED-CONTRIBUTION",
+            notes="Corrected after participant dispute.",
+        )
+        self.contribution.refresh_from_db()
+        self.assertEqual(updated, self.contribution)
+        self.assertEqual(self.contribution.amount, Decimal("10500.00"))
+        self.assertEqual(self.contribution.contribution_date, date(2026, 11, 2))
+
+    def test_non_owner_cannot_correct_historical_payout(self):
+        with self.assertRaises(ValidationError):
+            update_historical_payout(
+                payout_id=self.payout.id,
+                actor=self.member,
+                amount=Decimal("21000.00"),
+                payout_date=date(2026, 11, 2),
+            )
