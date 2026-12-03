@@ -2713,8 +2713,15 @@ def resolve_historical_import_disputes(request, group_id, cycle_id):
                     title="Historical record dispute addressed",
                     message=f"The owner has addressed your dispute for {group.name}. Please review the records again.",
                 )
+                batch.refresh_from_db()
                 messages.success(request, "Dispute resolution saved. The participant has been asked to review the records again.")
-                return redirect("groups:resolve_historical_import_disputes", group_id=group.id, cycle_id=cycle.id)
+                if batch.status == HistoricalImportBatch.Status.DISPUTED:
+                    return redirect(
+                        "groups:resolve_historical_import_disputes",
+                        group_id=group.id,
+                        cycle_id=cycle.id,
+                    )
+                return redirect("groups:cycle_overview", group_id=group.id)
     else:
         form = HistoricalDisputeResolutionForm()
 
