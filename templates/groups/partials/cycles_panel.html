@@ -425,10 +425,18 @@
                             <span class="status-pill status-success">
                                 Rotation confirmed
                             </span>
-                            <a href="{% url 'groups:activate_cycle' group.id cycle.id %}"
-                               class="btn btn-brand btn-sm ms-2">
-                                Activate cycle
-                            </a>
+
+                            {% if cycle.onboarding_type == "existing" and cycle.historical_import.status and cycle.historical_import.status != "ready" %}
+                                <a href="{% url 'groups:manage_historical_import' group.id cycle.id %}"
+                                   class="btn btn-outline-secondary btn-sm ms-2">
+                                    Continue historical import
+                                </a>
+                            {% else %}
+                                <a href="{% url 'groups:activate_cycle' group.id cycle.id %}"
+                                   class="btn btn-brand btn-sm ms-2">
+                                    Activate cycle
+                                </a>
+                            {% endif %}
 
                         {% elif cycle.rotation_confirmed_at %}
 
