@@ -611,3 +611,46 @@ class HistoricalReviewForm(forms.Form):
         if cleaned.get("decision") == "dispute" and not cleaned.get("dispute_reason", "").strip():
             self.add_error("dispute_reason", "Explain what is incorrect before submitting a dispute.")
         return cleaned
+
+
+class HistoricalContributionForm(forms.Form):
+    participant = forms.ModelChoiceField(
+        queryset=CycleParticipant.objects.none(),
+        widget=forms.Select(attrs={"class": "form-select"}),
+    )
+    amount = forms.DecimalField(
+        min_value=Decimal("0.01"),
+        max_digits=12,
+        decimal_places=2,
+        widget=forms.NumberInput(attrs={"class": "form-control", "step": "0.01"}),
+    )
+    contribution_date = forms.DateField(
+        widget=forms.DateInput(attrs={"class": "form-control", "type": "date"}),
+    )
+    reference = forms.CharField(
+        required=False,
+        max_length=150,
+        widget=forms.TextInput(attrs={"class": "form-control"}),
+    )
+    notes = forms.CharField(
+        required=False,
+        widget=forms.Textarea(attrs={"class": "form-control", "rows": 2}),
+    )
+
+    def __init__(self, *args, cycle=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        if cycle:
+            self.fields["participant"].queryset = (
+                CycleParticipant.objects.filter(
+                    cycle=cycle,
+                    status=CycleParticipant.Status.ACTIVE,
+                )
+                .select_related("membership__user")
+                .order_by("payout_position")
+            )
+
+    def clean_contribution_date(self):
+        value = self.cleaned_data["contribution_date"]
+        if value > timezone.localdate():
+            raise forms.ValidationError("A historical contribution date cannot be in the future.")
+        return value
