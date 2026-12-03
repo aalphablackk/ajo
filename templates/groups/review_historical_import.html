@@ -12,9 +12,7 @@
 </div>
 
 <div class="alert alert-warning">
-    Please review the records carefully. Confirm only if the historical payout
-    information is correct. If anything is missing or inaccurate, dispute it
-    and explain what needs correction.
+    Check these past records. Confirm them if they are correct. If anything is wrong or missing, report it and explain what needs to change.
 </div>
 
 <div class="card border-0 shadow-sm mb-4">
@@ -74,7 +72,7 @@
 </div>
 {% else %}
 <div class="alert alert-info">
-    You have already submitted your decision for these records.
+    You have already reviewed these records.
     {% if review.status == "disputed" %}
         <p class="mb-0 mt-2">Your dispute: {{ review.dispute_reason }}</p>
     {% endif %}
