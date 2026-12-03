@@ -6452,6 +6452,15 @@ class MyGroupsAttentionAndNotificationTests(GroupTestBase):
             reverse("groups:leave_group", args=[self.group.id]),
         )
 
+    def test_leave_action_is_available_before_cycle_activation(self):
+        self.cycle.status = AjoCycle.Status.READY
+        self.cycle.save(update_fields=["status"])
+        self.client.force_login(self.member)
+
+        response = self.client.get(reverse("groups:my_groups"))
+
+        self.assertContains(response, "Leave group")
+
     def test_leave_action_is_not_offered_when_cycle_is_active(self):
         self.cycle.status = AjoCycle.Status.ACTIVE
         self.cycle.save(update_fields=["status"])
