@@ -11,7 +11,16 @@
     </a>
 </div>
 
+<div class="mb-3">
+    <a href="{% url 'groups:manage_historical_import' group.id cycle.id %}"
+       class="btn btn-outline-secondary btn-sm">
+        Correct imported records
+    </a>
+</div>
+
 <div class="alert alert-info">
+    Correct the disputed payout or contribution in the import workspace first.
+    Then return here to document the resolution and request another participant review.
     A resolution returns the affected participant's review to pending.
     They must inspect the records again and confirm before the historical
     import can be activated.
