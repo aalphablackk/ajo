@@ -654,3 +654,11 @@ class HistoricalContributionForm(forms.Form):
         if value > timezone.localdate():
             raise forms.ValidationError("A historical contribution date cannot be in the future.")
         return value
+
+
+class HistoricalDisputeResolutionForm(forms.Form):
+    resolution_note = forms.CharField(
+        min_length=5,
+        widget=forms.Textarea(attrs={"class": "form-control", "rows": 3}),
+        label="How was this dispute addressed?",
+    )
