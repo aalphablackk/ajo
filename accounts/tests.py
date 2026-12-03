@@ -68,6 +68,44 @@ class RegistrationTests(TestCase):
             email="james@example.com"
         ).count(), 1)
 
+    def test_duplicate_phone_number_is_rejected(self):
+        User.objects.create_user(
+            email="existing@example.com",
+            full_name="Existing Member",
+            password="StrongPassword!2026",
+            phone_number="08012345678",
+        )
+
+        data = self.user_data.copy()
+        data["email"] = "another@example.com"
+        data["phone_number"] = "08012345678"
+
+        response = self.client.post(self.register_url, data)
+
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(
+            User.objects.filter(email="another@example.com").exists()
+        )
+
+    def test_same_phone_number_with_different_format_is_rejected(self):
+        User.objects.create_user(
+            email="existing@example.com",
+            full_name="Existing Member",
+            password="StrongPassword!2026",
+            phone_number="08012345678",
+        )
+
+        data = self.user_data.copy()
+        data["email"] = "another@example.com"
+        data["phone_number"] = "+234 801 234 5678"
+
+        response = self.client.post(self.register_url, data)
+
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(
+            User.objects.filter(email="another@example.com").exists()
+        )
+
     def test_mismatched_passwords_are_rejected(self):
         data = self.user_data.copy()
         data["password2"] = "DifferentPassword!2026"
