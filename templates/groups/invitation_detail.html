@@ -22,8 +22,8 @@
 
                 {% if invitation_available %}
                     <p>
-                        You've been invited to join this savings group.
-                        Review its details before requesting membership.
+                        You are invited to join this Ajo group.
+                        Check the group details before you ask to join.
                     </p>
                 {% else %}
                     <p>
@@ -70,9 +70,8 @@
                 <div class="invitation-notice">
                     <strong>Before you request membership</strong>
                     <p>
-                        Review the contribution amount and frequency.
-                        Your membership request will be sent to the group owner
-                        for approval.
+                        Check how much members pay and how often they pay.
+                        The group owner will review your request.
                     </p>
                 </div>
 
@@ -112,7 +111,7 @@
                     <p>{{ unavailable_message }}</p>
 
                     <p class="small">
-                        If you believe this is a mistake, please contact the group owner.
+                        If you think this link should work, contact the group owner.
                     </p>
 
                     <a href="{% url 'accounts:login' %}"
@@ -126,7 +125,7 @@
         </div>
 
         <p class="invitation-footer">
-            Group savings, organised with Digital Ajo.
+            Manage your group savings with Digital Ajo.
         </p>
 
     </div>
