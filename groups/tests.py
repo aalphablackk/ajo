@@ -6496,6 +6496,24 @@ class MyGroupsAttentionAndNotificationTests(GroupTestBase):
         notification.refresh_from_db()
         self.assertTrue(notification.is_read)
 
+    def test_rejected_membership_notification_returns_to_my_groups(self):
+        notification = GroupNotification.objects.create(
+            group=self.group,
+            recipient=self.member,
+            notification_type=GroupNotification.NotificationType.MEMBERSHIP_REJECTED,
+            title="Membership request declined",
+            message="Your request was declined.",
+        )
+        self.client.force_login(self.member)
+
+        response = self.client.post(
+            reverse("groups:mark_notification_read", args=[notification.id])
+        )
+
+        self.assertRedirects(response, reverse("groups:my_groups"))
+        notification.refresh_from_db()
+        self.assertTrue(notification.is_read)
+
     def test_membership_notification_redirects_owner_to_members_tab(self):
         notification = GroupNotification.objects.create(
             group=self.group,
