@@ -65,7 +65,7 @@ from .services import (
     confirm_payout,
     dispute_payout,
 )
-from django.db.models import Count, Q, Sum
+from django.db.models import Count, Q, Sum, Max, Exists, OuterRef
 import random
 from django.core.exceptions import ValidationError
 from .services import activate_new_cycle, update_group_payment_details, create_group_notification,notify_cycle_participants, submit_contribution
@@ -216,10 +216,40 @@ def create_group(request):
 @login_required
 def my_groups(request):
 
+    attention_filter = Q(
+        group__notifications__recipient=request.user,
+        group__notifications__is_read=False,
+    )
     memberships = (
         GroupMembership.objects
         .filter(user=request.user)
         .select_related("group")
+        .annotate(
+            unread_notification_count=Count(
+                "group__notifications",
+                filter=attention_filter,
+                distinct=True,
+            ),
+            latest_notification_at=Max(
+                "group__notifications__created_at",
+                filter=Q(group__notifications__recipient=request.user),
+            ),
+            can_leave_group=~Exists(
+                AjoCycle.objects.filter(
+                    group_id=OuterRef("group_id"),
+                    status__in=[
+                        AjoCycle.Status.READY,
+                        AjoCycle.Status.ACTIVE,
+                        AjoCycle.Status.PAUSED,
+                    ],
+                )
+            ),
+        )
+        .order_by(
+            "-unread_notification_count",
+            "-group__updated_at",
+            "-joined_at",
+        )
     )
 
     return render(
@@ -339,10 +369,38 @@ def group_workspace(request, group_id):
     if active_tab not in allowed_tabs:
         active_tab = "overview"
 
+    unread_group_notifications = GroupNotification.objects.filter(
+        group=group, recipient=request.user, is_read=False,
+    )
+    unread_types = list(unread_group_notifications.values_list("notification_type", flat=True))
+    member_attention_count = sum(1 for item in unread_types if item == GroupNotification.NotificationType.MEMBERSHIP_REQUESTED)
+    cycle_attention_types = {
+        GroupNotification.NotificationType.CYCLE_CREATED,
+        GroupNotification.NotificationType.ROTATION_CONFIRMED,
+        GroupNotification.NotificationType.CYCLE_ACTIVATED,
+        GroupNotification.NotificationType.ROUND_ACTIVATED,
+        GroupNotification.NotificationType.HISTORICAL_REVIEW_REQUESTED,
+        GroupNotification.NotificationType.CYCLE_COMPLETED,
+    }
+    cycle_attention_count = sum(1 for item in unread_types if item in cycle_attention_types)
+    contribution_attention_types = {
+        GroupNotification.NotificationType.CONTRIBUTION_SUBMITTED,
+        GroupNotification.NotificationType.CONTRIBUTION_VERIFIED,
+        GroupNotification.NotificationType.CONTRIBUTION_REJECTED,
+        GroupNotification.NotificationType.PAYMENT_DETAILS_UPDATED,
+    }
+    contribution_attention_count = sum(1 for item in unread_types if item in contribution_attention_types)
+    tab_notification_counts = {
+        "members": member_attention_count,
+        "cycles": cycle_attention_count,
+        "contributions": contribution_attention_count,
+        "payouts": 0,
+    }
+
     workspace_tabs = [
         {"id": "overview", "label": "Overview"},
-        {"id": "cycles", "label": "Cycles"},
-        {"id": "contributions", "label": "Contributions"},
+        {"id": "cycles", "label": "Cycles", "count": cycle_attention_count},
+        {"id": "contributions", "label": "Contributions", "count": contribution_attention_count},
         {"id": "payouts", "label": "Payouts"},
     ]
 
@@ -352,7 +410,7 @@ def group_workspace(request, group_id):
             {
                 "id": "members",
                 "label": "Members",
-                "count": pending_member_count,
+                "count": pending_member_count + member_attention_count,
             },
         )
 
@@ -907,6 +965,7 @@ def group_workspace(request, group_id):
         "rejected_total": rejected_total,
         "outstanding": outstanding,
         "payout_summaries": payout_summaries,
+        "tab_notification_counts": tab_notification_counts,
         "can_leave_group": (
             not is_owner
             and not group.cycles.filter(
@@ -3171,9 +3230,24 @@ def mark_notification_read(request, notification_id):
         notification.read_at = timezone.now()
         notification.save(update_fields=["is_read", "read_at"])
 
+    destination_tabs = {
+        GroupNotification.NotificationType.MEMBERSHIP_REQUESTED: "members",
+        GroupNotification.NotificationType.PAYMENT_DETAILS_UPDATED: (
+            "settings" if notification.group.owner_id == request.user.id else "contributions"
+        ),
+        GroupNotification.NotificationType.CYCLE_CREATED: "cycles",
+        GroupNotification.NotificationType.ROTATION_CONFIRMED: "cycles",
+        GroupNotification.NotificationType.CYCLE_ACTIVATED: "cycles",
+        GroupNotification.NotificationType.ROUND_ACTIVATED: "cycles",
+        GroupNotification.NotificationType.HISTORICAL_REVIEW_REQUESTED: "cycles",
+        GroupNotification.NotificationType.CYCLE_COMPLETED: "cycles",
+        GroupNotification.NotificationType.CONTRIBUTION_SUBMITTED: "contributions",
+        GroupNotification.NotificationType.CONTRIBUTION_VERIFIED: "contributions",
+        GroupNotification.NotificationType.CONTRIBUTION_REJECTED: "contributions",
+    }
+    tab = destination_tabs.get(notification.notification_type, "overview")
     return redirect(
-        "groups:group_workspace",
-        group_id=notification.group_id,
+        f"{reverse('groups:group_workspace', args=[notification.group_id])}?tab={tab}"
     )
 
 @login_required
