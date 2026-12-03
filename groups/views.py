@@ -246,6 +246,7 @@ def group_workspace(request, group_id):
         .prefetch_related(
             "participants__membership__user",
             "rounds__participant__membership__user",
+            "rounds__historical_payouts",
         )
         .order_by("-cycle_number")
         .distinct()
@@ -882,6 +883,7 @@ def cycle_overview(request, group_id):
         .prefetch_related(
             "participants__membership__user",
             "rounds__participant__membership__user",
+            "rounds__historical_payouts",
         )
         .order_by("cycle_number")
     )
