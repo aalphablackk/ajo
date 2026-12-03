@@ -539,6 +539,108 @@ def record_historical_payout(
     return payout
 
 
+@transaction.atomic
+def update_historical_payout(
+    *,
+    payout_id,
+    actor,
+    amount,
+    payout_date,
+    reference="",
+    notes="",
+):
+    """Correct a historical payout while its batch has an open dispute."""
+    if not actor or not actor.is_authenticated:
+        raise ValidationError("Authentication is required.")
+
+    payout = (
+        HistoricalPayout.objects
+        .select_for_update()
+        .select_related("batch__cycle__group")
+        .filter(pk=payout_id)
+        .first()
+    )
+    if not payout:
+        raise ValidationError("The historical payout does not exist.")
+
+    batch = payout.batch
+    cycle = batch.cycle
+    if cycle.group.owner_id != actor.pk:
+        raise ValidationError("Only the group owner can correct historical payouts.")
+    if batch.status != HistoricalImportBatch.Status.DISPUTED:
+        raise ValidationError("Historical payouts can only be corrected while a dispute is open.")
+    if cycle.status != AjoCycle.Status.READY:
+        raise ValidationError("Historical payouts cannot be corrected after activation.")
+    if not isinstance(payout_date, date) or isinstance(payout_date, datetime):
+        raise ValidationError("A valid historical payout date is required.")
+    if payout_date > timezone.localdate():
+        raise ValidationError("A historical payout date cannot be in the future.")
+
+    payout.amount = amount
+    payout.payout_date = payout_date
+    payout.reference = (reference or "").strip()
+    payout.notes = (notes or "").strip()
+    payout.full_clean()
+    payout.save(update_fields=[
+        "amount",
+        "payout_date",
+        "reference",
+        "notes",
+    ])
+    return payout
+
+
+@transaction.atomic
+def update_historical_contribution(
+    *,
+    contribution_id,
+    actor,
+    amount,
+    contribution_date,
+    reference="",
+    notes="",
+):
+    """Correct a historical contribution while its batch has an open dispute."""
+    if not actor or not actor.is_authenticated:
+        raise ValidationError("Authentication is required.")
+
+    contribution = (
+        HistoricalContribution.objects
+        .select_for_update()
+        .select_related("batch__cycle__group")
+        .filter(pk=contribution_id)
+        .first()
+    )
+    if not contribution:
+        raise ValidationError("The historical contribution does not exist.")
+
+    batch = contribution.batch
+    cycle = batch.cycle
+    if cycle.group.owner_id != actor.pk:
+        raise ValidationError("Only the group owner can correct historical contributions.")
+    if batch.status != HistoricalImportBatch.Status.DISPUTED:
+        raise ValidationError("Historical contributions can only be corrected while a dispute is open.")
+    if cycle.status != AjoCycle.Status.READY:
+        raise ValidationError("Historical contributions cannot be corrected after activation.")
+    if not isinstance(contribution_date, date) or isinstance(contribution_date, datetime):
+        raise ValidationError("A valid historical contribution date is required.")
+    if contribution_date > timezone.localdate():
+        raise ValidationError("A historical contribution date cannot be in the future.")
+
+    contribution.amount = amount
+    contribution.contribution_date = contribution_date
+    contribution.reference = (reference or "").strip()
+    contribution.notes = (notes or "").strip()
+    contribution.full_clean()
+    contribution.save(update_fields=[
+        "amount",
+        "contribution_date",
+        "reference",
+        "notes",
+    ])
+    return contribution
+
+
 def _update_historical_batch_review_status(batch):
     """
     Recalculate the import status from all participant review records.
