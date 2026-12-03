@@ -21,6 +21,21 @@ class UserCreationForm(forms.ModelForm):
         model = User
         fields = ("email", "full_name", "phone_number")
 
+    def clean_phone_number(self):
+        phone_number = self.cleaned_data.get("phone_number")
+        try:
+            phone_number = normalize_phone_number(phone_number)
+        except ValueError as exc:
+            raise forms.ValidationError(str(exc))
+
+        if phone_number and User.objects.filter(phone_number=phone_number).exclude(
+            pk=getattr(self.instance, "pk", None)
+        ).exists():
+            raise forms.ValidationError(
+                "This phone number is already linked to another account."
+            )
+        return phone_number
+
     def clean_password2(self):
         password1 = self.cleaned_data.get("password1")
         password2 = self.cleaned_data.get("password2")
@@ -43,6 +58,22 @@ class UserCreationForm(forms.ModelForm):
 # Admin user editing form
 class UserChangeForm(forms.ModelForm):
     password = ReadOnlyPasswordHashField()
+
+    def clean_phone_number(self):
+        phone_number = self.cleaned_data.get("phone_number")
+        try:
+            phone_number = normalize_phone_number(phone_number)
+        except ValueError as exc:
+            raise forms.ValidationError(str(exc))
+
+        if phone_number and User.objects.filter(phone_number=phone_number).exclude(
+            pk=getattr(self.instance, "pk", None)
+        ).exists():
+            raise forms.ValidationError(
+                "This phone number is already linked to another account."
+            )
+        return phone_number
+
 
     class Meta:
         model = User
