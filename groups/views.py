@@ -33,6 +33,7 @@ from .models import (
     AjoRound,
     Payout,
     HistoricalImportBatch,
+    HistoricalRecordReview,
     GroupPaymentDetailsHistory
 )
 from django.db.models.deletion import ProtectedError
@@ -2393,7 +2394,7 @@ def manage_historical_import(request, group_id, cycle_id):
                     return redirect("groups:manage_historical_import", group_id=group.id, cycle_id=cycle.id)
 
         elif action == "request_review" and batch:
-            completed_rounds = batch.rounds.filter(
+            completed_rounds = batch.cycle.rounds.filter(
                 record_source=AjoRound.RecordSource.HISTORICAL,
                 status=AjoRound.Status.COMPLETED,
             )
@@ -2533,6 +2534,7 @@ def activate_cycle(request, group_id, cycle_id):
         or (
             cycle.onboarding_type == AjoCycle.OnboardingType.EXISTING
             and hasattr(cycle, "historical_import")
+            and cycle.historical_import.status != HistoricalImportBatch.Status.READY
         )
     ):
         messages.error(
@@ -2560,6 +2562,15 @@ def activate_cycle(request, group_id, cycle_id):
         if form.is_valid():
             try:
                 if (
+                    cycle.onboarding_type == AjoCycle.OnboardingType.EXISTING
+                    and hasattr(cycle, "historical_import")
+                ):
+                    finalize_historical_import(
+                        batch_id=cycle.historical_import.id,
+                        actor=request.user,
+                        first_payout_date=form.cleaned_data["first_payout_date"],
+                    )
+                elif (
                     cycle.onboarding_type == AjoCycle.OnboardingType.EXISTING
                     and form.cleaned_data.get("existing_ajo_mode") == "basic"
                 ):
@@ -2638,6 +2649,7 @@ def activate_cycle(request, group_id, cycle_id):
             "cycle": cycle,
             "form": form,
             "participants": participants,
+            "historical_batch": getattr(cycle, "historical_import", None),
         },
     )
 
