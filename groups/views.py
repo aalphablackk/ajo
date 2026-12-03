@@ -2150,6 +2150,95 @@ def manage_existing_ajo_participants(request, group_id, cycle_id):
 
 @login_required
 @require_POST
+def remove_existing_ajo_participant(request, group_id, cycle_id, participant_id):
+    """
+    Withdraw a participant from an existing Ajo cycle before its
+    rotation is confirmed or any rounds/history are created.
+    This does not remove the person from the group itself.
+    """
+    with transaction.atomic():
+        group = get_object_or_404(
+            AjoGroup.objects.select_for_update(),
+            pk=group_id,
+            owner=request.user,
+        )
+        cycle = get_object_or_404(
+            AjoCycle.objects.select_for_update(),
+            pk=cycle_id,
+            group=group,
+            onboarding_type=AjoCycle.OnboardingType.EXISTING,
+        )
+
+        if (
+            cycle.status not in [AjoCycle.Status.DRAFT, AjoCycle.Status.SETUP]
+            or cycle.rotation_confirmed_at
+            or cycle.rounds.exists()
+            or hasattr(cycle, "historical_import")
+        ):
+            messages.error(
+                request,
+                "Participants can only be removed before the payout order is confirmed.",
+            )
+            return redirect(
+                "groups:manage_existing_ajo_participants",
+                group_id=group.id,
+                cycle_id=cycle.id,
+            )
+
+        participant = get_object_or_404(
+            CycleParticipant.objects.select_for_update().select_related(
+                "membership__user"
+            ),
+            pk=participant_id,
+            cycle=cycle,
+            status=CycleParticipant.Status.ACTIVE,
+        )
+
+        if participant.membership.role == GroupMembership.Role.OWNER:
+            messages.error(request, "The group owner cannot be removed from the cycle here.")
+            return redirect(
+                "groups:manage_existing_ajo_participants",
+                group_id=group.id,
+                cycle_id=cycle.id,
+            )
+
+        participant_name = (
+            participant.membership.user.full_name
+            or participant.membership.user.email
+        )
+        participant.status = CycleParticipant.Status.WITHDRAWN
+        participant.payout_position = None
+        participant.save(update_fields=["status", "payout_position"])
+
+        # Any previous ordering is now stale; the owner must arrange it again.
+        CycleParticipant.objects.filter(
+            cycle=cycle,
+            status=CycleParticipant.Status.ACTIVE,
+        ).update(payout_position=None)
+        cycle.status = AjoCycle.Status.SETUP
+        cycle.rotation_confirmed_at = None
+        cycle.rotation_confirmed_by = None
+        cycle.save(update_fields=[
+            "status",
+            "rotation_confirmed_at",
+            "rotation_confirmed_by",
+            "updated_at",
+        ])
+
+        messages.success(
+            request,
+            f"{participant_name} was removed from this cycle. The payout order needs to be arranged again.",
+        )
+
+    return redirect(
+        "groups:manage_existing_ajo_participants",
+        group_id=group.id,
+        cycle_id=cycle.id,
+    )
+
+
+@login_required
+@require_POST
 def generate_random_rotation(request, group_id, cycle_id):
 
     with transaction.atomic():
