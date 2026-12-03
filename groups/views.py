@@ -3013,6 +3013,11 @@ def end_cycle_round(request, group_id, cycle_id):
                 f"Cycle {cycle.cycle_number} has been completed.",
             )
 
+    if request.POST.get("return_to") == "payouts":
+        return redirect(
+            f"{reverse('groups:group_workspace', args=[group.id])}?tab=payouts"
+        )
+
     return redirect(
         "groups:cycle_overview",
         group_id=group.id,
