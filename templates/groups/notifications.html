@@ -73,10 +73,20 @@
 
                         <button type="submit"
                                 class="btn btn-outline-brand btn-sm">
-                            {% if notification.is_read %}
-                                Open group
+                            {% if notification.notification_type == "membership_requested" %}
+                                Review requests
+                            {% elif notification.notification_type == "contribution_submitted" %}
+                                Review contribution
+                            {% elif notification.notification_type == "contribution_verified" or notification.notification_type == "contribution_rejected" %}
+                                View contribution
+                            {% elif notification.notification_type == "round_activated" %}
+                                View payout
+                            {% elif notification.notification_type == "membership_rejected" or notification.notification_type == "member_removed" %}
+                                View My Groups
+                            {% elif notification.notification_type == "cycle_created" or notification.notification_type == "rotation_confirmed" or notification.notification_type == "cycle_activated" or notification.notification_type == "cycle_completed" or notification.notification_type == "historical_review_requested" %}
+                                View cycle
                             {% else %}
-                                View update
+                                Open update
                             {% endif %}
                         </button>
 
