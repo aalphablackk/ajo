@@ -143,6 +143,7 @@ document.addEventListener("DOMContentLoaded", () => {
                     body: new FormData(paymentForm),
                     headers: {
                         "X-Requested-With": "XMLHttpRequest",
+                        "Accept": "application/json",
                     },
                 });
 
@@ -158,7 +159,23 @@ document.addEventListener("DOMContentLoaded", () => {
                     throw new Error("The server returned an unexpected response.");
                 }
 
-                const data = await response.json();
+                const responseText = await response.text();
+                let data;
+
+                try {
+                    data = JSON.parse(responseText);
+                } catch (parseError) {
+                    // The server may have saved the account but returned an
+                    // HTML response (for example, after a redirect). Refresh
+                    // the page so the saved details are displayed correctly.
+                    if (response.ok) {
+                        feedback.textContent = "Your bank details were saved. Refreshing the page...";
+                        feedback.classList.add("text-success");
+                        window.location.reload();
+                        return;
+                    }
+                    throw new Error("The server returned an unexpected response.");
+                }
 
                 if (!response.ok || !data.success) {
                     feedback.textContent =
