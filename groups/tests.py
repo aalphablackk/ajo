@@ -3385,6 +3385,62 @@ class ActivateCycleViewTests(GroupTestBase):
             self.first_payout_date,
         )
 
+    def test_selecting_paid_participant_automatically_uses_basic_migration(self):
+        from types import SimpleNamespace
+
+        self.cycle.onboarding_type = AjoCycle.OnboardingType.EXISTING
+        self.cycle.save(update_fields=["onboarding_type"])
+
+        with patch(
+            "groups.views.create_historical_import_batch",
+            return_value=SimpleNamespace(id=987),
+        ) as create_batch, patch(
+            "groups.views.create_historical_rounds"
+        ) as create_rounds, patch(
+            "groups.views.finalize_historical_import"
+        ) as finalize_import, patch(
+            "groups.views.activate_new_cycle"
+        ) as activate_new:
+            response = self.client.post(
+                self.activation_url,
+                {
+                    "first_payout_date": self.first_payout_date.isoformat(),
+                    "already_paid_participants": [str(self.second_participant.id)],
+                },
+            )
+
+        self.assertEqual(response.status_code, 302)
+        self.assertRedirects(
+            response,
+            reverse("groups:cycle_overview", args=[self.group.id]),
+        )
+        self.assertEqual(
+            create_batch.call_args.kwargs["migration_mode"],
+            HistoricalImportBatch.MigrationMode.BASIC,
+        )
+        create_rounds.assert_called_once()
+        finalize_import.assert_called_once()
+        activate_new.assert_not_called()
+
+    def test_no_paid_participants_starts_tracking_from_first_round(self):
+        self.cycle.onboarding_type = AjoCycle.OnboardingType.EXISTING
+        self.cycle.save(update_fields=["onboarding_type"])
+
+        with patch(
+            "groups.views.activate_new_cycle",
+            return_value=[],
+        ) as activate_new, patch(
+            "groups.views.create_historical_import_batch"
+        ) as create_batch:
+            response = self.client.post(
+                self.activation_url,
+                {"first_payout_date": self.first_payout_date.isoformat()},
+            )
+
+        self.assertEqual(response.status_code, 302)
+        activate_new.assert_called_once()
+        create_batch.assert_not_called()
+
     def test_service_validation_error_is_returned_to_owner(self):
         with patch(
             "groups.views.render",
