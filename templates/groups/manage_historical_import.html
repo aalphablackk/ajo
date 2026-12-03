@@ -14,10 +14,8 @@
 <div class="alert alert-info">
     <strong>Detailed migration</strong>
     <p class="mb-0">
-        Mark members who have already received a payout, enter the actual payout
-        details for each completed round, and add the contributions you want
-        preserved. Participants will then confirm or dispute the imported records.
-        These records remain separate from AjoCircle-managed payments.
+        Mark members who have already received a payout. Add the real payout details for each past round and enter the contributions you want to keep. Members can then review the records and report any mistakes.
+        These past records stay separate from payments recorded in the app.
     </p>
 </div>
 
@@ -237,15 +235,13 @@
     <div class="card-body">
         <h5>Submit records for member review</h5>
         <p class="text-muted">
-            Every completed historical round must have its actual payout amount
-            and date recorded. Add each participant's actual contribution
-            to every completed round before requesting member review.
+            For each past round, enter the real payout amount and date. Add each member's real contribution before asking them to review the records.
         </p>
         <form method="post">
             {% csrf_token %}
             <input type="hidden" name="action" value="request_review">
             <button type="submit" class="btn btn-success" {% if payout_count != rounds|length %}disabled{% endif %}>
-                Request participant confirmation
+                Ask members to review the records
             </button>
         </form>
     </div>
@@ -256,7 +252,7 @@
     {% if batch.status == "disputed" %}
         <a href="{% url 'groups:resolve_historical_import_disputes' group.id cycle.id %}">Resolve participant disputes</a>
     {% elif batch.status == "ready" %}
-        Return to the cycle dashboard to activate the remaining rounds.
+        Go back to the cycle page to start the remaining rounds.
     {% endif %}
 </div>
 {% endif %}
