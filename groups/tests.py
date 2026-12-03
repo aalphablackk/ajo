@@ -6160,6 +6160,85 @@ class ExistingAjoStartTrackingTests(GroupTestBase):
         )
 
 
+class ExistingAjoParticipantRemovalTests(GroupTestBase):
+
+    def setUp(self):
+        super().setUp()
+        self.cycle.onboarding_type = AjoCycle.OnboardingType.EXISTING
+        self.cycle.status = AjoCycle.Status.SETUP
+        self.cycle.save(update_fields=["onboarding_type", "status"])
+
+        self.member_membership.status = GroupMembership.Status.APPROVED
+        self.member_membership.reviewed_by = self.owner
+        self.member_membership.reviewed_at = timezone.now()
+        self.member_membership.save(update_fields=[
+            "status", "reviewed_by", "reviewed_at",
+        ])
+
+        self.participant = CycleParticipant.objects.create(
+            cycle=self.cycle,
+            membership=self.member_membership,
+            status=CycleParticipant.Status.ACTIVE,
+            payout_position=2,
+        )
+        self.owner_participant = self.cycle.participants.get(
+            membership=self.owner_membership
+        )
+        self.owner_participant.payout_position = 1
+        self.owner_participant.save(update_fields=["payout_position"])
+
+        self.url = reverse(
+            "groups:remove_existing_ajo_participant",
+            args=[self.group.id, self.cycle.id, self.participant.id],
+        )
+
+    def test_owner_can_remove_participant_without_removing_group_membership(self):
+        response = self.client.post(self.url)
+
+        self.assertEqual(response.status_code, 302)
+        self.participant.refresh_from_db()
+        self.member_membership.refresh_from_db()
+        self.cycle.refresh_from_db()
+
+        self.assertEqual(
+            self.participant.status,
+            CycleParticipant.Status.WITHDRAWN,
+        )
+        self.assertIsNone(self.participant.payout_position)
+        self.assertEqual(
+            self.member_membership.status,
+            GroupMembership.Status.APPROVED,
+        )
+        self.assertEqual(self.cycle.status, AjoCycle.Status.SETUP)
+        self.assertIsNone(self.owner_participant.__class__.objects.get(
+            pk=self.owner_participant.pk
+        ).payout_position)
+
+    def test_participant_cannot_be_removed_after_rotation_is_confirmed(self):
+        self.cycle.status = AjoCycle.Status.READY
+        self.cycle.rotation_confirmed_at = timezone.now()
+        self.cycle.rotation_confirmed_by = self.owner
+        self.cycle.save(update_fields=[
+            "status", "rotation_confirmed_at", "rotation_confirmed_by",
+        ])
+
+        response = self.client.post(self.url)
+
+        self.assertEqual(response.status_code, 302)
+        self.participant.refresh_from_db()
+        self.assertEqual(self.participant.status, CycleParticipant.Status.ACTIVE)
+        self.assertEqual(self.participant.payout_position, 2)
+
+    def test_non_owner_cannot_remove_cycle_participant(self):
+        self.client.force_login(self.member)
+
+        response = self.client.post(self.url)
+
+        self.assertEqual(response.status_code, 404)
+        self.participant.refresh_from_db()
+        self.assertEqual(self.participant.status, CycleParticipant.Status.ACTIVE)
+
+
 class RoundProgressionEndpointTests(ContributionServiceTests):
 
     def test_owner_can_end_active_round_from_cycle_page(self):
