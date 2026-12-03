@@ -50,7 +50,7 @@
         {% else %}
             <div class="border border-warning rounded-3 p-3 mt-3 mb-0 bg-warning-subtle" role="status"><strong>Bank details are still missing.</strong><div class="small">Members need a destination for their contributions. Add it before activating this cycle.</div></div>
         {% endif %}
-    </section>ion>
+    </section>
 
     <div class="activation-layout">
 
@@ -162,42 +162,61 @@
                         <a href="{% url 'groups:manage_historical_import' group.id cycle.id %}">View imported records</a>
                     </div>
                 {% else %}
-                <div class="mb-3">
-                    <p class="small text-muted">{{ form.existing_ajo_mode.help_text }}</p>
-                    {% for choice in form.existing_ajo_mode %}
-                        <div class="form-check mb-2">
-                            {{ choice.tag }}
-                            <label class="form-check-label" for="{{ choice.id_for_label }}">
-                                {{ choice.choice_label }}
-                            </label>
+                <div class="migration-choice-panel">
+                    <div class="migration-choice-card migration-choice-default" id="startTrackingCard">
+                        <span class="migration-choice-icon">↗</span>
+                        <div>
+                            <strong>Start tracking from AjoCircle</strong>
+                            <p>No one has received a payout yet. Leave all boxes clear and the app will start from the first participant.</p>
                         </div>
-                    {% endfor %}
+                        <span class="migration-choice-state" id="startTrackingState">Selected by default</span>
+                    </div>
+
+                    <div class="migration-choice-card" id="basicMigrationCard">
+                        <div class="migration-choice-icon">✓</div>
+                        <div>
+                            <strong>Basic migration — mark members already paid</strong>
+                            <p>Tick each person who has already received a payout. The app will automatically use Basic migration.</p>
+                        </div>
+                        <span class="migration-choice-state" id="basicMigrationState">Not selected</span>
+                    </div>
                 </div>
 
-                <div class="border rounded p-3">
-                    <strong>Basic migration — already paid participants</strong>
-                    <p class="small text-muted">
-                        Choose the members who have already received a payout.
-                        AjoCircle will preserve their positions as completed
-                        historical rounds without inventing contribution or payout amounts.
-                    </p>
-                    {% for participant in form.already_paid_participants %}
-                        <div class="form-check mb-2">
-                            {{ participant.tag }}
-                            <label class="form-check-label" for="{{ participant.id_for_label }}">
-                                {{ participant.choice_label }}
-                            </label>
+                <div class="border rounded-4 p-3 p-md-4 mt-3 migration-participant-picker">
+                    <div class="d-flex justify-content-between align-items-start gap-3 flex-wrap mb-3">
+                        <div>
+                            <strong>Who has already received a payout?</strong>
+                            <p class="small text-muted mb-0">Select only members who have already received their turn.</p>
                         </div>
-                    {% empty %}
-                        <p class="small text-muted mb-0">
-                            Add all members before you finish this setup.
-                        </p>
-                    {% endfor %}
+                        <span class="status-pill status-neutral" id="paidParticipantCount">0 selected</span>
+                    </div>
+
+                    <div class="small text-muted mb-3">
+                        Selected members will be marked as completed past rounds. You do not need to enter old payment amounts or dates.
+                    </div>
+
+                    <div class="migration-participant-list" id="paidParticipantList">
+                        {% for participant in form.already_paid_participants %}
+                            <label class="migration-participant-option" for="{{ participant.id_for_label }}">
+                                {{ participant.tag }}
+                                <span class="migration-participant-check" aria-hidden="true">✓</span>
+                                <span class="migration-participant-name">{{ participant.choice_label }}</span>
+                                <span class="migration-participant-hint">Already paid</span>
+                            </label>
+                        {% empty %}
+                            <p class="small text-muted mb-0">Add the group members to this cycle before choosing who has already been paid.</p>
+                        {% endfor %}
+                    </div>
+
+                    <div class="migration-live-note" id="migrationLiveNote" role="status" aria-live="polite">
+                        No members selected. The app will start tracking from the first payout.
+                    </div>
+
                     {% for error in form.already_paid_participants.errors %}
                         <div class="field-error">{{ error }}</div>
                     {% endfor %}
                 </div>
-                {% endif %}
+                
             </section>
             {% endif %}
 
