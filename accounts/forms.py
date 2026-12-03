@@ -28,9 +28,11 @@ class UserCreationForm(forms.ModelForm):
         except ValueError as exc:
             raise forms.ValidationError(str(exc))
 
-        if phone_number and User.objects.filter(phone_number=phone_number).exclude(
-            pk=getattr(self.instance, "pk", None)
-        ).exists():
+        existing_numbers = User.objects.filter(phone_number=phone_number)
+        if self.instance.pk:
+            existing_numbers = existing_numbers.exclude(pk=self.instance.pk)
+
+        if phone_number and existing_numbers.exists():
             raise forms.ValidationError(
                 "This phone number is already linked to another account."
             )
