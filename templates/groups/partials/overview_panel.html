@@ -1,5 +1,90 @@
 
 {% if is_owner %}
+{% with cycle=latest_cycle %}
+<section class="workspace-section pb-3" aria-label="Group setup progress">
+    <div class="app-card p-3 p-md-4">
+        <div class="d-flex justify-content-between align-items-start flex-wrap gap-2 mb-4">
+            <div>
+                <span class="section-eyebrow">OWNER SETUP GUIDE</span>
+                <h2 class="h5 mb-1">Set up your Ajo step by step</h2>
+                <p class="small text-muted mb-0">Follow the steps from publishing your group to activating its first cycle.</p>
+            </div>
+            {% if cycle and cycle.status == "active" %}
+                <span class="status-pill status-success">Cycle active</span>
+            {% elif cycle and cycle.status == "completed" %}
+                <span class="status-pill status-neutral">Cycle completed</span>
+            {% else %}
+                <span class="status-pill status-info">Setup progress</span>
+            {% endif %}
+        </div>
+
+        <div class="overflow-auto pb-2">
+            <div class="position-relative d-flex" style="min-width: 840px;">
+                <div class="position-absolute" style="height: 2px; background: var(--bs-border-color); top: 19px; left: 7.14%; right: 7.14%;"></div>
+                <div class="position-absolute bg-success" style="height: 2px; top: 19px; left: 7.14%; width: {% if cycle and cycle.status == 'active' or cycle and cycle.status == 'completed' %}85.72%{% elif cycle and payment_details and cycle.status == 'ready' %}71.43%{% elif cycle and cycle.rotation_confirmed_at %}57.14%{% elif cycle and cycle.active_participant_count >= 2 %}42.86%{% elif approved_member_count >= 2 %}28.57%{% elif group.status != 'draft' %}14.29%{% else %}0%{% endif %};"></div>
+
+                <div class="flex-fill text-center position-relative px-1">
+                    <div class="rounded-circle mx-auto d-flex align-items-center justify-content-center fw-semibold {% if group.status != 'draft' %}bg-success text-white{% else %}bg-primary text-white{% endif %}" style="width: 38px; height: 38px; position: relative; z-index: 1;">{% if group.status != "draft" %}✓{% else %}1{% endif %}</div>
+                    <div class="small fw-semibold mt-3">Publish group</div>
+                    <div class="small text-muted">{% if group.status != "draft" %}Published{% else %}<a href="#groupLaunch">Publish now</a>{% endif %}</div>
+                </div>
+
+                <div class="flex-fill text-center position-relative px-1">
+                    <div class="rounded-circle mx-auto d-flex align-items-center justify-content-center fw-semibold {% if approved_member_count >= 2 %}bg-success text-white{% else %}bg-light text-body border{% endif %}" style="width: 38px; height: 38px; position: relative; z-index: 1;">{% if approved_member_count >= 2 %}✓{% else %}2{% endif %}</div>
+                    <div class="small fw-semibold mt-3">Add members</div>
+                    <div class="small text-muted">{% if approved_member_count >= 2 %}{{ approved_member_count }} approved{% else %}<a href="?tab=members">Manage members</a>{% endif %}</div>
+                </div>
+
+                <div class="flex-fill text-center position-relative px-1">
+                    <div class="rounded-circle mx-auto d-flex align-items-center justify-content-center fw-semibold {% if cycle and cycle.active_participant_count >= 2 %}bg-success text-white{% else %}bg-light text-body border{% endif %}" style="width: 38px; height: 38px; position: relative; z-index: 1;">{% if cycle and cycle.active_participant_count >= 2 %}✓{% else %}3{% endif %}</div>
+                    <div class="small fw-semibold mt-3">Add participants</div>
+                    <div class="small text-muted">
+                        {% if cycle and cycle.active_participant_count >= 2 %}{{ cycle.active_participant_count }} added
+                        {% elif cycle and cycle.onboarding_type == "existing" %}<a href="{% url 'groups:manage_existing_ajo_participants' group.id cycle.id %}">Add participants</a>
+                        {% elif cycle %}<a href="{% url 'groups:manage_rotation' group.id cycle.id %}">Manage cycle</a>
+                        {% else %}<a href="{% url 'groups:create_cycle' group.id %}">Create a cycle</a>{% endif %}
+                    </div>
+                </div>
+
+                <div class="flex-fill text-center position-relative px-1">
+                    <div class="rounded-circle mx-auto d-flex align-items-center justify-content-center fw-semibold {% if cycle and cycle.rotation_confirmed_at %}bg-success text-white{% else %}bg-light text-body border{% endif %}" style="width: 38px; height: 38px; position: relative; z-index: 1;">{% if cycle and cycle.rotation_confirmed_at %}✓{% else %}4{% endif %}</div>
+                    <div class="small fw-semibold mt-3">Sort payout order</div>
+                    <div class="small text-muted">{% if cycle and cycle.rotation_confirmed_at %}Confirmed{% elif cycle %}<a href="{% url 'groups:manage_rotation' group.id cycle.id %}">Arrange order</a>{% else %}After participants{% endif %}</div>
+                </div>
+
+                <div class="flex-fill text-center position-relative px-1">
+                    <div class="rounded-circle mx-auto d-flex align-items-center justify-content-center fw-semibold {% if cycle and cycle.start_date or cycle and cycle.status == 'active' or cycle and cycle.status == 'completed' %}bg-success text-white{% elif cycle and cycle.status == 'ready' %}bg-primary text-white{% else %}bg-light text-body border{% endif %}" style="width: 38px; height: 38px; position: relative; z-index: 1;">{% if cycle and cycle.start_date or cycle and cycle.status == 'active' or cycle and cycle.status == 'completed' %}✓{% else %}5{% endif %}</div>
+                    <div class="small fw-semibold mt-3">Set schedule</div>
+                    <div class="small text-muted">{% if cycle and cycle.status == "ready" %}<a href="{% url 'groups:activate_cycle' group.id cycle.id %}">Choose first date</a>{% elif cycle and cycle.start_date %}{{ cycle.start_date|date:"M d, Y" }}{% elif cycle %}After order{% else %}After cycle{% endif %}</div>
+                </div>
+
+                <div class="flex-fill text-center position-relative px-1">
+                    <div class="rounded-circle mx-auto d-flex align-items-center justify-content-center fw-semibold {% if payment_details %}bg-success text-white{% else %}bg-light text-body border{% endif %}" style="width: 38px; height: 38px; position: relative; z-index: 1;">{% if payment_details %}✓{% else %}6{% endif %}</div>
+                    <div class="small fw-semibold mt-3">Add bank details</div>
+                    <div class="small text-muted">{% if payment_details %}Added{% else %}<a href="?tab=settings">Add account</a>{% endif %}</div>
+                </div>
+
+                <div class="flex-fill text-center position-relative px-1">
+                    <div class="rounded-circle mx-auto d-flex align-items-center justify-content-center fw-semibold {% if cycle and cycle.status == 'active' or cycle and cycle.status == 'completed' %}bg-success text-white{% elif cycle and cycle.status == 'ready' and payment_details %}bg-primary text-white{% else %}bg-light text-body border{% endif %}" style="width: 38px; height: 38px; position: relative; z-index: 1;">{% if cycle and cycle.status == "active" or cycle and cycle.status == "completed" %}✓{% else %}7{% endif %}</div>
+                    <div class="small fw-semibold mt-3">Activate cycle</div>
+                    <div class="small text-muted">{% if cycle and cycle.status == "active" %}Live{% elif cycle and cycle.status == "completed" %}Finished{% elif cycle and cycle.status == "ready" and payment_details %}<a href="{% url 'groups:activate_cycle' group.id cycle.id %}">Activate now</a>{% else %}Final step{% endif %}</div>
+                </div>
+            </div>
+        </div>
+
+        {% if not cycle %}
+            <div class="small text-muted mt-2">You can create your first cycle after publishing your group and approving its members.</div>
+        {% elif cycle.status == "draft" or cycle.status == "setup" %}
+            <div class="small text-muted mt-2">Current cycle: <strong>Cycle {{ cycle.cycle_number }}</strong>. Add the participants and confirm their payout order before setting the schedule.</div>
+        {% elif cycle.status == "ready" and not payment_details %}
+            <div class="small text-muted mt-2">Your payout order is ready. Add the group's bank details before activation.</div>
+        {% endif %}
+    </div>
+</section>
+{% endwith %}
+{% endif %}
+
+{% if is_owner %}
 <section class="workspace-section">
     <div class="workspace-section-heading">
         <div>
