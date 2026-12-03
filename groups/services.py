@@ -37,6 +37,7 @@ def create_historical_import_batch(
     actor,
     total_completed_rounds,
     notes="",
+    migration_mode=HistoricalImportBatch.MigrationMode.DETAILED,
 ):
     """
     Create a historical import batch for an existing Ajo cycle.
@@ -95,6 +96,9 @@ def create_historical_import_batch(
             "Completed rounds cannot be negative."
         )
 
+    if migration_mode not in HistoricalImportBatch.MigrationMode.values:
+        raise ValidationError("Choose a valid historical migration mode.")
+
     active_participants = CycleParticipant.objects.filter(
         cycle=cycle,
         status=CycleParticipant.Status.ACTIVE,
@@ -127,6 +131,7 @@ def create_historical_import_batch(
         cycle=cycle,
         created_by=actor,
         total_completed_rounds=total_completed_rounds,
+        migration_mode=migration_mode,
         notes=notes.strip(),
     )
 
@@ -984,9 +989,14 @@ def finalize_historical_import(
             "This Ajo cycle has already started or cannot be activated."
         )
 
-    if batch.status != HistoricalImportBatch.Status.READY:
+    if batch.migration_mode == HistoricalImportBatch.MigrationMode.DETAILED:
+        if batch.status != HistoricalImportBatch.Status.READY:
+            raise ValidationError(
+                "All detailed historical records must be confirmed before activation."
+            )
+    elif batch.status != HistoricalImportBatch.Status.DRAFT:
         raise ValidationError(
-            "All historical records must be confirmed before activation."
+            "The basic migration is no longer editable."
         )
 
     if (
@@ -1071,32 +1081,49 @@ def finalize_historical_import(
                 "Historical rounds must preserve the participant's original payout position."
             )
 
-        if not HistoricalPayout.objects.filter(
-            batch=batch,
-            ajo_round=historical_round,
-        ).exists():
+        if (
+            batch.migration_mode == HistoricalImportBatch.MigrationMode.DETAILED
+            and not HistoricalPayout.objects.filter(
+                batch=batch,
+                ajo_round=historical_round,
+            ).exists()
+        ):
             raise ValidationError(
                 "Every participant marked as already paid must have a historical payout record."
             )
 
-    reviews = list(
-        HistoricalRecordReview.objects
-        .select_for_update()
-        .filter(batch=batch)
-    )
-
-    if len(reviews) != participant_count:
-        raise ValidationError(
-            "Every active participant must have a historical review."
+    if batch.migration_mode == HistoricalImportBatch.MigrationMode.DETAILED:
+        reviews = list(
+            HistoricalRecordReview.objects
+            .select_for_update()
+            .filter(batch=batch)
         )
 
-    if any(
-        review.status != HistoricalRecordReview.Status.CONFIRMED
-        for review in reviews
-    ):
-        raise ValidationError(
-            "Every participant must confirm their historical records before activation."
-        )
+        if len(reviews) != participant_count:
+            raise ValidationError(
+                "Every active participant must have a historical review."
+            )
+
+        if any(
+            review.status != HistoricalRecordReview.Status.CONFIRMED
+            for review in reviews
+        ):
+            raise ValidationError(
+                "Every participant must confirm their historical records before activation."
+            )
+    else:
+        if HistoricalContribution.objects.filter(batch=batch).exists():
+            raise ValidationError(
+                "Basic migration cannot contain detailed contribution records."
+            )
+        if HistoricalPayout.objects.filter(batch=batch).exists():
+            raise ValidationError(
+                "Basic migration cannot contain detailed payout records."
+            )
+        if HistoricalRecordReview.objects.filter(batch=batch).exists():
+            raise ValidationError(
+                "Basic migration does not use detailed member reviews."
+            )
 
     paid_participant_ids = {
         item.participant_id for item in historical_rounds
