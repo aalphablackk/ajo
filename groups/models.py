@@ -864,6 +864,16 @@ class GroupNotification(models.Model):
             "cycle_activated",
             "Cycle activated",
         )
+
+        ROUND_ACTIVATED = (
+            "round_activated",
+            "Payout round activated",
+        )
+
+        CYCLE_COMPLETED = (
+            "cycle_completed",
+            "Ajo cycle completed",
+        )
         CONTRIBUTION_SUBMITTED = (
             "contribution_submitted",
             "New contribution submitted",
