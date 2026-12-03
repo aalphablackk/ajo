@@ -428,6 +428,12 @@
                                    class="btn btn-outline-secondary btn-sm ms-2">
                                     Continue historical import
                                 </a>
+                                {% if cycle.historical_import.status == "disputed" %}
+                                    <a href="{% url 'groups:resolve_historical_import_disputes' group.id cycle.id %}"
+                                       class="btn btn-outline-danger btn-sm ms-2">
+                                        Resolve disputes
+                                    </a>
+                                {% endif %}
                             {% else %}
                                 <a href="{% url 'groups:activate_cycle' group.id cycle.id %}"
                                    class="btn btn-brand btn-sm ms-2">
