@@ -120,6 +120,36 @@
 
                     {% endfor %}
 
+                    {% if cycle.rounds.all %}
+                        <hr>
+                        <h6>Round timeline</h6>
+                        {% for round in cycle.rounds.all %}
+                            <div class="d-flex justify-content-between align-items-center border-bottom py-2 flex-wrap gap-2">
+                                <div>
+                                    <strong>Round {{ round.round_number }}</strong>
+                                    <div class="small text-muted">
+                                        {{ round.participant.membership.user.full_name|default:round.participant.membership.user.email }}
+                                        {% if round.scheduled_date %} · {{ round.scheduled_date|date:"M d, Y" }}{% endif %}
+                                    </div>
+                                    <div class="small text-muted">
+                                        {% if round.record_source == "historical" %}Imported historical record{% else %}Managed by AjoCircle{% endif %}
+                                    </div>
+                                </div>
+                                <span class="badge bg-secondary">{{ round.get_status_display }}</span>
+                            </div>
+                        {% endfor %}
+                    {% endif %}
+
+                    {% if membership.role == "owner" and cycle.status == "active" %}
+                        <form method="post"
+                              action="{% url 'groups:end_cycle_round' group.id cycle.id %}"
+                              class="mt-3"
+                              onsubmit="return confirm('End the active round and activate the next scheduled round?');">
+                            {% csrf_token %}
+                            <button type="submit" class="btn btn-warning btn-sm">End active round</button>
+                        </form>
+                    {% endif %}
+
                     {% if membership.role == "owner" %}
 
     <div class="mt-3">
