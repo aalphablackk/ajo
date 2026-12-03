@@ -1,6 +1,7 @@
 
 from django.contrib import admin
 from django.contrib.auth.admin import UserAdmin as BaseUserAdmin
+from django.utils.html import format_html
 
 from .forms import UserCreationForm, UserChangeForm
 from .models import User
@@ -23,6 +24,10 @@ class UserAdmin(BaseUserAdmin):
         "date_joined",
     )
 
+    list_per_page = 50
+    date_hierarchy = "date_joined"
+    list_select_related = ()
+
     list_filter = (
         "is_active",
         "is_staff",
@@ -32,7 +37,7 @@ class UserAdmin(BaseUserAdmin):
 
     search_fields = ("email", "full_name", "phone_number")
     ordering = ("-date_joined",)
-
+    list_display_links = ("email",)
     readonly_fields = (
         "last_login",
         "date_joined",
