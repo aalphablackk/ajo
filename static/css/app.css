@@ -6353,3 +6353,24 @@ body {
         font-size: .62rem;
     }
 }
+
+
+.sidebar-profile-avatar {
+    display: inline-flex;
+    width: 28px;
+    height: 28px;
+    flex: 0 0 28px;
+    overflow: hidden;
+    align-items: center;
+    justify-content: center;
+    border-radius: 50%;
+    color: var(--ajo-primary);
+    background: var(--ajo-primary-soft);
+    font-size: .72rem;
+    font-weight: 800;
+}
+.sidebar-profile-avatar img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
