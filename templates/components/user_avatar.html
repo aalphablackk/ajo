@@ -1,0 +1,7 @@
+<span class="{{ avatar_class|default:'profile-avatar' }}{% if not avatar_user.profile_picture %} profile-avatar-fallback{% endif %}">
+    {% if avatar_user.profile_picture %}
+        <img src="{{ avatar_user.profile_picture.url }}" alt="" loading="lazy">
+    {% else %}
+        {{ avatar_user.full_name|default:avatar_user.email|first|upper }}
+    {% endif %}
+</span>
