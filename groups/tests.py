@@ -6085,3 +6085,62 @@ class RoundProgressionNotificationTests(ContributionServiceTests):
             notification_type=GroupNotification.NotificationType.CYCLE_COMPLETED,
         )
         self.assertEqual(notifications.count(), 2)
+
+
+class ExistingAjoStartTrackingTests(NewCycleActivationTests):
+
+    def test_existing_ajo_can_start_tracking_without_historical_import(self):
+        self.cycle.onboarding_type = AjoCycle.OnboardingType.EXISTING
+        self.cycle.save(update_fields=["onboarding_type"])
+
+        rounds = self.activate(allow_existing=True)
+
+        self.cycle.refresh_from_db()
+        self.assertEqual(self.cycle.status, AjoCycle.Status.ACTIVE)
+        self.assertEqual(len(rounds), 2)
+        self.assertFalse(
+            hasattr(self.cycle, "historical_import")
+        )
+        self.assertTrue(
+            all(
+                item.record_source == AjoRound.RecordSource.PLATFORM
+                for item in rounds
+            )
+        )
+
+
+class RoundProgressionEndpointTests(ContributionServiceTests):
+
+    def test_owner_can_end_active_round_from_cycle_page(self):
+        next_round = AjoRound.objects.create(
+            cycle=self.cycle,
+            round_number=2,
+            participant=self.member_participant,
+            scheduled_date=timezone.localdate(),
+            status=AjoRound.Status.UPCOMING,
+        )
+        url = reverse(
+            "groups:end_cycle_round",
+            args=[self.group.id, self.cycle.id],
+        )
+
+        response = self.client.post(url)
+
+        self.assertEqual(response.status_code, 302)
+        self.ajo_round.refresh_from_db()
+        next_round.refresh_from_db()
+        self.assertEqual(self.ajo_round.status, AjoRound.Status.COMPLETED)
+        self.assertEqual(next_round.status, AjoRound.Status.ACTIVE)
+
+    def test_non_owner_cannot_end_active_round(self):
+        url = reverse(
+            "groups:end_cycle_round",
+            args=[self.group.id, self.cycle.id],
+        )
+        self.client.force_login(self.member)
+
+        response = self.client.post(url)
+
+        self.assertEqual(response.status_code, 404)
+        self.ajo_round.refresh_from_db()
+        self.assertEqual(self.ajo_round.status, AjoRound.Status.ACTIVE)
