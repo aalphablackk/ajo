@@ -75,7 +75,7 @@ from django.http import JsonResponse, Http404, FileResponse
 @login_required
 @require_POST
 def leave_group(request, group_id):
-    """Allow a member to leave only when no cycle is ready or in progress."""
+    """Allow a member to leave while no cycle is active or paused."""
     with transaction.atomic():
         group = get_object_or_404(AjoGroup.objects.select_for_update(), pk=group_id)
         membership = get_object_or_404(
@@ -94,7 +94,7 @@ def leave_group(request, group_id):
         if locked_cycles.exists():
             messages.error(
                 request,
-                "You cannot leave while a cycle is ready to start or in progress.",
+                "You cannot leave while a cycle is active or paused.",
             )
             return redirect("groups:group_workspace", group_id=group.id)
 
