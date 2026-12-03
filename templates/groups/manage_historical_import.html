@@ -82,7 +82,7 @@
                 <p class="mb-1">Date: {{ item.payout.payout_date|date:"M d, Y" }}</p>
                 {% if item.payout.reference %}<p class="mb-0">Reference: {{ item.payout.reference }}</p>{% endif %}
             </div>
-        {% else %}
+        {% elif batch.status == "draft" %}
             <h6>Record actual payout</h6>
             <form method="post" class="border rounded p-3 mb-4">
                 {% csrf_token %}
@@ -123,6 +123,7 @@
             <p class="small text-muted">No contribution entries recorded for this round yet.</p>
         {% endfor %}
 
+        {% if batch.status == "draft" %}
         <details class="mt-3">
             <summary class="btn btn-light btn-sm">Add a historical contribution</summary>
             <form method="post" class="border rounded p-3 mt-3">
@@ -154,10 +155,12 @@
                 <button type="submit" class="btn btn-outline-primary mt-3">Save contribution</button>
             </form>
         </details>
+        {% endif %}
     </div>
 </div>
 {% endfor %}
 
+{% if batch.status == "draft" %}
 <div class="card border-0 shadow-sm">
     <div class="card-body">
         <h5>Submit records for member review</h5>
@@ -175,5 +178,15 @@
         </form>
     </div>
 </div>
+{% else %}
+<div class="alert alert-info">
+    This import is currently {{ batch.get_status_display|lower }}.
+    {% if batch.status == "disputed" %}
+        <a href="{% url 'groups:resolve_historical_import_disputes' group.id cycle.id %}">Resolve participant disputes</a>
+    {% elif batch.status == "ready" %}
+        Return to the cycle dashboard to activate the remaining rounds.
+    {% endif %}
+</div>
+{% endif %}
 {% endif %}
 {% endblock %}
