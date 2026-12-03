@@ -18,6 +18,7 @@ from .forms import (
     HistoricalImportSetupForm,
     HistoricalPayoutForm,
     HistoricalReviewForm,
+    HistoricalContributionForm,
 )
 
 from .models import (
@@ -44,6 +45,7 @@ from .services import (
     create_historical_rounds,
     finalize_historical_import,
     record_historical_payout,
+    create_historical_contribution,
     request_historical_record_review,
     submit_historical_record_review,
     update_group_payment_details,
@@ -2393,6 +2395,27 @@ def manage_historical_import(request, group_id, cycle_id):
                     messages.success(request, "Historical payout details saved.")
                     return redirect("groups:manage_historical_import", group_id=group.id, cycle_id=cycle.id)
 
+        elif action == "record_contribution" and batch:
+            round_id = request.POST.get("round_id")
+            contribution_form = HistoricalContributionForm(
+                request.POST,
+                cycle=cycle,
+            )
+            if contribution_form.is_valid():
+                try:
+                    create_historical_contribution(
+                        batch_id=batch.id,
+                        round_id=round_id,
+                        actor=request.user,
+                        **contribution_form.cleaned_data,
+                    )
+                except ValidationError as exc:
+                    for error in exc.messages:
+                        contribution_form.add_error(None, error)
+                else:
+                    messages.success(request, "Historical contribution saved.")
+                    return redirect("groups:manage_historical_import", group_id=group.id, cycle_id=cycle.id)
+
         elif action == "request_review" and batch:
             completed_rounds = batch.cycle.rounds.filter(
                 record_source=AjoRound.RecordSource.HISTORICAL,
@@ -2429,6 +2452,10 @@ def manage_historical_import(request, group_id, cycle_id):
                 "round": ajo_round,
                 "payout": batch.payouts.filter(ajo_round=ajo_round).first(),
                 "form": HistoricalPayoutForm(),
+                "contribution_form": HistoricalContributionForm(cycle=cycle),
+                "contributions": batch.contributions.filter(
+                    ajo_round=ajo_round
+                ).select_related("participant__membership__user"),
             })
 
     return render(
