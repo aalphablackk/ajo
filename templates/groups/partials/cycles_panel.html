@@ -317,6 +317,68 @@
 
                 {% endif %}
 
+                {% if cycle.rounds.all %}
+                    <section class="mt-4" aria-label="Round timeline">
+                        <div class="section-card-heading">
+                            <div>
+                                <h2>Round timeline</h2>
+                                <p>Completed history and upcoming payouts for this cycle.</p>
+                            </div>
+                            <span class="status-pill status-info">
+                                {{ cycle.rounds.all|length }} rounds
+                            </span>
+                        </div>
+
+                        <div class="list-group list-group-flush">
+                            {% for round in cycle.rounds.all %}
+                                <div class="list-group-item px-0 py-3">
+                                    <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
+                                        <div>
+                                            <strong>Round {{ round.round_number }}</strong>
+                                            <div class="small text-muted">
+                                                {{ round.participant.membership.user.full_name|default:round.participant.membership.user.email }}
+                                                {% if round.scheduled_date %}
+                                                    · {{ round.scheduled_date|date:"M d, Y" }}
+                                                {% endif %}
+                                            </div>
+                                            <div class="small text-muted">
+                                                {% if round.record_source == "historical" %}
+                                                    Imported existing Ajo record
+                                                {% else %}
+                                                    Managed by AjoCircle
+                                                {% endif %}
+                                            </div>
+                                        </div>
+                                        <span class="status-pill
+                                            {% if round.status == 'active' %}status-success
+                                            {% elif round.status == 'completed' %}status-neutral
+                                            {% else %}status-info{% endif %}">
+                                            {{ round.get_status_display }}
+                                        </span>
+                                    </div>
+                                </div>
+                            {% endfor %}
+                        </div>
+                    </section>
+                {% endif %}
+
+                {% if is_owner and cycle.status == "active" %}
+                    <div class="mt-3">
+                        <form method="POST"
+                              action="{% url 'groups:end_cycle_round' group.id cycle.id %}"
+                              onsubmit="return confirm('End the active round and move to the next scheduled round?');">
+                            {% csrf_token %}
+                            <button type="submit" class="btn btn-warning btn-sm">
+                                End active round
+                            </button>
+                        </form>
+                        <p class="small text-muted mt-2 mb-0">
+                            This closes the current round and activates the next scheduled round.
+                            Outstanding contributions remain trackable when the round is ended.
+                        </p>
+                    </div>
+                {% endif %}
+
                 {% comment %} {# ====================================================
                    CYCLE ACTIONS
                    ==================================================== #} {% endcomment %}
