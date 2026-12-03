@@ -6284,6 +6284,39 @@ class ExistingAjoParticipantRemovalTests(GroupTestBase):
         self.assertEqual(self.participant.status, CycleParticipant.Status.ACTIVE)
 
 
+    def test_owner_can_add_back_a_withdrawn_participant(self):
+        self.client.post(self.url)
+        self.participant.refresh_from_db()
+        self.assertEqual(
+            self.participant.status,
+            CycleParticipant.Status.WITHDRAWN,
+        )
+
+        add_url = reverse(
+            "groups:manage_existing_ajo_participants",
+            args=[self.group.id, self.cycle.id],
+        )
+        response = self.client.post(
+            add_url,
+            {"participants": [self.member_membership.id]},
+        )
+
+        self.assertEqual(response.status_code, 302)
+        self.participant.refresh_from_db()
+        self.assertEqual(
+            self.participant.status,
+            CycleParticipant.Status.ACTIVE,
+        )
+        self.assertIsNone(self.participant.payout_position)
+        self.assertEqual(
+            CycleParticipant.objects.filter(
+                cycle=self.cycle,
+                membership=self.member_membership,
+            ).count(),
+            1,
+        )
+
+
 class RoundProgressionEndpointTests(ContributionServiceTests):
 
     def test_owner_can_end_active_round_from_cycle_page(self):
