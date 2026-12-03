@@ -35,6 +35,7 @@ from .models import (
 from django.db.models.deletion import ProtectedError
 from .services import (
     activate_new_cycle,
+    advance_round,
     update_group_payment_details,
     create_group_notification,
     notify_cycle_participants,
@@ -2402,6 +2403,51 @@ def activate_cycle(request, group_id, cycle_id):
             "participants": participants,
         },
     )
+
+
+@login_required
+@require_POST
+def end_cycle_round(request, group_id, cycle_id):
+    """
+    Let the group owner close the active platform round and activate
+    the next scheduled round.
+    """
+    group = get_object_or_404(
+        AjoGroup,
+        pk=group_id,
+        owner=request.user,
+    )
+    cycle = get_object_or_404(
+        AjoCycle,
+        pk=cycle_id,
+        group=group,
+    )
+
+    try:
+        next_round = advance_round(
+            cycle_id=cycle.id,
+            actor=request.user,
+        )
+    except ValidationError as exc:
+        for error in exc.messages:
+            messages.error(request, error)
+    else:
+        if next_round:
+            messages.success(
+                request,
+                f"Round {next_round.round_number} is now active.",
+            )
+        else:
+            messages.success(
+                request,
+                f"Cycle {cycle.cycle_number} has been completed.",
+            )
+
+    return redirect(
+        "groups:cycle_overview",
+        group_id=group.id,
+    )
+
 
 @login_required
 def notification_list(request):
