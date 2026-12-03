@@ -2383,6 +2383,7 @@ def manage_historical_import(request, group_id, cycle_id):
                             paid_participant_ids=[participant.id for participant in paid],
                         )
                 except ValidationError as exc:
+                    batch = None
                     for error in exc.messages:
                         form.add_error(None, error)
                 else:
