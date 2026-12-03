@@ -53,15 +53,52 @@
         <h5 class="mb-3">Current Participants</h5>
 
         {% for participant in existing_participants %}
-            <div class="d-flex justify-content-between align-items-center border-bottom py-2">
+            <div class="d-flex justify-content-between align-items-center border-bottom py-3 gap-3">
                 <div>
-                    <strong>{{ participant.membership.user.full_name }}</strong>
+                    <strong>{{ participant.membership.user.full_name|default:participant.membership.user.email }}</strong>
                     <div class="small text-muted">
                         {{ participant.membership.user.email }}
                     </div>
                 </div>
 
-                <span class="badge bg-success">Added</span>
+                <div class="d-flex align-items-center gap-2">
+                    <span class="badge bg-success">Added</span>
+                    {% if participant.membership.role != "owner" %}
+                        <button type="button"
+                                class="btn btn-outline-danger btn-sm"
+                                data-bs-toggle="modal"
+                                data-bs-target="#removeCycleParticipant{{ participant.id }}">
+                            Remove
+                        </button>
+                        <div class="modal fade"
+                             id="removeCycleParticipant{{ participant.id }}"
+                             tabindex="-1"
+                             aria-labelledby="removeCycleParticipantLabel{{ participant.id }}"
+                             aria-hidden="true">
+                            <div class="modal-dialog modal-dialog-centered">
+                                <div class="modal-content">
+                                    <div class="modal-header">
+                                        <h2 class="modal-title fs-5" id="removeCycleParticipantLabel{{ participant.id }}">
+                                            Remove participant?
+                                        </h2>
+                                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                                    </div>
+                                    <div class="modal-body">
+                                        <p>Remove <strong>{{ participant.membership.user.full_name|default:participant.membership.user.email }}</strong> from this cycle?</p>
+                                        <p class="small text-muted mb-0">They will remain an approved member of the group. The payout order will be reset and must be arranged again. This action is only available before the rotation is confirmed.</p>
+                                    </div>
+                                    <div class="modal-footer">
+                                        <button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancel</button>
+                                        <form method="post" action="{% url 'groups:remove_existing_ajo_participant' group.id cycle.id participant.id %}">
+                                            {% csrf_token %}
+                                            <button type="submit" class="btn btn-danger">Remove from cycle</button>
+                                        </form>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    {% endif %}
+                </div>
             </div>
         {% empty %}
             <p class="text-muted mb-0">
