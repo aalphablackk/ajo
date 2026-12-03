@@ -22,6 +22,7 @@ urlpatterns = [
     path("<int:group_id>/members/<int:membership_id>/reject/",views.reject_member,name="reject_member"),
     path("<int:group_id>/members/<int:membership_id>/remove/",views.remove_member,name="remove_member"),
     path("<int:group_id>/members/<int:membership_id>/readd/",views.readd_member,name="readd_member"),
+    path("<int:group_id>/leave/",views.leave_group,name="leave_group"),
     path("<int:group_id>/cycles/<int:cycle_id>/rotation/",views.manage_rotation,name="manage_rotation"),
     path("<int:group_id>/cycles/<int:cycle_id>/rotation/random/",views.generate_random_rotation,name="generate_random_rotation"),
     path("<int:group_id>/cycles/<int:cycle_id>/rotation/confirm/",views.confirm_rotation,name="confirm_rotation"),
