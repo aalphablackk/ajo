@@ -2403,11 +2403,14 @@ def manage_historical_import(request, group_id, cycle_id):
             )
             if contribution_form.is_valid():
                 try:
+                    contribution_data = contribution_form.cleaned_data.copy()
+                    participant = contribution_data.pop("participant")
                     create_historical_contribution(
                         batch_id=batch.id,
                         round_id=round_id,
+                        participant_id=participant.id,
                         actor=request.user,
-                        **contribution_form.cleaned_data,
+                        **contribution_data,
                     )
                 except ValidationError as exc:
                     for error in exc.messages:
