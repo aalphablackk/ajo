@@ -105,6 +105,7 @@
                                         {{ forloop.counter }}
                                     </span>
 
+                                    {% include "components/user_avatar.html" with avatar_user=participant.membership.user avatar_class="member-avatar" %}
                                     <div>
                                         <div class="fw-semibold">
                                             {{ participant.membership.user.full_name }}
