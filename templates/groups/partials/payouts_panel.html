@@ -135,6 +135,7 @@
                                         <button type="button" class="btn btn-light" data-bs-dismiss="modal">Keep round open</button>
                                         <form method="post" action="{% url 'groups:end_cycle_round' group.id item.round.cycle.id %}">
                                             {% csrf_token %}
+                                            <input type="hidden" name="return_to" value="payouts">
                                             <button type="submit" class="btn btn-warning">Confirm and end round</button>
                                         </form>
                                     </div>
