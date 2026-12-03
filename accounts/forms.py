@@ -162,3 +162,51 @@ class RegistrationForm(forms.ModelForm):
             user.save()
 
         return user
+
+
+class ProfileEditForm(forms.ModelForm):
+    phone_number = forms.CharField(
+        label="Phone number",
+        required=True,
+        max_length=20,
+        help_text="Use a number you can be reached on, for example 08012345678.",
+        widget=forms.TextInput(attrs={
+            "class": "form-control",
+            "placeholder": "08012345678",
+            "autocomplete": "tel",
+        }),
+    )
+
+    class Meta:
+        model = User
+        fields = ("full_name", "phone_number", "profile_picture")
+        widgets = {
+            "full_name": forms.TextInput(attrs={
+                "class": "form-control",
+                "autocomplete": "name",
+            }),
+            "profile_picture": forms.ClearableFileInput(attrs={
+                "class": "form-control",
+                "accept": "image/jpeg,image/png,image/webp",
+            }),
+        }
+
+    def clean_phone_number(self):
+        value = self.cleaned_data.get("phone_number")
+        try:
+            value = normalize_phone_number(value)
+        except ValueError as exc:
+            raise forms.ValidationError(str(exc))
+
+        if User.objects.filter(phone_number=value).exclude(pk=self.instance.pk).exists():
+            raise forms.ValidationError(
+                "This phone number is already linked to another account."
+            )
+        return value
+
+    def clean_profile_picture(self):
+        picture = self.cleaned_data.get("profile_picture")
+        if picture and picture.size > 5 * 1024 * 1024:
+            raise forms.ValidationError("Choose an image smaller than 5 MB.")
+        return picture
+
