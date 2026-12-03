@@ -2343,8 +2343,14 @@ def manage_historical_import(request, group_id, cycle_id):
         onboarding_type=AjoCycle.OnboardingType.EXISTING,
     )
 
-    if cycle.status not in [AjoCycle.Status.DRAFT, AjoCycle.Status.SETUP, AjoCycle.Status.READY]:
-        messages.error(request, "Historical setup is no longer available for this cycle.")
+    if (
+        cycle.status != AjoCycle.Status.READY
+        or not cycle.rotation_confirmed_at
+    ):
+        messages.error(
+            request,
+            "Confirm and lock the payout rotation before importing historical records.",
+        )
         return redirect("groups:cycle_overview", group_id=group.id)
 
     batch = getattr(cycle, "historical_import", None)
