@@ -6087,13 +6087,46 @@ class RoundProgressionNotificationTests(ContributionServiceTests):
         self.assertEqual(notifications.count(), 2)
 
 
-class ExistingAjoStartTrackingTests(NewCycleActivationTests):
+class ExistingAjoStartTrackingTests(GroupTestBase):
+
+    def setUp(self):
+        super().setUp()
+        self.member_membership.status = GroupMembership.Status.APPROVED
+        self.member_membership.reviewed_by = self.owner
+        self.member_membership.reviewed_at = timezone.now()
+        self.member_membership.save()
+
+        self.member_participant = CycleParticipant.objects.create(
+            cycle=self.cycle,
+            membership=self.member_membership,
+            status=CycleParticipant.Status.ACTIVE,
+            payout_position=2,
+        )
+        self.owner_participant = self.cycle.participants.get(
+            membership=self.owner_membership
+        )
+        self.owner_participant.payout_position = 1
+        self.owner_participant.save(update_fields=["payout_position"])
+        self.cycle.status = AjoCycle.Status.READY
+        self.cycle.rotation_confirmed_at = timezone.now()
+        self.cycle.rotation_confirmed_by = self.owner
+        self.cycle.save(update_fields=[
+            "status",
+            "rotation_confirmed_at",
+            "rotation_confirmed_by",
+        ])
+        self.first_payout_date = timezone.localdate() + timedelta(days=1)
 
     def test_existing_ajo_can_start_tracking_without_historical_import(self):
         self.cycle.onboarding_type = AjoCycle.OnboardingType.EXISTING
         self.cycle.save(update_fields=["onboarding_type"])
 
-        rounds = self.activate(allow_existing=True)
+        rounds = activate_new_cycle(
+            cycle_id=self.cycle.id,
+            actor=self.owner,
+            first_payout_date=self.first_payout_date,
+            allow_existing=True,
+        )
 
         self.cycle.refresh_from_db()
         self.assertEqual(self.cycle.status, AjoCycle.Status.ACTIVE)
