@@ -77,11 +77,11 @@ class AjoGroupAdmin(admin.ModelAdmin):
     )
 
     list_filter = (
-        "status",
-        "frequency",
-        "payout_method",
-        "invitation_active",
+        "status", "frequency", "payout_method", "invitation_active", "created_at",
     )
+    date_hierarchy = "created_at"
+    list_per_page = 50
+    list_select_related = ("owner",)
 
     search_fields = (
         "name",
@@ -184,11 +184,10 @@ class GroupMembershipAdmin(admin.ModelAdmin):
         "removed_at",
     )
 
-    list_filter = (
-        "role",
-        "status",
-        "joined_at",
-    )
+    list_filter = ("role", "status", "joined_at", "group")
+    date_hierarchy = "joined_at"
+    list_per_page = 50
+    list_select_related = ("group", "user", "reviewed_by", "removed_by")
 
     search_fields = (
         "group__name",
@@ -229,10 +228,10 @@ class GroupMembershipHistoryAdmin(admin.ModelAdmin):
         "created_at",
     )
 
-    list_filter = (
-        "event_type",
-        "created_at",
-    )
+    list_filter = ("event_type", "created_at")
+    date_hierarchy = "created_at"
+    list_per_page = 50
+    list_select_related = ("membership", "performed_by")
 
     search_fields = (
         "membership__user__email",
@@ -277,12 +276,10 @@ class AjoCycleAdmin(admin.ModelAdmin):
         "created_at",
     )
 
-    list_filter = (
-        "status",
-        "onboarding_type",
-        "frequency",
-        "payout_method",
-    )
+    list_filter = ("status", "onboarding_type", "frequency", "payout_method", "created_at")
+    date_hierarchy = "created_at"
+    list_per_page = 50
+    list_select_related = ("group", "group__owner")
 
     search_fields = (
         "group__name",
@@ -323,11 +320,9 @@ class CycleParticipantAdmin(admin.ModelAdmin):
         "joined_at",
     )
 
-    list_filter = (
-        "status",
-        "cycle__status",
-        "cycle__group",
-    )
+    list_filter = ("status", "cycle__status", "cycle__group")
+    list_per_page = 50
+    list_select_related = ("cycle", "membership", "membership__user", "cycle__group")
 
     search_fields = (
         "membership__user__email",
@@ -368,11 +363,10 @@ class PayoutAdmin(admin.ModelAdmin):
         "recorded_at",
     )
 
-    list_filter = (
-        "status",
-        "payout_date",
-        "recorded_at",
-    )
+    list_filter = ("status", "payout_date", "recorded_at")
+    date_hierarchy = "payout_date"
+    list_per_page = 50
+    list_select_related = ("ajo_round", "recorded_by")
 
     search_fields = (
         "transfer_reference",
@@ -408,10 +402,10 @@ class PayoutReviewEventAdmin(admin.ModelAdmin):
         "created_at",
     )
 
-    list_filter = (
-        "action",
-        "created_at",
-    )
+    list_filter = ("action", "created_at")
+    date_hierarchy = "created_at"
+    list_per_page = 50
+    list_select_related = ("payout", "performed_by")
 
     search_fields = (
         "payout__transfer_reference",
