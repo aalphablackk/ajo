@@ -6390,6 +6390,116 @@ class LeaveGroupTests(GroupTestBase):
         )
 
 
+class MyGroupsAttentionAndNotificationTests(GroupTestBase):
+
+    def setUp(self):
+        super().setUp()
+        self.member_membership.status = GroupMembership.Status.APPROVED
+        self.member_membership.reviewed_by = self.owner
+        self.member_membership.reviewed_at = timezone.now()
+        self.member_membership.save(update_fields=[
+            "status", "reviewed_by", "reviewed_at",
+        ])
+
+    def test_groups_with_unread_notifications_are_prioritized(self):
+        second_group = AjoGroup.objects.create(
+            owner=self.owner,
+            name="Second Ajo Group",
+            contribution_amount=Decimal("5000.00"),
+            frequency=AjoGroup.Frequency.MONTHLY,
+            max_members=5,
+            payout_method=AjoGroup.PayoutMethod.MANUAL,
+            status=AjoGroup.Status.OPEN,
+        )
+        GroupMembership.objects.create(
+            group=second_group,
+            user=self.member,
+            role=GroupMembership.Role.MEMBER,
+            status=GroupMembership.Status.APPROVED,
+        )
+        GroupNotification.objects.create(
+            group=second_group,
+            recipient=self.member,
+            notification_type=GroupNotification.NotificationType.CYCLE_ACTIVATED,
+            title="Cycle activated",
+            message="Your cycle is now active.",
+        )
+        self.client.force_login(self.member)
+
+        response = self.client.get(reverse("groups:my_groups"))
+
+        self.assertEqual(response.status_code, 200)
+        ordered_memberships = list(response.context["memberships"])
+        self.assertEqual(ordered_memberships[0].group, second_group)
+        self.assertEqual(ordered_memberships[0].unread_notification_count, 1)
+
+    def test_member_can_leave_from_my_groups_when_no_cycle_is_ready_or_active(self):
+        self.client.force_login(self.member)
+
+        response = self.client.get(reverse("groups:my_groups"))
+
+        self.assertContains(response, "Leave group")
+        self.assertContains(
+            response,
+            reverse("groups:leave_group", args=[self.group.id]),
+        )
+
+    def test_leave_action_is_not_offered_when_cycle_is_active(self):
+        self.cycle.status = AjoCycle.Status.ACTIVE
+        self.cycle.save(update_fields=["status"])
+        self.client.force_login(self.member)
+
+        response = self.client.get(reverse("groups:my_groups"))
+
+        self.assertNotContains(response, "Leave group")
+        self.assertContains(
+            response,
+            "Leaving is unavailable while a cycle is ready to start or in progress.",
+        )
+
+    def test_notification_redirects_to_relevant_workspace_tab(self):
+        notification = GroupNotification.objects.create(
+            group=self.group,
+            recipient=self.member,
+            notification_type=GroupNotification.NotificationType.CONTRIBUTION_VERIFIED,
+            title="Contribution verified",
+            message="Your contribution was verified.",
+        )
+        self.client.force_login(self.member)
+
+        response = self.client.post(
+            reverse("groups:mark_notification_read", args=[notification.id])
+        )
+
+        expected = (
+            f"{reverse('groups:group_workspace', args=[self.group.id])}"
+            "?tab=contributions"
+        )
+        self.assertRedirects(response, expected)
+        notification.refresh_from_db()
+        self.assertTrue(notification.is_read)
+
+    def test_membership_notification_redirects_owner_to_members_tab(self):
+        notification = GroupNotification.objects.create(
+            group=self.group,
+            recipient=self.owner,
+            notification_type=GroupNotification.NotificationType.MEMBERSHIP_REQUESTED,
+            title="New membership request",
+            message="A member requested to join.",
+        )
+        self.client.force_login(self.owner)
+
+        response = self.client.post(
+            reverse("groups:mark_notification_read", args=[notification.id])
+        )
+
+        expected = (
+            f"{reverse('groups:group_workspace', args=[self.group.id])}"
+            "?tab=members"
+        )
+        self.assertRedirects(response, expected)
+
+
 class RoundProgressionEndpointTests(ContributionServiceTests):
 
     def test_owner_can_end_active_round_from_cycle_page(self):
