@@ -19,6 +19,7 @@ from .forms import (
     HistoricalPayoutForm,
     HistoricalReviewForm,
     HistoricalContributionForm,
+    HistoricalDisputeResolutionForm,
 )
 
 from .models import (
@@ -48,6 +49,7 @@ from .services import (
     create_historical_contribution,
     request_historical_record_review,
     submit_historical_record_review,
+    resolve_historical_record_dispute,
     update_group_payment_details,
     create_group_notification,
     notify_cycle_participants,
@@ -2560,6 +2562,66 @@ def review_historical_import(request, group_id, cycle_id):
             "historical_rounds": batch.cycle.rounds.filter(
                 record_source=AjoRound.RecordSource.HISTORICAL
             ).select_related("participant__membership__user").order_by("round_number"),
+        },
+    )
+
+
+@login_required
+def resolve_historical_import_disputes(request, group_id, cycle_id):
+    group = get_object_or_404(AjoGroup, pk=group_id, owner=request.user)
+    cycle = get_object_or_404(
+        AjoCycle,
+        pk=cycle_id,
+        group=group,
+        onboarding_type=AjoCycle.OnboardingType.EXISTING,
+    )
+    batch = get_object_or_404(
+        HistoricalImportBatch,
+        cycle=cycle,
+        migration_mode=HistoricalImportBatch.MigrationMode.DETAILED,
+        status=HistoricalImportBatch.Status.DISPUTED,
+    )
+
+    if request.method == "POST":
+        review_id = request.POST.get("review_id")
+        form = HistoricalDisputeResolutionForm(request.POST)
+        if form.is_valid():
+            try:
+                review = resolve_historical_record_dispute(
+                    review_id=review_id,
+                    actor=request.user,
+                    resolution_note=form.cleaned_data["resolution_note"],
+                )
+            except ValidationError as exc:
+                for error in exc.messages:
+                    form.add_error(None, error)
+            else:
+                create_group_notification(
+                    group=group,
+                    recipient=review.participant.membership.user,
+                    actor=request.user,
+                    notification_type=GroupNotification.NotificationType.HISTORICAL_REVIEW_REQUESTED,
+                    title="Historical record dispute addressed",
+                    message=f"The owner has addressed your dispute for {group.name}. Please review the records again.",
+                )
+                messages.success(request, "Dispute resolution saved. The participant has been asked to review the records again.")
+                return redirect("groups:resolve_historical_import_disputes", group_id=group.id, cycle_id=cycle.id)
+    else:
+        form = HistoricalDisputeResolutionForm()
+
+    disputed_reviews = batch.member_reviews.filter(
+        status=HistoricalRecordReview.Status.DISPUTED
+    ).select_related("participant__membership__user")
+
+    return render(
+        request,
+        "groups/resolve_historical_import_disputes.html",
+        {
+            "group": group,
+            "cycle": cycle,
+            "batch": batch,
+            "disputed_reviews": disputed_reviews,
+            "form": form,
         },
     )
 
