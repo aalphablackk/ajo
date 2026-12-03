@@ -62,7 +62,7 @@ document.addEventListener("DOMContentLoaded", () => {
             const basicSelected = selectedCount > 0;
 
             if (countBadge) {
-                countBadge.textContent = selectedCount + (selectedCount === 1 ? " selected" : " selected");
+                countBadge.textContent = selectedCount + " selected";
                 countBadge.className = "status-pill " + (basicSelected ? "status-success" : "status-neutral");
             }
             if (startCard) startCard.classList.toggle("is-selected", !basicSelected);
