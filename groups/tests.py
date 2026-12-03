@@ -6317,6 +6317,79 @@ class ExistingAjoParticipantRemovalTests(GroupTestBase):
         )
 
 
+class LeaveGroupTests(GroupTestBase):
+
+    def setUp(self):
+        super().setUp()
+        self.member_membership.status = GroupMembership.Status.APPROVED
+        self.member_membership.reviewed_by = self.owner
+        self.member_membership.reviewed_at = timezone.now()
+        self.member_membership.save(update_fields=[
+            "status", "reviewed_by", "reviewed_at",
+        ])
+        self.participant = CycleParticipant.objects.create(
+            cycle=self.cycle,
+            membership=self.member_membership,
+            status=CycleParticipant.Status.ACTIVE,
+            payout_position=2,
+        )
+        self.client.force_login(self.member)
+        self.url = reverse("groups:leave_group", args=[self.group.id])
+
+    def test_member_can_leave_when_no_cycle_is_ready_or_active(self):
+        response = self.client.post(self.url)
+
+        self.assertRedirects(response, reverse("groups:my_groups"))
+        self.member_membership.refresh_from_db()
+        self.participant.refresh_from_db()
+        self.assertEqual(
+            self.member_membership.status,
+            GroupMembership.Status.REMOVED,
+        )
+        self.assertEqual(
+            self.member_membership.removal_reason,
+            "Left group voluntarily",
+        )
+        self.assertEqual(
+            self.participant.status,
+            CycleParticipant.Status.WITHDRAWN,
+        )
+        self.assertIsNone(self.participant.payout_position)
+        self.assertTrue(
+            GroupMembershipHistory.objects.filter(
+                membership=self.member_membership,
+                event_type=GroupMembershipHistory.EventType.REMOVED,
+                performed_by=self.member,
+                reason="Left group voluntarily",
+            ).exists()
+        )
+
+    def test_member_cannot_leave_while_cycle_is_ready(self):
+        self.cycle.status = AjoCycle.Status.READY
+        self.cycle.save(update_fields=["status"])
+
+        response = self.client.post(self.url)
+
+        self.assertEqual(response.status_code, 302)
+        self.member_membership.refresh_from_db()
+        self.assertEqual(
+            self.member_membership.status,
+            GroupMembership.Status.APPROVED,
+        )
+
+    def test_group_owner_cannot_use_leave_member_action(self):
+        self.client.force_login(self.owner)
+
+        response = self.client.post(self.url)
+
+        self.assertEqual(response.status_code, 404)
+        self.owner_membership.refresh_from_db()
+        self.assertEqual(
+            self.owner_membership.status,
+            GroupMembership.Status.APPROVED,
+        )
+
+
 class RoundProgressionEndpointTests(ContributionServiceTests):
 
     def test_owner_can_end_active_round_from_cycle_page(self):
