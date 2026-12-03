@@ -71,6 +71,78 @@ from django.core.exceptions import ValidationError
 from .services import activate_new_cycle, update_group_payment_details, create_group_notification,notify_cycle_participants, submit_contribution
 from django.http import JsonResponse, Http404, FileResponse
 
+
+@login_required
+@require_POST
+def leave_group(request, group_id):
+    """Allow a member to leave only when no cycle is ready or in progress."""
+    with transaction.atomic():
+        group = get_object_or_404(AjoGroup.objects.select_for_update(), pk=group_id)
+        membership = get_object_or_404(
+            GroupMembership.objects.select_for_update(),
+            group=group,
+            user=request.user,
+            role=GroupMembership.Role.MEMBER,
+            status=GroupMembership.Status.APPROVED,
+        )
+        locked_cycles = group.cycles.select_for_update().filter(
+            status__in=[
+                AjoCycle.Status.READY,
+                AjoCycle.Status.ACTIVE,
+                AjoCycle.Status.PAUSED,
+            ]
+        )
+        if locked_cycles.exists():
+            messages.error(
+                request,
+                "You cannot leave while a cycle is ready to start or in progress.",
+            )
+            return redirect("groups:group_workspace", group_id=group.id)
+
+        affected_ids = list(
+            CycleParticipant.objects.filter(
+                membership=membership,
+                cycle__group=group,
+                cycle__status__in=[AjoCycle.Status.DRAFT, AjoCycle.Status.SETUP],
+                status=CycleParticipant.Status.ACTIVE,
+            ).values_list("cycle_id", flat=True)
+        )
+        CycleParticipant.objects.filter(
+            membership=membership,
+            cycle_id__in=affected_ids,
+            status=CycleParticipant.Status.ACTIVE,
+        ).update(status=CycleParticipant.Status.WITHDRAWN, payout_position=None)
+
+        for cycle in AjoCycle.objects.select_for_update().filter(id__in=affected_ids):
+            CycleParticipant.objects.filter(
+                cycle=cycle,
+                status=CycleParticipant.Status.ACTIVE,
+            ).update(payout_position=None)
+            cycle.status = AjoCycle.Status.SETUP
+            cycle.rotation_confirmed_at = None
+            cycle.rotation_confirmed_by = None
+            cycle.save(update_fields=[
+                "status", "rotation_confirmed_at",
+                "rotation_confirmed_by", "updated_at",
+            ])
+
+        membership.status = GroupMembership.Status.REMOVED
+        membership.removed_by = None
+        membership.removed_at = timezone.now()
+        membership.removal_reason = "Left group voluntarily"
+        membership.save(update_fields=[
+            "status", "removed_by", "removed_at", "removal_reason",
+        ])
+        GroupMembershipHistory.objects.create(
+            membership=membership,
+            event_type=GroupMembershipHistory.EventType.REMOVED,
+            performed_by=request.user,
+            reason="Left group voluntarily",
+        )
+
+    messages.success(request, f"You have left {group.name}.")
+    return redirect("groups:my_groups")
+
 @login_required
 def create_group(request):
 
@@ -835,6 +907,16 @@ def group_workspace(request, group_id):
         "rejected_total": rejected_total,
         "outstanding": outstanding,
         "payout_summaries": payout_summaries,
+        "can_leave_group": (
+            not is_owner
+            and not group.cycles.filter(
+                status__in=[
+                    AjoCycle.Status.READY,
+                    AjoCycle.Status.ACTIVE,
+                    AjoCycle.Status.PAUSED,
+                ]
+            ).exists()
+        ),
     }
 
     return render(
