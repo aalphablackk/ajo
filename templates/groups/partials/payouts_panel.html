@@ -7,7 +7,7 @@
             <span class="section-eyebrow">PAYOUT MANAGEMENT</span>
             <div class="d-flex align-items-center gap-2 flex-wrap"><h2 class="h4 mb-1">Payouts</h2>{% if tab_notification_counts.payouts %}<span class="status-pill status-warning">{{ tab_notification_counts.payouts }} new</span>{% endif %}</div>
             <p class="text-muted mb-0">
-                Track collection progress and payout records for each round.
+                Track contributions and payouts for each round.
             </p>
         </div>
     </div>
@@ -176,7 +176,7 @@
                                             </h4>
 
                                             <p class="text-muted">
-                                                Enter the details of the full transfer made to
+                                                Enter the details of the full payout sent to
                                                 {{ item.round.participant.membership.user.full_name|default:item.round.participant.membership.user.email }}.
                                             </p>
 
@@ -195,7 +195,7 @@
                                                            value="{{ item.funding.expected_amount }}"
                                                            required>
                                                     <small class="text-muted">
-                                                        The full expected pool must be transferred.
+                                                        Enter the full amount collected for this round.
                                                     </small>
                                                 </div>
 
@@ -395,7 +395,7 @@
                                     <div class="alert alert-light border mb-3">
                                         <h6 class="mb-2">Transfer evidence</h6>
                                         <p class="small text-muted mb-2">
-                                            Review the transfer evidence before confirming receipt.
+                                            Check the payment evidence before confirming that you received the payout.
                                         </p>
 
                                         <button type="button"
@@ -418,7 +418,7 @@
 
                                 <h5 class="h6 mb-2">Confirm receipt of payout</h5>
                                 <p class="text-muted small">
-                                    Confirm only after the full payout has reflected in your bank account.
+                                    Confirm only after the full payout reaches your bank account.
                                 </p>
 
                                 <form method="POST"
@@ -473,7 +473,7 @@
             <div class="card-body text-center py-5">
                 <h3 class="h5">No payout rounds yet</h3>
                 <p class="text-muted mb-0">
-                    Payout information will appear here when a cycle is activated.
+                    Payout details will appear here after a cycle starts.
                 </p>
             </div>
         </div>
