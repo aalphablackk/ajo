@@ -2335,11 +2335,15 @@ def activate_cycle(request, group_id, cycle_id):
         group=group,
     )
 
-    # Only a new cycle with a confirmed rotation can be activated.
+    # New cycles and existing Ajo cycles that deliberately skip
+    # historical imports can use the standard activation workflow.
     if (
-        cycle.onboarding_type != AjoCycle.OnboardingType.NEW
-        or cycle.status != AjoCycle.Status.READY
+        cycle.status != AjoCycle.Status.READY
         or not cycle.rotation_confirmed_at
+        or (
+            cycle.onboarding_type == AjoCycle.OnboardingType.EXISTING
+            and hasattr(cycle, "historical_import")
+        )
     ):
         messages.error(
             request,
@@ -2371,6 +2375,10 @@ def activate_cycle(request, group_id, cycle_id):
                     first_payout_date=form.cleaned_data[
                         "first_payout_date"
                     ],
+                    allow_existing=(
+                        cycle.onboarding_type
+                        == AjoCycle.OnboardingType.EXISTING
+                    ),
                 )
 
             except ValidationError as exc:
