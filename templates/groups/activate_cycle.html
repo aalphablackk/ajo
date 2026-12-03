@@ -137,6 +137,14 @@
                     </div>
                 </div>
 
+                {% if historical_batch %}
+                    <div class="alert alert-success">
+                        Detailed historical import status:
+                        <strong>{{ historical_batch.get_status_display }}</strong>.
+                        Once every participant confirms, activation will create the remaining live rounds.
+                        <a href="{% url 'groups:manage_historical_import' group.id cycle.id %}">View imported records</a>
+                    </div>
+                {% else %}
                 <div class="mb-3">
                     {% for choice in form.existing_ajo_mode %}
                         <div class="form-check mb-2">
@@ -171,6 +179,7 @@
                         <div class="field-error">{{ error }}</div>
                     {% endfor %}
                 </div>
+                {% endif %}
             </section>
             {% endif %}
 
