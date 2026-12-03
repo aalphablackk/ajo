@@ -174,6 +174,11 @@ class ActivateNewCycleForm(forms.Form):
         required=False,
         initial="start_fresh",
         label="How should we handle previous rounds?",
+        help_text=(
+            "Choose Start tracking if no participant has already received a payout. "
+            "If some members have already received their turn, use Basic migration "
+            "to mark them as paid without entering historical financial amounts."
+        ),
         widget=forms.RadioSelect,
     )
 
