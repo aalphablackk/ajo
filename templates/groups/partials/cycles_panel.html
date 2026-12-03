@@ -228,9 +228,7 @@
                                     <div class="member-row">
 
                                         <div class="member-identity">
-                                            <div class="member-avatar">
-                                                {{ participant.membership.user.full_name|default:participant.membership.user.email|first|upper }}
-                                            </div>
+                                            {% include "components/user_avatar.html" with avatar_user=participant.membership.user avatar_class="member-avatar" %}
 
                                             <div>
                                                 <strong>
@@ -266,9 +264,7 @@
                                     <div class="member-row">
 
                                         <div class="member-identity">
-                                            <div class="member-avatar">
-                                                {{ participant.membership.user.full_name|default:participant.membership.user.email|first|upper }}
-                                            </div>
+                                            {% include "components/user_avatar.html" with avatar_user=participant.membership.user avatar_class="member-avatar" %}
 
                                             <div>
                                                 <strong>
