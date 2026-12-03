@@ -1178,7 +1178,7 @@ def finalize_historical_import(
 
 
 @transaction.atomic
-def activate_new_cycle(*, cycle_id, actor, first_payout_date):
+def activate_new_cycle(*, cycle_id, actor, first_payout_date, allow_existing=False):
     """
     Activate a new Ajo cycle and create its platform-managed payout rounds.
 
@@ -1225,9 +1225,22 @@ def activate_new_cycle(*, cycle_id, actor, first_payout_date):
     if cycle is None:
         raise ValidationError("The selected Ajo cycle does not exist.")
 
-    if cycle.onboarding_type != AjoCycle.OnboardingType.NEW:
+    allowed_existing = (
+        allow_existing
+        and cycle.onboarding_type == AjoCycle.OnboardingType.EXISTING
+    )
+
+    if (
+        cycle.onboarding_type != AjoCycle.OnboardingType.NEW
+        and not allowed_existing
+    ):
         raise ValidationError(
             "This activation process is only for new Ajo cycles."
+        )
+
+    if allowed_existing and hasattr(cycle, "historical_import"):
+        raise ValidationError(
+            "An existing Ajo with imported history must use the historical review and finalization process."
         )
 
     if cycle.status != AjoCycle.Status.READY:
