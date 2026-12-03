@@ -34,6 +34,39 @@
         </span>
     </div>
 
+    {% if membership.role == "owner" %}
+        <section class="border rounded-3 p-3 mb-4 bg-light-subtle" aria-label="Cycle activation progress">
+            <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+                <div>
+                    <span class="section-eyebrow">OWNER SETUP FLOW</span>
+                    <h2 class="h5 mb-1">You're almost ready to start</h2>
+                    <p class="small text-muted mb-0">Complete these checks before opening contribution tracking.</p>
+                </div>
+                <span class="badge bg-primary">Step 3 of 3</span>
+            </div>
+            <div class="row g-2">
+                <div class="col-12 col-md-4">
+                    <div class="rounded-2 border bg-white p-3 h-100">
+                        <div class="fw-semibold text-success">✓ 1. Participants and order</div>
+                        <small class="text-muted">The active participants and payout rotation are confirmed.</small>
+                    </div>
+                </div>
+                <div class="col-12 col-md-4">
+                    <div class="rounded-2 border border-success bg-white p-3 h-100">
+                        <div class="fw-semibold text-success">2. Review the schedule</div>
+                        <small class="text-muted">Check the first payout date and the details shown below.</small>
+                    </div>
+                </div>
+                <div class="col-12 col-md-4">
+                    <div class="rounded-2 border bg-white p-3 h-100">
+                        <div class="fw-semibold text-muted">3. Activate the cycle</div>
+                        <small class="text-muted">Confirm activation to create the scheduled rounds.</small>
+                    </div>
+                </div>
+            </div>
+        </section>
+    {% endif %}
+
     <div class="activation-layout">
 
         <div class="activation-main">
