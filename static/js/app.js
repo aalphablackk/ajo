@@ -216,18 +216,28 @@ document.addEventListener("DOMContentLoaded", () => {
                 }
 
                 const details = data.payment_details;
+                const bankNameElement = document.getElementById("paymentBankName");
+                const accountNameElement = document.getElementById("paymentAccountName");
+                const accountNumberElement = document.getElementById("paymentAccountNumber");
+                const versionElement = document.getElementById("paymentDetailsVersion");
 
-                document.getElementById("paymentBankName").textContent =
-                    details.bank_name;
+                // On the first save, these display elements do not exist yet
+                // because the template only renders them for saved accounts.
+                // The save has succeeded, so reload to render the new account.
+                if (
+                    !bankNameElement ||
+                    !accountNameElement ||
+                    !accountNumberElement ||
+                    !versionElement
+                ) {
+                    window.location.reload();
+                    return;
+                }
 
-                document.getElementById("paymentAccountName").textContent =
-                    details.account_name;
-
-                document.getElementById("paymentAccountNumber").textContent =
-                    details.account_number;
-
-                document.getElementById("paymentDetailsVersion").textContent =
-                    details.version;
+                bankNameElement.textContent = details.bank_name;
+                accountNameElement.textContent = details.account_name;
+                accountNumberElement.textContent = details.account_number;
+                versionElement.textContent = details.version;
 
                 feedback.textContent = data.message;
                 feedback.classList.add("text-success");
