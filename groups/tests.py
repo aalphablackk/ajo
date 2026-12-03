@@ -1703,6 +1703,117 @@ class HistoricalReviewWorkflowServiceTests(GroupTestBase):
         )
 
 
+class GroupDeletionTests(GroupTestBase):
+
+    def delete_url(self):
+        return reverse(
+            "groups:delete_group",
+            args=[self.group.id],
+        )
+
+    def test_owner_can_delete_unstarted_group_with_members(self):
+        self.member_membership.status = GroupMembership.Status.APPROVED
+        self.member_membership.save(
+            update_fields=["status"]
+        )
+
+        CycleParticipant.objects.create(
+            cycle=self.cycle,
+            membership=self.member_membership,
+            status=CycleParticipant.Status.ACTIVE,
+        )
+
+        response = self.client.post(self.delete_url())
+
+        self.assertRedirects(
+            response,
+            reverse("groups:my_groups"),
+        )
+
+        self.assertFalse(
+            AjoGroup.objects.filter(pk=self.group.pk).exists()
+        )
+
+        self.assertFalse(
+            GroupMembership.objects.filter(
+                pk__in=[
+                    self.owner_membership.pk,
+                    self.member_membership.pk,
+                ]
+            ).exists()
+        )
+
+        self.assertFalse(
+            CycleParticipant.objects.filter(
+                cycle=self.cycle
+            ).exists()
+        )
+
+    def test_owner_can_delete_ready_cycle_without_rounds(self):
+        self.cycle.status = AjoCycle.Status.READY
+        self.cycle.save(update_fields=["status"])
+
+        response = self.client.post(self.delete_url())
+
+        self.assertRedirects(
+            response,
+            reverse("groups:my_groups"),
+        )
+
+        self.assertFalse(
+            AjoGroup.objects.filter(pk=self.group.pk).exists()
+        )
+
+    def test_owner_cannot_delete_active_cycle(self):
+        self.cycle.status = AjoCycle.Status.ACTIVE
+        self.cycle.save(update_fields=["status"])
+
+        response = self.client.post(self.delete_url())
+
+        self.assertEqual(response.status_code, 302)
+        self.assertTrue(
+            AjoGroup.objects.filter(pk=self.group.pk).exists()
+        )
+
+    def test_owner_cannot_delete_group_with_rounds(self):
+        participant = CycleParticipant.objects.get(
+            cycle=self.cycle,
+            membership=self.owner_membership,
+        )
+
+        AjoRound.objects.create(
+            cycle=self.cycle,
+            round_number=1,
+            participant=participant,
+            status=AjoRound.Status.UPCOMING,
+        )
+
+        response = self.client.post(self.delete_url())
+
+        self.assertEqual(response.status_code, 302)
+        self.assertTrue(
+            AjoGroup.objects.filter(pk=self.group.pk).exists()
+        )
+
+    def test_non_owner_cannot_delete_group(self):
+        self.client.force_login(self.member)
+
+        response = self.client.post(self.delete_url())
+
+        self.assertEqual(response.status_code, 404)
+        self.assertTrue(
+            AjoGroup.objects.filter(pk=self.group.pk).exists()
+        )
+
+    def test_group_deletion_requires_post(self):
+        response = self.client.get(self.delete_url())
+
+        self.assertEqual(response.status_code, 405)
+        self.assertTrue(
+            AjoGroup.objects.filter(pk=self.group.pk).exists()
+        )
+
+
 class HistoricalImportFinalizationTests(GroupTestBase):
 
     def setUp(self):

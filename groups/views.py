@@ -29,8 +29,10 @@ from .models import (
     ContributionReviewEvent,
     AjoRound,
     Payout,
+    HistoricalImportBatch,
+    GroupPaymentDetailsHistory
 )
-
+from django.db.models.deletion import ProtectedError
 from .services import (
     activate_new_cycle,
     update_group_payment_details,
@@ -1079,43 +1081,90 @@ def reopen_group(request, group_id):
 
     return redirect("groups:group_workspace", group_id=group.id)
 
-@login_required
+
 @require_POST
 def delete_group(request, group_id):
+    group_url = reverse("groups:group_workspace", args=[group_id])
 
-    with transaction.atomic():
-
-        group = get_object_or_404(
-            AjoGroup.objects.select_for_update(),
-            id=group_id,
-            owner=request.user,
-            status=AjoGroup.Status.DRAFT,
-        )
-
-        memberships = group.memberships.select_for_update()
-
-        owner_membership = memberships.filter(
-            user=request.user,
-            role=GroupMembership.Role.OWNER,
-            status=GroupMembership.Status.APPROVED,
-        )
-
-        if memberships.count() != 1 or not owner_membership.exists():
-            messages.error(
-                request,
-                "This group cannot be deleted because it has membership history."
+    try:
+        with transaction.atomic():
+            group = get_object_or_404(
+                AjoGroup.objects.select_for_update(),
+                id=group_id,
+                owner=request.user,
             )
-            return redirect("groups:group_workspace", group_id=group.id)
 
-        group_name = group.name
-        group.delete()
+            cycles = list(
+                AjoCycle.objects.select_for_update().filter(
+                    group=group
+                )
+            )
 
-    messages.success(
-        request,
-        f"{group_name} was deleted successfully."
-    )
+            started_statuses = {
+                AjoCycle.Status.ACTIVE,
+                AjoCycle.Status.PAUSED,
+                AjoCycle.Status.COMPLETED,
+            }
 
-    return redirect("groups:my_groups")
+            if any(cycle.status in started_statuses for cycle in cycles):
+                messages.error(
+                    request,
+                    "This group cannot be deleted because a cycle has already started."
+                )
+                return redirect(group_url)
+
+            cycle_ids = [cycle.id for cycle in cycles]
+
+            if AjoRound.objects.filter(cycle_id__in=cycle_ids).exists():
+                messages.error(
+                    request,
+                    "This group cannot be deleted because cycle rounds have already been created."
+                )
+                return redirect(group_url)
+
+            if HistoricalImportBatch.objects.filter(
+                cycle_id__in=cycle_ids
+            ).exists():
+                messages.error(
+                    request,
+                    "This group cannot be deleted because it contains historical import records."
+                )
+                return redirect(group_url)
+
+            group_name = group.name
+
+            CycleParticipant.objects.filter(
+                cycle_id__in=cycle_ids
+            ).delete()
+
+            GroupPaymentDetailsHistory.objects.filter(
+                group=group
+            ).delete()
+
+            group.delete()
+
+        messages.success(
+            request,
+            f"{group_name} was deleted successfully."
+        )
+        return redirect("groups:my_groups")
+
+    except ProtectedError as exc:
+        print("\n=== GROUP DELETION BLOCKED ===")
+        for obj in exc.protected_objects:
+            print(
+                f"Model: {obj._meta.label} | "
+                f"ID: {obj.pk} | "
+                f"Object: {obj}"
+            )
+        print("=== END ===\n")
+
+        messages.error(
+            request,
+            "This group cannot be deleted because it contains protected records or history."
+        )
+        return redirect(group_url)
+
 
 @login_required
 @require_POST
@@ -1349,20 +1398,29 @@ def approve_member(request, group_id, membership_id):
                 "reviewed_at"
             ])
 
-            # Add the approved member to the initial cycle
-            # if the cycle has not started yet.
-            cycle = AjoCycle.objects.filter(
-                group=group,
-                cycle_number=1,
-                status__in=[
-                    AjoCycle.Status.DRAFT,
-                    AjoCycle.Status.SETUP,
-                    AjoCycle.Status.READY,
-                ],
-            ).first()
+            # Add the approved member to the initial cycle only while
+            # its participant list is still editable.
+            cycle = (
+                AjoCycle.objects
+                .select_for_update()
+                .filter(
+                    group=group,
+                    cycle_number=1,
+                    status__in=[
+                        AjoCycle.Status.DRAFT,
+                        AjoCycle.Status.SETUP,
+                        AjoCycle.Status.READY,
+                    ],
+                )
+                .first()
+            )
 
-            if cycle:
-                CycleParticipant.objects.get_or_create(
+            if (
+                cycle
+                and not cycle.rounds.exists()
+                and not hasattr(cycle, "historical_import")
+            ):
+                participant, created = CycleParticipant.objects.get_or_create(
                     cycle=cycle,
                     membership=membership,
                     defaults={
@@ -1370,6 +1428,22 @@ def approve_member(request, group_id, membership_id):
                     },
                 )
 
+                if created:
+                    # A changed participant list requires a fresh payout order.
+                    CycleParticipant.objects.filter(
+                        cycle=cycle,
+                        status=CycleParticipant.Status.ACTIVE,
+                    ).update(payout_position=None)
+
+                    cycle.status = AjoCycle.Status.SETUP
+                    cycle.rotation_confirmed_at = None
+                    cycle.rotation_confirmed_by = None
+                    cycle.save(update_fields=[
+                        "status",
+                        "rotation_confirmed_at",
+                        "rotation_confirmed_by",
+                        "updated_at",
+                    ])
             create_group_notification(
                 group=group,
                 recipient=membership.user,

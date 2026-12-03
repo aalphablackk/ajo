@@ -145,4 +145,64 @@ document.addEventListener("DOMContentLoaded", () => {
             }
         });
     }
+
+document.addEventListener("click", async function (event) {
+    const button = event.target.closest("[data-copy-target]");
+
+    if (!button) return;
+
+    const targetId = button.dataset.copyTarget;
+    const input = document.getElementById(targetId);
+
+    if (!input || !input.value) {
+        alert("Invitation link not found.");
+        return;
+    }
+
+    const originalText = button.textContent.trim();
+
+    try {
+        if (navigator.clipboard && window.isSecureContext) {
+            await navigator.clipboard.writeText(input.value);
+        } else {
+            input.focus();
+            input.select();
+            input.setSelectionRange(0, input.value.length);
+
+            const copied = document.execCommand("copy");
+
+            if (!copied) {
+                throw new Error("Copy command failed");
+            }
+        }
+
+        button.textContent = "Copied!";
+        button.classList.add("btn-success");
+
+        setTimeout(() => {
+            button.textContent = originalText;
+            button.classList.remove("btn-success");
+        }, 2000);
+
+    } catch (error) {
+        console.error("Copy failed:", error);
+        alert("Unable to copy automatically. Please select and copy the link manually.");
+    }
+});
+// Move modal elements to the document body before Bootstrap opens them.
+document.addEventListener("click", (event) => {
+    const trigger = event.target.closest('[data-bs-toggle="modal"]');
+
+    if (!trigger) return;
+
+    const target = trigger.getAttribute("data-bs-target");
+
+    if (!target || !target.startsWith("#")) return;
+
+    const modal = document.getElementById(target.slice(1));
+
+    if (modal && modal.parentElement !== document.body) {
+        document.body.appendChild(modal);
+    }
+}, true);
 });

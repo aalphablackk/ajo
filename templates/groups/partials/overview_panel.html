@@ -1,4 +1,164 @@
 
+{% if is_owner %}
+<section class="workspace-section">
+    <div class="workspace-section-heading">
+        <div>
+            <span class="section-eyebrow">GET YOUR GROUP STARTED</span>
+            <h2>Group launch</h2>
+            <p>
+                {% if group.status == "draft" %}
+                    Your group is created. Publish it when you're ready
+                    to start receiving membership requests.
+                {% elif group.status == "open" and group.invitation_active %}
+                    Your group is published and ready for members to join.
+                {% elif group.status == "open" %}
+                    Your group is published, but its invitation link is disabled.
+                {% elif group.status == "closed" %}
+                    Your group is currently closed to new members.
+                {% else %}
+                    Manage your group's publication and invitation status here.
+                {% endif %}
+            </p>
+        </div>
+
+        <span class="status-pill
+            {% if group.status == 'open' and group.invitation_active %}
+                status-success
+            {% elif group.status == 'draft' %}
+                status-warning
+            {% else %}
+                status-neutral
+            {% endif %}">
+            {{ group.get_status_display }}
+        </span>
+    </div>
+
+
+{% if group.status == "draft" %}
+    <div class="workspace-next-action">
+        <div>
+            <strong>Your group is ready to be published</strong>
+            <p>
+                Publish your group to start receiving membership requests.
+            </p>
+        </div>
+
+        <form method="POST"
+              action="{% url 'groups:publish_group' group.id %}">
+            {% csrf_token %}
+            <button type="submit" class="btn btn-brand btn-sm">
+                Publish group
+            </button>
+        </form>
+    </div>
+{% endif %}
+
+{% if group.status == "open" %}
+    <div class="workspace-next-action">
+        <div>
+            <strong>Invitation link</strong>
+            <p>
+                {% if group.invitation_active %}
+                    Your invitation link is active. People can request to join.
+                {% else %}
+                    Your invitation link is inactive. People cannot use it to join.
+                {% endif %}
+            </p>
+        </div>
+
+        <form method="POST"
+              action="{% url 'groups:toggle_invitation' group.id %}">
+            {% csrf_token %}
+
+            <button type="submit"
+                    class="btn {% if group.invitation_active %}btn-outline-danger{% else %}btn-brand{% endif %} btn-sm">
+                {% if group.invitation_active %}
+                    Deactivate invitation
+                {% else %}
+                    Activate invitation
+                {% endif %}
+            </button>
+        </form>
+    </div>
+{% endif %}
+
+{% if group.status == "open" and group.invitation_active %}
+    {% url 'groups:invitation_detail' group.invitation_token as invitation_path %}
+
+    <div class="app-card mt-3 p-3 p-md-4">
+        <strong>Share your invitation link</strong>
+        <p class="text-muted small">
+            Copy this link and share it with prospective members.
+        </p>
+
+        <div class="input-group">
+            <input
+                type="text"
+                id="overviewInviteLink"
+                class="form-control"
+                value="{{ request.scheme }}://{{ request.get_host }}{{ invitation_path }}"
+                readonly
+                aria-label="Group invitation link"
+            >
+
+            <button
+                type="button"
+                class="btn btn-brand"
+                data-copy-target="overviewInviteLink">
+                Copy link
+            </button>
+        </div>
+    </div>
+{% endif %}
+
+
+    {% comment %} {% if group.status == "open" and group.invitation_active %}
+        {% url 'groups:invitation_detail' group.invitation_token as invitation_path %}
+
+        <div class="app-card mt-3 p-3 p-md-4">
+            <strong>Invite members</strong>
+            <p class="text-muted small">
+                Share this link with people you want to invite.
+            </p>
+
+            <div class="input-group">
+                <input
+                    type="text"
+                    id="overviewInviteLink"
+                    class="form-control"
+                    value="{{ request.scheme }}://{{ request.get_host }}{{ invitation_path }}"
+                    readonly
+                    aria-label="Group invitation link"
+                >
+
+                <button
+                    type="button"
+                    class="btn btn-brand"
+                    data-copy-target="overviewInviteLink">
+                    Copy link
+                </button>
+            </div>
+        </div>
+
+    {% elif group.status == "open" %}
+        <div class="workspace-next-action">
+            <div>
+                <strong>Invitations are disabled</strong>
+                <p>Activate your invitation link to start receiving requests.</p>
+            </div>
+
+            <form method="POST"
+                  action="{% url 'groups:toggle_invitation' group.id %}">
+                {% csrf_token %}
+                <button type="submit" class="btn btn-outline-brand btn-sm">
+                    Activate invitation
+                </button>
+            </form>
+        </div>
+    {% endif %} {% endcomment %}
+</section>
+{% endif %}
+
 <section class="workspace-section">
 
     <div class="workspace-section-heading">
@@ -253,80 +413,23 @@
         </div>
 
     </div>
-
 </section>
-<section class="workspace-section">
-
-    <div class="workspace-section-heading">
-        <div>
-            <span class="section-eyebrow">CONTRIBUTION INFORMATION</span>
-            <h2>Where to pay</h2>
-            <p>
-                Use these bank details when transferring contributions
-                to the group owner.
-            </p>
-        </div>
-
-        {% if payment_details %}
-            <span class="status-pill status-success">
-                Current details
-            </span>
-        {% else %}
-            <span class="status-pill status-warning">
-                Not configured
-            </span>
-        {% endif %}
-    </div>
-
-    {% if payment_details %}
-
-        <div class="app-card">
-
-            <div class="workspace-detail-list">
-
-                <div>
-                    <span>Bank name</span>
-                    <strong>{{ payment_details.bank_name }}</strong>
-                </div>
-
-                <div>
-                    <span>Account name</span>
-                    <strong>{{ payment_details.account_name }}</strong>
-                </div>
-
-                <div>
-                    <span>Account number</span>
-                    <strong>{{ payment_details.account_number }}</strong>
-                </div>
-
-            </div>
-
-            <p class="text-muted small mt-3 mb-0">
-                Always verify the account details before making a transfer.
-                If the owner updates the destination, review the latest details
-                before your next contribution.
+{% if is_owner %}
+    <section class="workspace-section border border-danger">
+        <div class="app-card  p-3 p-md-4">
+            <span class="section-eyebrow text-danger">GROUP MANAGEMENT</span>
+            <h3 class="h5 fw-bold">Delete group</h3>
+            <p class="text-muted">
+                Permanently delete this group if it has not progressed
+                into a cycle with protected records.
             </p>
 
+            <button type="button"
+                    class="btn btn-outline-danger btn-sm"
+                    data-bs-toggle="modal"
+                    data-bs-target="#deleteGroupModal">
+                Delete group
+            </button>
         </div>
-
-    {% else %}
-
-        <div class="app-card">
-
-            <p class="mb-0">
-                {% if is_owner %}
-                    Your group does not have a contribution bank account yet.
-                    <a href="{% url 'groups:group_workspace' group.id %}?tab=settings">
-                        Configure payment details
-                    </a>
-                {% else %}
-                    The group owner has not configured a contribution bank account yet.
-                    Contact the owner before making a transfer.
-                {% endif %}
-            </p>
-
-        </div>
-
-    {% endif %}
-
-</section>
+    </section>
+{% endif %}

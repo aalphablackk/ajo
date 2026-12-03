@@ -4283,3 +4283,1509 @@ img {
         width: 48% !important;
     }
 }
+
+/* =========================================================
+   AJOCIRCLE — VISUAL POLISH LAYER
+   Shared surfaces, refined interactions and responsive UX
+========================================================= */
+
+:root {
+    --ajo-bg: #f6f8f6;
+    --ajo-surface: #ffffff;
+    --ajo-surface-muted: #f8faf9;
+
+    --ajo-text: #17251e;
+    --ajo-text-soft: #46574d;
+    --ajo-muted: #7b8981;
+
+    --ajo-border: #e7ece8;
+    --ajo-border-strong: #d8e2db;
+
+    --ajo-radius-xs: 7px;
+    --ajo-radius-sm: 10px;
+    --ajo-radius-md: 15px;
+    --ajo-radius-lg: 19px;
+    --ajo-radius-xl: 24px;
+
+    --ajo-shadow-xs: 0 2px 8px rgba(20, 48, 32, .035);
+    --ajo-shadow-sm: 0 7px 22px rgba(20, 48, 32, .055);
+    --ajo-shadow-md: 0 15px 38px rgba(20, 48, 32, .085);
+    --ajo-shadow-lg: 0 22px 55px rgba(20, 48, 32, .11);
+
+    --ajo-ease: cubic-bezier(.2, .7, .2, 1);
+    --ajo-transition: 200ms var(--ajo-ease);
+}
+
+/* GLOBAL REFINEMENT */
+
+html {
+    scroll-behavior: smooth;
+    scroll-padding-top: 90px;
+}
+
+body {
+    background: var(--ajo-bg);
+    color: var(--ajo-text);
+    text-rendering: optimizeLegibility;
+}
+
+button,
+a,
+input,
+select,
+textarea {
+    -webkit-tap-highlight-color: transparent;
+}
+
+a,
+button,
+.btn,
+.form-control,
+.form-select,
+.card,
+.app-card {
+    transition:
+        color var(--ajo-transition),
+        background-color var(--ajo-transition),
+        border-color var(--ajo-transition),
+        box-shadow var(--ajo-transition),
+        transform var(--ajo-transition);
+}
+
+:focus-visible {
+    outline: 3px solid rgba(7, 131, 78, .28);
+    outline-offset: 3px;
+}
+
+/* APPLICATION LAYOUT */
+
+.app-content {
+    min-width: 0;
+    padding-top: 36px;
+    padding-bottom: 44px;
+}
+
+.app-main,
+.app-content,
+.workspace-page,
+.group-workspace-content,
+.group-workspace-main {
+    min-width: 0;
+}
+
+.app-footer {
+    background: #fff;
+}
+
+/* TYPOGRAPHY */
+
+.page-title,
+.section-title,
+.workspace-section-title,
+.dashboard-title {
+    letter-spacing: -.035em;
+}
+
+.page-description,
+.section-subtitle {
+    line-height: 1.7;
+}
+
+.page-heading,
+.page-heading-row,
+.dashboard-welcome,
+.group-workspace-heading {
+    gap: 20px;
+}
+
+/* SHARED CARDS AND PANELS */
+
+.card,
+.app-card,
+.app-section-card,
+.group-card,
+.group-directory-card,
+.workspace-section,
+.workspace-cycle-card,
+.dashboard-primary-card,
+.dashboard-metric-card,
+.dashboard-group-card,
+.feature-list {
+    border-color: var(--ajo-border);
+    border-radius: var(--ajo-radius-lg);
+    box-shadow: var(--ajo-shadow-xs);
+}
+
+.card,
+.app-card,
+.group-card,
+.group-directory-card,
+.workspace-section,
+.workspace-cycle-card,
+.dashboard-metric-card,
+.dashboard-group-card {
+    background: var(--ajo-surface);
+}
+
+.card:hover,
+.app-card:hover,
+.group-directory-card:hover,
+.dashboard-group-card:hover {
+    border-color: var(--ajo-border-strong);
+    box-shadow: var(--ajo-shadow-sm);
+}
+
+.card-header {
+    padding: 17px 20px;
+    border-color: var(--ajo-border);
+    background: #fff;
+}
+
+.card-body {
+    padding: 20px;
+}
+
+/* BUTTONS */
+
+.btn {
+    min-height: 40px;
+    border-radius: var(--ajo-radius-sm);
+    font-weight: 650;
+    letter-spacing: -.01em;
+}
+
+.btn-brand,
+.btn-success {
+    box-shadow: 0 3px 9px rgba(7, 131, 78, .13);
+}
+
+.btn-brand:hover,
+.btn-success:hover {
+    box-shadow: 0 7px 17px rgba(7, 131, 78, .19);
+    transform: translateY(-1px);
+}
+
+.btn:active {
+    transform: translateY(0) scale(.985);
+}
+
+.btn:disabled,
+.btn.disabled {
+    cursor: not-allowed;
+    transform: none;
+    box-shadow: none;
+}
+
+/* FORMS */
+
+.form-control,
+.form-select {
+    min-height: 46px;
+    border-color: var(--ajo-border-strong);
+    border-radius: var(--ajo-radius-sm);
+    background-color: #fff;
+}
+
+textarea.form-control {
+    min-height: 110px;
+}
+
+.form-control:hover,
+.form-select:hover {
+    border-color: #b9cbbf;
+}
+
+.form-control:focus,
+.form-select:focus {
+    border-color: #58a77c;
+    box-shadow: 0 0 0 4px rgba(7, 131, 78, .09);
+}
+
+.form-label {
+    color: var(--ajo-text-soft);
+    font-weight: 650;
+}
+
+/* TABLES */
+
+.table-responsive {
+    max-width: 100%;
+    border: 1px solid var(--ajo-border);
+    border-radius: var(--ajo-radius-md);
+    background: #fff;
+    -webkit-overflow-scrolling: touch;
+}
+
+.table-responsive > .table {
+    margin-bottom: 0;
+}
+
+.table thead th {
+    background: #f7f9f7;
+}
+
+.table tbody tr {
+    transition: background-color var(--ajo-transition);
+}
+
+.table tbody tr:hover > * {
+    background-color: #f8fbf9;
+}
+
+/* STATUS AND FEEDBACK */
+
+.badge {
+    line-height: 1.35;
+    letter-spacing: .01em;
+}
+
+.alert {
+    border-radius: var(--ajo-radius-md);
+    box-shadow: var(--ajo-shadow-xs);
+}
+
+.empty-state,
+.group-directory-empty {
+    border-radius: var(--ajo-radius-lg);
+    background: #fff;
+}
+
+/* NAVIGATION */
+
+.app-sidebar {
+    background: rgba(255, 255, 255, .98);
+}
+
+.sidebar-link {
+    min-height: 44px;
+    border-radius: 10px;
+}
+
+.sidebar-link:not(.active):hover {
+    transform: translateX(2px);
+}
+
+.sidebar-link.active {
+    box-shadow: 0 4px 12px rgba(7, 131, 78, .15);
+}
+
+.mobile-header {
+    background: rgba(255, 255, 255, .92);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+}
+
+.mobile-menu-button {
+    transition:
+        background-color var(--ajo-transition),
+        border-color var(--ajo-transition),
+        transform var(--ajo-transition);
+}
+
+.mobile-menu-button:hover {
+    border-color: var(--ajo-border-strong);
+    background: var(--ajo-surface-muted);
+}
+
+.mobile-menu-button:active {
+    transform: scale(.96);
+}
+
+/* GROUP WORKSPACE */
+
+.workspace-page {
+    max-width: 1480px;
+}
+
+.group-workspace-content {
+    gap: 22px;
+}
+
+.workspace-section {
+    padding: 23px;
+}
+
+.workspace-section + .workspace-section {
+    margin-top: 18px;
+}
+
+.workspace-section-heading {
+    margin-bottom: 17px;
+}
+
+.group-workspace-nav {
+    scrollbar-width: thin;
+    scrollbar-color: #cbd8cf transparent;
+}
+
+.group-workspace-nav a,
+.group-workspace-nav button {
+    white-space: nowrap;
+}
+
+/* CONTRIBUTIONS */
+
+.contribution-review-item,
+.contribution-history-row {
+    border-color: var(--ajo-border);
+}
+
+.contribution-evidence-image,
+.contribution-evidence-pdf {
+    border: 1px solid var(--ajo-border);
+    box-shadow: var(--ajo-shadow-xs);
+}
+
+/* MODALS AND OFFCANVAS */
+
+.modal-content,
+.offcanvas {
+    border: 1px solid var(--ajo-border);
+    border-radius: var(--ajo-radius-lg);
+    box-shadow: var(--ajo-shadow-lg);
+}
+
+.modal-header,
+.modal-footer {
+    border-color: var(--ajo-border);
+}
+
+.modal-backdrop.show {
+    opacity: .42;
+}
+
+/* SUBTLE INTERACTION MOTION */
+
+@media (hover: hover) and (pointer: fine) {
+    .how-card:hover {
+        transform: translateY(-4px);
+        box-shadow: var(--ajo-shadow-md);
+    }
+
+    .group-directory-card:hover,
+    .dashboard-group-card:hover {
+        transform: translateY(-2px);
+    }
+
+    .app-brand:hover .app-brand-mark {
+        transform: rotate(-4deg) scale(1.04);
+    }
+}
+
+/* RESPONSIVE LAYOUT REFINEMENT */
+
+@media (max-width: 1199.98px) {
+    .app-content {
+        padding-right: 26px;
+        padding-left: 26px;
+    }
+
+    .workspace-section {
+        padding: 20px;
+    }
+}
+
+@media (max-width: 991.98px) {
+    .app-main {
+        margin-left: 0;
+    }
+
+    .app-content {
+        padding-top: 26px;
+    }
+
+    .app-footer {
+        padding-right: 24px;
+        padding-left: 24px;
+    }
+}
+
+@media (max-width: 767.98px) {
+    .app-content {
+        padding: 22px 18px 34px;
+    }
+
+    .app-footer {
+        padding: 16px 18px;
+    }
+
+    .page-heading,
+    .page-heading-row,
+    .dashboard-welcome,
+    .group-workspace-heading {
+        align-items: stretch;
+        flex-direction: column;
+        gap: 13px;
+    }
+
+    .page-heading-row > .btn,
+    .page-heading > .btn {
+        width: 100%;
+    }
+
+    .workspace-section {
+        padding: 17px;
+        border-radius: var(--ajo-radius-md);
+    }
+
+    .card-body {
+        padding: 17px;
+    }
+
+    .group-workspace-nav {
+        display: flex;
+        max-width: 100%;
+        overflow-x: auto;
+        overscroll-behavior-x: contain;
+        -webkit-overflow-scrolling: touch;
+    }
+
+    .group-workspace-nav > * {
+        flex: 0 0 auto;
+    }
+
+    .table {
+        font-size: .81rem;
+    }
+
+    .table thead th,
+    .table tbody td {
+        padding: .75rem .65rem;
+    }
+}
+
+@media (max-width: 575.98px) {
+    .app-content {
+        padding: 18px 14px 28px;
+    }
+
+    .mobile-header {
+        padding-right: 14px;
+        padding-left: 14px;
+    }
+
+    .page-title {
+        font-size: 1.55rem;
+    }
+
+    .page-description {
+        font-size: .84rem;
+    }
+
+    .workspace-section {
+        padding: 15px;
+    }
+
+    .card,
+    .app-card {
+        border-radius: var(--ajo-radius-md);
+    }
+
+    .card-header {
+        padding: 15px;
+    }
+
+    .card-body {
+        padding: 15px;
+    }
+
+    .btn {
+        min-height: 42px;
+    }
+
+    .form-control,
+    .form-select {
+        min-height: 46px;
+    }
+
+    .contribution-review-action form,
+    .contribution-review-action > button {
+        width: 100% !important;
+        margin: 0 0 8px;
+    }
+
+    .contribution-history-row {
+        gap: 8px;
+    }
+
+    .modal-dialog {
+        margin: 12px;
+    }
+}
+
+/* ACCESSIBILITY: RESPECT REDUCED MOTION */
+
+@media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+        scroll-behavior: auto !important;
+        animation-duration: .01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: .01ms !important;
+    }
+}
+
+
+/* =========================================================
+   DIGITAL AJO — LIVING UI REPLACEMENT LAYER
+   Adds motion, depth and visual energy without changing the
+   existing layout contract, spacing system or functionality.
+========================================================= */
+
+:root {
+    --ajo-accent: #16b978;
+    --ajo-accent-soft: #e8fff3;
+    --ajo-ink: #102a1d;
+    --ajo-glow: rgba(22, 185, 120, .22);
+    --ajo-ease-spring: cubic-bezier(.16, 1, .3, 1);
+    --ajo-ease-smooth: cubic-bezier(.22, .61, .36, 1);
+}
+
+/* Ambient page depth. The pseudo-element is visual only and never
+   participates in layout or captures interaction. */
+.app-body,
+.account-body,
+.public-body {
+    position: relative;
+    overflow-x: clip;
+}
+
+.app-body::before,
+.account-body::before,
+.public-body::before {
+    position: fixed;
+    z-index: -1;
+    top: -18rem;
+    right: -14rem;
+    width: 38rem;
+    height: 38rem;
+    border-radius: 50%;
+    background: radial-gradient(circle, rgba(22, 185, 120, .10), transparent 68%);
+    content: "";
+    pointer-events: none;
+    animation: ajo-drift 18s ease-in-out infinite alternate;
+}
+
+.app-body::after,
+.account-body::after,
+.public-body::after {
+    position: fixed;
+    z-index: -1;
+    bottom: -20rem;
+    left: -16rem;
+    width: 42rem;
+    height: 42rem;
+    border-radius: 50%;
+    background: radial-gradient(circle, rgba(73, 148, 255, .055), transparent 68%);
+    content: "";
+    pointer-events: none;
+    animation: ajo-drift 24s ease-in-out -6s infinite alternate-reverse;
+}
+
+/* Shared motion language */
+a,
+button,
+.btn,
+.card,
+.app-card,
+.app-section-card,
+.group-card,
+.group-directory-card,
+.workspace-section,
+.workspace-aside-card,
+.workspace-cycle-card,
+.dashboard-metric-card,
+.dashboard-group-card,
+.notification-item,
+.form-guidance-card,
+.how-card {
+    will-change: transform;
+}
+
+.app-content > *,
+.auth-card,
+.auth-introduction,
+.invitation-card,
+.hero-content,
+.hero-visual,
+.public-section .section-heading,
+.features-section .row,
+.closing-card {
+    animation: ajo-rise-in .72s var(--ajo-ease-spring) both;
+}
+
+.app-content > *:nth-child(2),
+.dashboard-metric-card:nth-child(2),
+.dashboard-group-card:nth-child(2),
+.how-card:nth-child(2),
+.notification-item:nth-child(2) {
+    animation-delay: 70ms;
+}
+
+.app-content > *:nth-child(3),
+.dashboard-metric-card:nth-child(3),
+.dashboard-group-card:nth-child(3),
+.how-card:nth-child(3),
+.notification-item:nth-child(3) {
+    animation-delay: 140ms;
+}
+
+.app-content > *:nth-child(4),
+.dashboard-metric-card:nth-child(4),
+.dashboard-group-card:nth-child(4),
+.how-card:nth-child(4),
+.notification-item:nth-child(4) {
+    animation-delay: 210ms;
+}
+
+/* Brand and navigation */
+.app-brand-mark {
+    position: relative;
+    overflow: hidden;
+    background: linear-gradient(145deg, var(--ajo-accent), var(--ajo-primary-dark));
+    box-shadow: 0 8px 20px rgba(7, 131, 78, .20);
+    transition: transform .45s var(--ajo-ease-spring), box-shadow .45s ease;
+}
+
+.app-brand-mark::after {
+    position: absolute;
+    top: -50%;
+    left: -70%;
+    width: 45%;
+    height: 200%;
+    background: rgba(255, 255, 255, .32);
+    content: "";
+    transform: rotate(24deg);
+    transition: left .65s var(--ajo-ease-smooth);
+}
+
+.app-brand:hover .app-brand-mark {
+    transform: rotate(-4deg) scale(1.06);
+    box-shadow: 0 10px 25px rgba(7, 131, 78, .28);
+}
+
+.app-brand:hover .app-brand-mark::after {
+    left: 125%;
+}
+
+.sidebar-link {
+    position: relative;
+    overflow: hidden;
+    transition: color var(--ajo-transition), background var(--ajo-transition), transform .35s var(--ajo-ease-spring), box-shadow .35s ease;
+}
+
+.sidebar-link::before {
+    position: absolute;
+    inset: 0 auto 0 0;
+    width: 3px;
+    border-radius: 0 4px 4px 0;
+    background: var(--ajo-accent);
+    content: "";
+    opacity: 0;
+    transform: scaleY(.3);
+    transition: opacity .3s ease, transform .3s var(--ajo-ease-spring);
+}
+
+.sidebar-link:hover::before,
+.sidebar-link.active::before {
+    opacity: 1;
+    transform: scaleY(1);
+}
+
+.sidebar-link.active {
+    background: linear-gradient(100deg, var(--ajo-primary), #0a9960);
+}
+
+.notification-count,
+.nav-count {
+    animation: ajo-pulse 2.8s ease-in-out infinite;
+}
+
+.mobile-menu-button:hover span:nth-child(2) {
+    transform: translateX(3px);
+}
+
+.mobile-menu-button span {
+    transition: transform .3s var(--ajo-ease-spring);
+}
+
+/* Buttons: tactile but restrained */
+.btn-brand,
+.btn-success {
+    position: relative;
+    overflow: hidden;
+    isolation: isolate;
+    background-image: linear-gradient(135deg, var(--ajo-primary), #0c9b61);
+}
+
+.btn-brand::after,
+.btn-success::after {
+    position: absolute;
+    z-index: -1;
+    inset: 0;
+    background: linear-gradient(105deg, transparent 20%, rgba(255, 255, 255, .24) 48%, transparent 76%);
+    content: "";
+    transform: translateX(-125%);
+    transition: transform .65s var(--ajo-ease-smooth);
+}
+
+.btn-brand:hover::after,
+.btn-success:hover::after {
+    transform: translateX(125%);
+}
+
+.btn-outline-brand:hover,
+.btn-outline-primary:hover,
+.btn-light:hover,
+.btn-outline-secondary:hover {
+    transform: translateY(-1px);
+}
+
+/* Cards and panels */
+.card,
+.app-card,
+.app-section-card,
+.group-card,
+.group-directory-card,
+.workspace-section,
+.workspace-aside-card,
+.workspace-cycle-card,
+.dashboard-metric-card,
+.dashboard-group-card,
+.form-guidance-card,
+.how-card,
+.notification-item {
+    position: relative;
+    transition: transform .42s var(--ajo-ease-spring), box-shadow .42s ease, border-color .3s ease, background-color .3s ease;
+}
+
+.card:hover,
+.app-card:hover,
+.app-section-card:hover,
+.group-card:hover,
+.group-directory-card:hover,
+.workspace-section:hover,
+.workspace-aside-card:hover,
+.workspace-cycle-card:hover,
+.dashboard-metric-card:hover,
+.dashboard-group-card:hover,
+.form-guidance-card:hover,
+.how-card:hover,
+.notification-item:hover {
+    transform: translateY(-4px);
+    box-shadow: 0 18px 42px rgba(20, 48, 32, .10);
+}
+
+.dashboard-metric-card strong,
+.workspace-metric strong,
+.metric-value {
+    background: linear-gradient(135deg, var(--ajo-ink), var(--ajo-primary));
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+}
+
+.dashboard-metric-highlight {
+    animation: ajo-highlight 3.5s ease-in-out infinite;
+}
+
+/* Forms retain their original dimensions, with clearer focus feedback. */
+.form-control,
+.form-select,
+.activation-date-field input {
+    transition: border-color .25s ease, box-shadow .25s ease, transform .25s var(--ajo-ease-spring);
+}
+
+.form-control:focus,
+.form-select:focus,
+.activation-date-field input:focus {
+    transform: translateY(-1px);
+}
+
+.form-check-input {
+    transition: box-shadow .25s ease, transform .25s var(--ajo-ease-spring);
+}
+
+.form-check-input:checked {
+    animation: ajo-check-pop .32s var(--ajo-ease-spring);
+}
+
+/* Alerts and state feedback */
+.message-alert,
+.alert,
+.workspace-notice {
+    animation: ajo-slide-in .55s var(--ajo-ease-spring) both;
+}
+
+.message-indicator,
+.empty-state-icon,
+.group-empty-icon,
+.section-empty-icon,
+.notification-item-icon,
+.workspace-action-icon {
+    transition: transform .35s var(--ajo-ease-spring), box-shadow .35s ease;
+}
+
+.message-alert:hover .message-indicator,
+.empty-state:hover .empty-state-icon,
+.group-directory-empty:hover .group-empty-icon,
+.notification-item:hover .notification-item-icon {
+    transform: rotate(-7deg) scale(1.08);
+    box-shadow: 0 7px 18px var(--ajo-glow);
+}
+
+/* Landing page energy */
+.hero-section,
+.features-section,
+.public-section,
+.closing-section {
+    position: relative;
+}
+
+.hero-section::before,
+.features-section::before,
+.closing-card::before {
+    position: absolute;
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    background: var(--ajo-accent);
+    box-shadow: 0 0 0 7px rgba(22, 185, 120, .10), 0 0 30px rgba(22, 185, 120, .34);
+    content: "";
+    opacity: .8;
+    animation: ajo-float 5s ease-in-out infinite;
+}
+
+.hero-section::before {
+    top: 16%;
+    right: 8%;
+}
+
+.features-section::before {
+    right: 11%;
+    bottom: 15%;
+    animation-delay: -2s;
+}
+
+.closing-card::before {
+    top: 20%;
+    right: 4%;
+    background: #c2f5d8;
+}
+
+.hero-label-dot {
+    animation: ajo-pulse 2.4s ease-in-out infinite;
+}
+
+.hero-title span,
+.features-heading span {
+    background: linear-gradient(110deg, var(--ajo-primary), var(--ajo-accent));
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+}
+
+.hero-photo-frame {
+    transform: rotate(1deg);
+    transition: transform .7s var(--ajo-ease-spring), box-shadow .7s ease;
+}
+
+.hero-visual:hover .hero-photo-frame {
+    transform: rotate(0deg) scale(1.015);
+    box-shadow: 0 24px 54px rgba(20, 48, 32, .15);
+}
+
+.hero-floating-card {
+    animation: ajo-float 5.5s ease-in-out infinite;
+}
+
+.hero-floating-card.card-two {
+    animation-delay: -2.5s;
+}
+
+.feature-check,
+.trust-check,
+.benefit-icon,
+.how-number {
+    transition: transform .35s var(--ajo-ease-spring), background-color .3s ease;
+}
+
+.feature-row:hover .feature-check,
+.benefit-item:hover .benefit-icon,
+.how-card:hover .how-number {
+    transform: rotate(-8deg) scale(1.1);
+    background-color: var(--ajo-accent-soft);
+}
+
+/* Workspace-specific accents */
+.group-workspace-avatar,
+.group-avatar,
+.member-avatar,
+.profile-avatar {
+    background: linear-gradient(145deg, var(--ajo-primary-soft), #d4f6e3);
+    transition: transform .4s var(--ajo-ease-spring), box-shadow .4s ease;
+}
+
+.group-workspace-identity:hover .group-workspace-avatar,
+.group-directory-card:hover .group-avatar,
+.dashboard-group-card:hover .group-avatar {
+    transform: rotate(-5deg) scale(1.06);
+    box-shadow: 0 10px 22px var(--ajo-glow);
+}
+
+.group-workspace-nav a,
+.workspace-action-link,
+.text-link {
+    transition: color .25s ease, background-color .25s ease, transform .3s var(--ajo-ease-spring);
+}
+
+.group-workspace-nav a:hover,
+.workspace-action-link:hover {
+    transform: translateX(3px);
+}
+
+.group-workspace-nav a.active {
+    box-shadow: inset 0 -2px 0 var(--ajo-accent);
+}
+
+.workspace-next-action,
+.workspace-security-note,
+.invitation-notice {
+    background-image: linear-gradient(135deg, rgba(232, 246, 238, .95), rgba(255, 255, 255, .88));
+}
+
+/* Modals keep Bootstrap's behavior but feel more deliberate. */
+.modal.fade .modal-dialog {
+    transform: translateY(18px) scale(.98);
+    transition: transform .35s var(--ajo-ease-spring);
+}
+
+.modal.show .modal-dialog {
+    transform: translateY(0) scale(1);
+}
+
+/* Accessibility: never force motion on users who ask for less. */
+@media (prefers-reduced-motion: reduce) {
+    .app-body::before,
+    .app-body::after,
+    .account-body::before,
+    .account-body::after,
+    .public-body::before,
+    .public-body::after,
+    .dashboard-metric-highlight,
+    .notification-count,
+    .nav-count,
+    .hero-label-dot,
+    .hero-floating-card,
+    .hero-section::before,
+    .features-section::before,
+    .closing-card::before {
+        animation: none !important;
+    }
+
+    .app-content > *,
+    .auth-card,
+    .auth-introduction,
+    .invitation-card,
+    .hero-content,
+    .hero-visual,
+    .public-section .section-heading,
+    .features-section .row,
+    .closing-card {
+        animation: none !important;
+    }
+
+    *,
+    *::before,
+    *::after {
+        scroll-behavior: auto !important;
+        transition-duration: .01ms !important;
+    }
+}
+
+@keyframes ajo-rise-in {
+    from { opacity: 0; transform: translateY(14px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes ajo-slide-in {
+    from { opacity: 0; transform: translateX(-10px); }
+    to { opacity: 1; transform: translateX(0); }
+}
+
+@keyframes ajo-float {
+    0%, 100% { transform: translateY(0); }
+    50% { transform: translateY(-8px); }
+}
+
+@keyframes ajo-drift {
+    from { transform: translate3d(-2%, -1%, 0) scale(1); }
+    to { transform: translate3d(4%, 3%, 0) scale(1.08); }
+}
+
+@keyframes ajo-pulse {
+    0%, 100% { box-shadow: 0 0 0 0 rgba(22, 185, 120, 0); }
+    50% { box-shadow: 0 0 0 5px rgba(22, 185, 120, .13); }
+}
+
+@keyframes ajo-highlight {
+    0%, 100% { box-shadow: var(--ajo-shadow-xs); }
+    50% { box-shadow: 0 10px 28px rgba(193, 122, 23, .13); }
+}
+
+@keyframes ajo-check-pop {
+    0% { transform: scale(.8); }
+    70% { transform: scale(1.15); }
+    100% { transform: scale(1); }
+}
+/* =========================================================
+   AJOCIRCLE — WORKSPACE ALIGNMENT & MOBILE CONSOLIDATION
+   Final layout contract for group workspace partials.
+========================================================= */
+
+/* Prevent grid and flex children from expanding beyond their columns. */
+.app-shell,
+.app-main,
+.app-content,
+.workspace-page,
+.group-workspace-content,
+.group-workspace-main,
+.group-workspace-aside,
+.group-workspace-main > *,
+.group-workspace-aside > *,
+.workspace-panel,
+.contributions-panel,
+.form-page,
+.form-main-card,
+.form-guidance-card {
+    min-width: 0;
+    max-width: 100%;
+}
+
+.group-workspace-content {
+    grid-template-columns: minmax(0, 1fr) minmax(260px, 300px);
+    align-items: start;
+}
+
+.group-workspace-main {
+    min-width: 0;
+    width: 100%;
+}
+
+/* A workspace panel owns its width; nested form wrappers must not center
+   themselves or impose a second page-width constraint. */
+.group-workspace-main > .form-page,
+.group-workspace-main > .workspace-panel,
+.group-workspace-main > .contributions-panel {
+    width: 100%;
+    max-width: none;
+    margin: 0;
+}
+
+/* Use one visual surface for each panel. Nested cards become quiet inner
+   sections instead of drawing competing borders against their parent. */
+.workspace-section > .app-card,
+.workspace-section > .card,
+.group-workspace-main > .app-card,
+.group-workspace-main > .card {
+    min-width: 0;
+    max-width: 100%;
+}
+
+.workspace-section > .app-card,
+.workspace-section > .card {
+    border: 0;
+    background: transparent;
+    box-shadow: none;
+}
+
+.group-workspace-main > .form-page > .app-card,
+.group-workspace-main > .form-page > .card {
+    margin-right: 0;
+    margin-left: 0;
+}
+
+/* Bootstrap rows use negative gutters. Keep them inside their containing
+   cards so their columns never touch or cross the card border. */
+.group-workspace-main .row {
+    --bs-gutter-x: 1rem;
+    --bs-gutter-y: 1rem;
+    min-width: 0;
+    max-width: 100%;
+}
+
+.group-workspace-main .row > * {
+    min-width: 0;
+}
+
+.group-workspace-main .app-card > .row,
+.group-workspace-main .card-body > .row {
+    margin-right: calc(var(--bs-gutter-x) * -.5);
+    margin-left: calc(var(--bs-gutter-x) * -.5);
+}
+
+/* Members and contribution rows must be allowed to wrap long names,
+   references, email addresses and action groups. */
+.member-row,
+.member-identity,
+.member-actions,
+.member-record-details,
+.contribution-review-item,
+.contribution-history-row,
+.contribution-review-details,
+.contribution-review-action {
+    min-width: 0;
+}
+
+.member-identity > div:last-child,
+.contribution-review-details,
+.contribution-history-row > div:first-child {
+    overflow-wrap: anywhere;
+}
+
+.member-actions,
+.contribution-review-action {
+    max-width: 100%;
+}
+
+.contribution-review-action form {
+    max-width: 100%;
+}
+
+/* Payouts uses Bootstrap .card; align it with the application surface. */
+.workspace-panel > .card,
+.workspace-panel .card {
+    border: 1px solid var(--ajo-border);
+    border-radius: var(--ajo-radius-lg);
+    background: var(--ajo-surface);
+    box-shadow: var(--ajo-shadow-xs);
+}
+
+.workspace-panel .card-body {
+    min-width: 0;
+    padding: 22px;
+}
+
+.workspace-panel .border.rounded {
+    border-color: var(--ajo-border) !important;
+    border-radius: var(--ajo-radius-md) !important;
+    background: var(--ajo-surface-muted);
+}
+
+.workspace-panel .progress {
+    overflow: hidden;
+    border-radius: 999px;
+    background: var(--ajo-border);
+}
+
+/* Keep content panels visually stable: cards should not jump on hover. */
+.group-workspace-main .app-card:hover,
+.group-workspace-main .card:hover,
+.group-workspace-main .workspace-section:hover,
+.group-workspace-aside .workspace-aside-card:hover,
+.group-workspace-aside .form-guidance-card:hover {
+    transform: none;
+    box-shadow: var(--ajo-shadow-xs);
+}
+
+/* Reserve transform promotion for elements that actually animate. */
+a,
+button,
+.btn,
+.card,
+.app-card,
+.app-section-card,
+.group-card,
+.group-directory-card,
+.workspace-section,
+.workspace-aside-card,
+.workspace-cycle-card,
+.dashboard-metric-card,
+.dashboard-group-card,
+.notification-item,
+.form-guidance-card,
+.how-card {
+    will-change: auto;
+}
+
+@media (max-width: 1100px) {
+    .group-workspace-content {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .group-workspace-aside {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@media (max-width: 767.98px) {
+    .group-workspace-content {
+        gap: 16px;
+    }
+
+    .group-workspace-main,
+    .group-workspace-aside {
+        gap: 16px;
+    }
+
+    .group-workspace-aside {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .group-workspace-heading {
+        align-items: flex-start;
+    }
+
+    .group-workspace-identity {
+        min-width: 0;
+        width: 100%;
+    }
+
+    .group-workspace-meta {
+        flex-wrap: wrap;
+        overflow-wrap: anywhere;
+    }
+
+    .workspace-section,
+    .workspace-aside-card,
+    .form-guidance-card {
+        padding: 17px;
+    }
+
+    .group-workspace-main .row {
+        --bs-gutter-x: .85rem;
+        --bs-gutter-y: .85rem;
+    }
+
+    .workspace-panel .card-body {
+        padding: 17px;
+    }
+
+    .member-row,
+    .contribution-review-item,
+    .contribution-history-row {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+
+    .member-actions,
+    .contribution-review-action {
+        width: 100%;
+        flex: 1 1 auto;
+        text-align: left;
+    }
+}
+
+@media (max-width: 575.98px) {
+    .group-workspace-nav {
+        width: 100%;
+        max-width: 100%;
+        padding-bottom: 4px;
+    }
+
+    .workspace-section,
+    .workspace-aside-card,
+    .form-guidance-card {
+        padding: 15px;
+        border-radius: var(--ajo-radius-md);
+    }
+
+    .workspace-panel .card-body {
+        padding: 15px;
+    }
+
+    .group-workspace-main .row {
+        --bs-gutter-x: .7rem;
+        --bs-gutter-y: .7rem;
+    }
+
+    .group-workspace-main .btn,
+    .group-workspace-aside .btn,
+    .member-actions .btn,
+    .contribution-review-action .btn {
+        max-width: 100%;
+        white-space: normal;
+    }
+
+    .workspace-panel .row > [class*="col-"] {
+        min-width: 0;
+    }
+
+    .workspace-panel .progress {
+        max-width: 100%;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .group-workspace-main *,
+    .group-workspace-aside * {
+        animation: none !important;
+        transition-duration: .01ms !important;
+    }
+}
+
+
+/* =========================================================
+   DIGITAL AJO — PERFORMANCE-FIRST VISUAL OVERRIDES
+   CSS only. No scripts, templates, forms, or behavior changed.
+========================================================= */
+
+html {
+    scroll-behavior: smooth;
+    scroll-padding-top: 80px;
+}
+
+body {
+    overscroll-behavior-y: auto;
+    text-rendering: optimizeSpeed;
+}
+
+/* Remove large fixed animated layers that cause continuous repaints. */
+.app-body::before,
+.app-body::after,
+.account-body::before,
+.account-body::after,
+.public-body::before,
+.public-body::after,
+.hero-section::before,
+.features-section::before,
+.closing-card::before {
+    display: none !important;
+    animation: none !important;
+}
+
+/* Keep first paint immediate: no page-wide entrance animations. */
+.app-content > *,
+.auth-card,
+.auth-introduction,
+.invitation-card,
+.hero-content,
+.hero-visual,
+.public-section .section-heading,
+.features-section .row,
+.closing-card,
+.ajo-reveal-ready,
+.ajo-reveal-ready.ajo-is-visible {
+    opacity: 1 !important;
+    transform: none !important;
+    animation: none !important;
+}
+
+/* Stop continuous badge, hero, and status motion. */
+.dashboard-metric-highlight,
+.notification-count,
+.nav-count,
+.hero-label-dot,
+.hero-floating-card,
+.hero-floating-card.card-two {
+    animation: none !important;
+}
+
+/* Blur filters are expensive on mobile and lower-power devices. */
+.mobile-header,
+.public-header {
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+    background: rgba(255, 255, 255, .98);
+}
+
+/* Use inexpensive transitions only. */
+.card,
+.app-card,
+.app-section-card,
+.group-card,
+.group-directory-card,
+.workspace-section,
+.workspace-aside-card,
+.workspace-cycle-card,
+.dashboard-metric-card,
+.dashboard-group-card,
+.form-guidance-card,
+.how-card,
+.notification-item {
+    will-change: auto !important;
+    transition: border-color 160ms ease, background-color 160ms ease, box-shadow 160ms ease !important;
+}
+
+.card:hover,
+.app-card:hover,
+.app-section-card:hover,
+.group-card:hover,
+.group-directory-card:hover,
+.workspace-section:hover,
+.workspace-aside-card:hover,
+.workspace-cycle-card:hover,
+.dashboard-metric-card:hover,
+.dashboard-group-card:hover,
+.form-guidance-card:hover,
+.how-card:hover,
+.notification-item:hover {
+    transform: none !important;
+    box-shadow: var(--ajo-shadow-xs) !important;
+}
+
+/* Preserve useful feedback on controls without animating layout. */
+.btn,
+.sidebar-link,
+.group-workspace-nav a,
+.workspace-action-link,
+.text-link,
+.public-nav-link,
+.form-control,
+.form-select {
+    transition: color 140ms ease, background-color 140ms ease,
+        border-color 140ms ease, box-shadow 140ms ease !important;
+}
+
+.btn:hover,
+.sidebar-link:hover,
+.group-workspace-nav a:hover,
+.workspace-action-link:hover {
+    transform: none !important;
+}
+
+.app-brand-mark,
+.group-workspace-avatar,
+.group-avatar,
+.member-avatar,
+.profile-avatar,
+.feature-check,
+.trust-check,
+.benefit-icon,
+.how-number {
+    transition: background-color 140ms ease, box-shadow 140ms ease !important;
+}
+
+.app-brand:hover .app-brand-mark,
+.group-workspace-identity:hover .group-workspace-avatar,
+.group-directory-card:hover .group-avatar,
+.dashboard-group-card:hover .group-avatar,
+.feature-row:hover .feature-check,
+.benefit-item:hover .benefit-icon,
+.how-card:hover .how-number {
+    transform: none !important;
+}
+
+/* Safe even if an old cached script references the former ripple class. */
+.ajo-ripple {
+    display: none !important;
+    animation: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    html {
+        scroll-behavior: auto;
+    }
+}
+
+@media (max-width: 767.98px) {
+    .mobile-header {
+        box-shadow: 0 2px 10px rgba(20, 48, 32, .06);
+    }
+
+    .hero-photo-frame,
+    .hero-floating-card {
+        transform: none !important;
+    }
+}

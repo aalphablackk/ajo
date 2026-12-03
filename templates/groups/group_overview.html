@@ -68,11 +68,11 @@
     {% endfor %}
 
 
-    <span class="workspace-nav-disabled workspace-tab-disabled"
+    {% comment %} <span class="workspace-nav-disabled workspace-tab-disabled"
           aria-disabled="true"
           title="This feature is not available yet">
         Activity
-    </span>
+    </span> {% endcomment %}
 
 </nav>
 
@@ -203,36 +203,20 @@
                         <span aria-hidden="true">→</span>
                     </a>
                 {% endif %} {% endcomment %}
-{% if is_owner %}
+{% comment %} {% if is_owner %}
     <a href="{% url 'groups:contribution_management' group.id %}"
        class="btn btn-outline-secondary">
         Manage contributions
     </a>
-{% endif %}
+{% endif %} {% endcomment %}
 
 {% if is_owner %}
-
     <div class="workspace-management-actions">
         <span class="section-eyebrow">GROUP CONTROLS</span>
 
-        {% if group.status == "draft" %}
-            <form method="POST" action="{% url 'groups:publish_group' group.id %}">
-                {% csrf_token %}
-                <button type="submit" class="btn btn-brand btn-sm w-100">
-                    Publish group
-                </button>
-            </form>
-
-            <button
-                type="button"
-                class="btn btn-outline-danger btn-sm w-100"
-                data-bs-toggle="modal"
-                data-bs-target="#deleteGroupModal">
-                Delete draft group
-            </button>
-
-        {% elif group.status == "open" %}
-            <form method="POST" action="{% url 'groups:close_group' group.id %}">
+        {% if group.status == "open" %}
+            <form method="POST"
+                  action="{% url 'groups:close_group' group.id %}">
                 {% csrf_token %}
                 <button type="submit"
                         class="btn btn-outline-danger btn-sm w-100">
@@ -241,58 +225,28 @@
             </form>
 
         {% elif group.status == "closed" %}
-            <form method="POST" action="{% url 'groups:reopen_group' group.id %}">
+            <form method="POST"
+                  action="{% url 'groups:reopen_group' group.id %}">
                 {% csrf_token %}
-                <button type="submit" class="btn btn-outline-brand btn-sm w-100">
+                <button type="submit"
+                        class="btn btn-outline-brand btn-sm w-100">
                     Reopen group
                 </button>
             </form>
         {% endif %}
 
-        {% if group.status == "draft" or group.status == "open" %}
-            <form method="POST"
-                  action="{% url 'groups:toggle_invitation' group.id %}">
-                {% csrf_token %}
-                <button type="submit" class="btn btn-light btn-sm w-100">
-                    {% if group.invitation_active %}
-                        Deactivate invitation
-                    {% else %}
-                        Activate invitation
-                    {% endif %}
-                </button>
-            </form>
+        {% if True %}
+            <button type="button"
+                    class="btn btn-outline-danger btn-sm w-100"
+                    data-bs-toggle="modal"
+                    data-bs-target="#deleteGroupModal">
+                Delete draft group
+            </button>
         {% endif %}
     </div>
-
 {% endif %}
 
             </section>
-
-            {% if is_owner and group.status == "open" and group.invitation_active %}
-                {% url 'groups:invitation_detail' group.invitation_token as invitation_path %}
-
-                <section class="workspace-aside-card">
-                    <h2>Invite members</h2>
-                    <p>Share this link with people you want to invite.</p>
-
-                    <div class="input-group">
-                        <input
-                            type="text"
-                            id="workspaceInviteLink"
-                            class="form-control"
-                            value="{{ request.scheme }}://{{ request.get_host }}{{ invitation_path }}"
-                            readonly
-                            aria-label="Group invitation link"
-                        >
-                        <button type="button"
-                                class="btn btn-brand"
-                                data-copy-target="workspaceInviteLink">
-                            Copy
-                        </button>
-                    </div>
-                </section>
-            {% endif %}
-
             <section class="workspace-aside-card workspace-security-note">
                 <span class="section-eyebrow">YOUR RECORDS</span>
                 <strong>Keep your Ajo transparent.</strong>
@@ -308,7 +262,7 @@
 
 </section>
 
-{% if is_owner and group.status == "draft" %}
+{% if is_owner %}
 <div class="modal fade" id="deleteGroupModal" tabindex="-1"
      aria-labelledby="deleteGroupModalLabel" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered">

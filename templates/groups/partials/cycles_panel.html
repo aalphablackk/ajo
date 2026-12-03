@@ -1,8 +1,10 @@
 
 <div class="workspace-section">
 
+    {% comment %} {# ============================================================
+       CYCLE HEADER
+       ============================================================ #} {% endcomment %}
     <div class="workspace-section-heading">
-
         <div>
             <span class="section-eyebrow">SAVINGS MANAGEMENT</span>
             <h2>Group cycles</h2>
@@ -12,55 +14,110 @@
         </div>
 
         {% if is_owner %}
-
             {% if latest_cycle and latest_cycle.status == "completed" %}
-
                 <a href="{% url 'groups:create_cycle' group.id %}"
                    class="btn btn-brand btn-sm">
                     + Create new cycle
                 </a>
-
             {% elif not latest_cycle %}
-
                 <a href="{% url 'groups:create_cycle' group.id %}"
                    class="btn btn-brand btn-sm">
                     + Create first cycle
                 </a>
-
             {% else %}
-
                 <button type="button"
                         class="btn btn-secondary btn-sm"
                         disabled>
                     + Create new cycle
                 </button>
-
             {% endif %}
-
         {% endif %}
-
     </div>
 
+    {% comment %} {# ============================================================
+       CYCLE SUMMARY
+       ============================================================ #} {% endcomment %}
+    {% if cycles %}
+        <div class="row g-3 mb-4">
+
+            <div class="col-sm-6 col-xl-4">
+                <div class="metric-card">
+                    <span class="metric-label">Total cycles</span>
+                    <strong class="metric-value">{{ cycles|length }}</strong>
+                    <span class="metric-caption">Cycle arrangements in this group</span>
+                </div>
+            </div>
+
+            <div class="col-sm-6 col-xl-4">
+                <div class="metric-card">
+                    <span class="metric-label">Latest cycle</span>
+                    <strong class="metric-value">
+                        {% if latest_cycle %}
+                            #{{ latest_cycle.cycle_number }}
+                        {% else %}
+                            —
+                        {% endif %}
+                    </strong>
+                    <span class="metric-caption">
+                        {% if latest_cycle %}
+                            {{ latest_cycle.get_status_display }}
+                        {% else %}
+                            No cycle available
+                        {% endif %}
+                    </span>
+                </div>
+            </div>
+
+            <div class="col-sm-6 col-xl-4">
+                <div class="metric-card">
+                    <span class="metric-label">Active participants</span>
+                    <strong class="metric-value">
+                        {% if latest_cycle %}
+                            {{ latest_cycle.active_participant_count }}
+                        {% else %}
+                            0
+                        {% endif %}
+                    </strong>
+                    <span class="metric-caption">In the latest cycle</span>
+                </div>
+            </div>
+
+        </div>
+    {% endif %}
+
+    {% comment %} {# ============================================================
+       CYCLE LIST
+       First cycle in the existing cycles ordering is shown normally.
+       Remaining cycles are grouped under Show more.
+       ============================================================ #} {% endcomment %}
 
     {% if cycles %}
 
         {% for cycle in cycles %}
 
-            <div class="app-card mb-3">
+            {% if forloop.counter == 2 %}
+                <details class="cycle-history-details mt-3">
+                    <summary class="btn btn-light btn-sm">
+                        Show remaining cycles ({{ cycles|length|add:"-1" }})
+                    </summary>
+                    <div class="mt-3">
+            {% endif %}
 
+            <article class="app-card mb-3">
+
+                {# Cycle heading and status #}
                 <div class="d-flex justify-content-between align-items-start flex-wrap gap-3">
 
                     <div>
-
                         <span class="section-eyebrow">
-    CYCLE {{ cycle.cycle_number }}
-    ·
-    {% if cycle.onboarding_type == "existing" %}
-        EXISTING AJO
-    {% else %}
-        NEW AJO
-    {% endif %}
-</span>
+                            CYCLE {{ cycle.cycle_number }}
+                            ·
+                            {% if cycle.onboarding_type == "existing" %}
+                                EXISTING AJO
+                            {% else %}
+                                NEW AJO
+                            {% endif %}
+                        </span>
 
                         <h3 class="h5 fw-bold mb-3">
                             Cycle {{ cycle.cycle_number }}
@@ -85,14 +142,15 @@
 
                         <p class="mb-1">
                             Start date:
-                            <strong>{{ cycle.start_date|default:"Not scheduled" }}</strong>
+                            <strong>
+                                {{ cycle.start_date|date:"M d, Y"|default:"Not scheduled" }}
+                            </strong>
                         </p>
 
                         <p class="mb-0">
-                            Participants:
+                            Active participants:
                             <strong>{{ cycle.active_participant_count }}</strong>
                         </p>
-
                     </div>
 
                     <span class="status-pill
@@ -110,137 +168,204 @@
 
                 </div>
 
+                {% comment %} {# ====================================================
+                   SETUP GUIDANCE
+                   ==================================================== #} {% endcomment %}
+
+                {% if is_owner and cycle.onboarding_type == "existing" and cycle.status == "draft" or is_owner and cycle.onboarding_type == "existing" and cycle.status == "setup" %}
+
+                    <div class="alert alert-info mt-4 mb-3">
+                        <strong>Existing Ajo setup</strong>
+                        <p class="mb-2">
+                            Add existing participants, arrange the original
+                            payout order and import completed rounds before
+                            activating the remaining rounds on Digital Ajo.
+                        </p>
+
+                        <a href="{% url 'groups:manage_existing_ajo_participants' group.id cycle.id %}"
+                           class="btn btn-success btn-sm">
+                            Continue Existing Ajo Setup →
+                        </a>
+                    </div>
+
+                {% elif is_owner and cycle.onboarding_type == "new" and cycle.status == "draft" or is_owner and cycle.onboarding_type == "new" and cycle.status == "setup" %}
+
+                    <div class="alert alert-light border mt-4 mb-3">
+                        <strong>New Ajo setup</strong>
+                        <p class="mb-0">
+                            Select participants, arrange the payout rotation
+                            and confirm the first payout date before activation.
+                        </p>
+                    </div>
+
+                {% endif %}
+
+                {% comment %} {# ====================================================
+                   PARTICIPANTS
+                   ==================================================== #} {% endcomment %}
 
                 <hr class="my-4">
-                    {% if cycle.onboarding_type == "existing" and is_owner and cycle.status == "draft" or cycle.onboarding_type == "existing" and is_owner and cycle.status == "setup" %}
-
-    <div class="alert alert-info">
-        <strong>Existing Ajo setup</strong>
-        <p class="mb-2">
-            This group already has an ongoing savings arrangement.
-            Add its existing participants, arrange the original payout
-            order and import completed rounds before activating the
-            remaining rounds on Digital Ajo.
-        </p>
-
-        <a href="{% url 'groups:manage_existing_ajo_participants' group.id cycle.id %}"
-           class="btn btn-success btn-sm">
-            Continue Existing Ajo Setup →
-        </a>
-    </div>
-
-{% elif cycle.onboarding_type == "new" and is_owner and cycle.status == "draft" %}
-
-    <div class="alert alert-light border">
-        <strong>New Ajo setup</strong>
-        <p class="mb-0">
-            Select participants, arrange the payout rotation and
-            confirm the first payout date before activation.
-        </p>
-    </div>
-
-{% endif %}
 
                 <div class="section-card-heading">
                     <div>
                         <h2>Active participants</h2>
                         <p>Members included in this cycle.</p>
                     </div>
+
+                    <span class="status-pill status-info">
+                        {{ cycle.active_participant_count }} participants
+                    </span>
                 </div>
 
+                {% if cycle.active_participant_count > 0 %}
 
-                <div class="member-list">
+                    <div class="member-list">
 
-                    {% for participant in cycle.participants.all %}
+                        {% for participant in cycle.participants.all %}
 
-                        {% if participant.status == "active" %}
+                            {% if participant.status == "active" %}
 
-                            <div class="member-row">
+                                {% if forloop.counter <= 5 %}
 
-                                <div class="member-identity">
+                                    <div class="member-row">
 
-                                    <div class="member-avatar">
-                                        {{ participant.membership.user.full_name|default:participant.membership.user.email|first|upper }}
-                                    </div>
+                                        <div class="member-identity">
+                                            <div class="member-avatar">
+                                                {{ participant.membership.user.full_name|default:participant.membership.user.email|first|upper }}
+                                            </div>
 
-                                    <div>
-                                        <strong>
-                                            {{ participant.membership.user.full_name }}
-                                        </strong>
+                                            <div>
+                                                <strong>
+                                                    {{ participant.membership.user.full_name|default:participant.membership.user.email }}
+                                                </strong>
 
-                                        <span>
-                                            {{ participant.membership.user.email }}
+                                                <span>
+                                                    {{ participant.membership.user.email }}
+                                                </span>
+                                            </div>
+                                        </div>
+
+                                        <span class="status-pill status-info">
+                                            {% if participant.payout_position %}
+                                                Position {{ participant.payout_position }}
+                                            {% else %}
+                                                Position not assigned
+                                            {% endif %}
                                         </span>
+
                                     </div>
 
-                                </div>
+                                {% else %}
 
-                                <span class="status-pill status-info">
-
-                                    {% if participant.payout_position %}
-                                        Position {{ participant.payout_position }}
-                                    {% else %}
-                                        Position not assigned
+                                    {% if forloop.counter == 6 %}
+                                        <details class="cycle-participants-details mt-3">
+                                            <summary>
+                                                Show more participants
+                                            </summary>
+                                            <div class="mt-3">
                                     {% endif %}
 
-                                </span>
+                                    <div class="member-row">
 
-                            </div>
+                                        <div class="member-identity">
+                                            <div class="member-avatar">
+                                                {{ participant.membership.user.full_name|default:participant.membership.user.email|first|upper }}
+                                            </div>
 
-                        {% endif %}
+                                            <div>
+                                                <strong>
+                                                    {{ participant.membership.user.full_name|default:participant.membership.user.email }}
+                                                </strong>
 
-                    {% empty %}
+                                                <span>
+                                                    {{ participant.membership.user.email }}
+                                                </span>
+                                            </div>
+                                        </div>
 
-                        <div class="section-empty">
-                            <p>No participants yet.</p>
-                        </div>
+                                        <span class="status-pill status-info">
+                                            {% if participant.payout_position %}
+                                                Position {{ participant.payout_position }}
+                                            {% else %}
+                                                Position not assigned
+                                            {% endif %}
+                                        </span>
 
-                    {% endfor %}
+                                    </div>
 
-                </div>
+                                    {% if forloop.last %}
+                                            </div>
+                                        </details>
+                                    {% endif %}
+
+                                {% endif %}
+
+                            {% endif %}
+
+                        {% endfor %}
+
+                    </div>
+
+                {% else %}
+
+                    <div class="section-empty">
+                        <strong>No active participants</strong>
+                        <p>
+                            This cycle does not currently have any active participants.
+                        </p>
+                    </div>
+
+                {% endif %}
+
+                {% comment %} {# ====================================================
+                   CYCLE ACTIONS
+                   ==================================================== #} {% endcomment %}
+
                 {% if cycle.status == "active" %}
                     <div class="mt-4">
-                       <a
-                            href="{% url 'groups:group_workspace' group.id %}?tab=contributions"
-                            class="btn btn-brand btn-sm">
-                            View contributions
+                        <a href="{% url 'groups:group_workspace' group.id %}?tab=contributions"
+                           class="btn btn-brand btn-sm">
+                            View contributions →
                         </a>
                     </div>
                 {% endif %}
 
                 {% if is_owner %}
+                    <div class="mt-3">
 
-    <div class="mt-3">
+                        {% if cycle.onboarding_type == "existing" and cycle.status == "draft" or cycle.onboarding_type == "existing" and cycle.status == "setup" %}
 
-        {% if cycle.onboarding_type == "existing" and cycle.status == "draft" or cycle.onboarding_type == "existing" and cycle.status == "setup" %}
+                            <a href="{% url 'groups:manage_existing_ajo_participants' group.id cycle.id %}"
+                               class="btn btn-success btn-sm">
+                                Continue Existing Ajo Setup
+                            </a>
 
-            <a href="{% url 'groups:manage_existing_ajo_participants' group.id cycle.id %}"
-               class="btn btn-success btn-sm">
-                Continue Existing Ajo Setup
-            </a>
+                        {% elif cycle.onboarding_type == "new" and cycle.status == "draft" or cycle.onboarding_type == "new" and cycle.status == "setup" %}
 
-        {% elif cycle.onboarding_type == "new" and cycle.status == "draft" or cycle.onboarding_type == "new" and cycle.status == "setup" %}
+                            <a href="{% url 'groups:manage_rotation' group.id cycle.id %}"
+                               class="btn btn-outline-brand btn-sm">
+                                Manage payout rotation
+                            </a>
 
-            <a href="{% url 'groups:manage_rotation' group.id cycle.id %}"
-               class="btn btn-outline-brand btn-sm">
-                Manage payout rotation
-            </a>
+                        {% elif cycle.rotation_confirmed_at %}
 
-        {% elif cycle.rotation_confirmed_at %}
+                            <span class="status-pill status-success">
+                                Rotation confirmed
+                            </span>
 
-            <span class="status-pill status-success">
-                Rotation confirmed
-            </span>
+                        {% endif %}
 
-        {% endif %}
+                    </div>
+                {% endif %}
 
-    </div>
-
-{% endif %}
-
-            </div>
+            </article>
 
         {% endfor %}
+
+        {% if cycles|length > 1 %}
+                    </div>
+                </details>
+        {% endif %}
 
     {% else %}
 
