@@ -4,11 +4,12 @@ import re
 
 def normalize_existing_numbers(apps, schema_editor):
     User = apps.get_model("accounts", "User")
+    User.objects.filter(phone_number="").update(phone_number=None)
     seen = {}
     duplicates = []
 
     for user in User.objects.exclude(phone_number__isnull=True).exclude(phone_number="").order_by("pk"):
-        value = re.sub(r"[\\s()\\-]", "", user.phone_number or "")
+        value = re.sub(r"[\s()\-]", "", user.phone_number or "")
         if value.startswith("00"):
             value = "+" + value[2:]
         if value.startswith("0") and len(value) == 11:
