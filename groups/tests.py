@@ -5949,3 +5949,139 @@ class PayoutEndpointTests(GroupTestBase):
             "SAMEORIGIN",
         )
         self.close_file_response(response)
+
+class BasicExistingAjoMigrationTests(GroupTestBase):
+
+    def setUp(self):
+        super().setUp()
+        self.cycle.onboarding_type = AjoCycle.OnboardingType.EXISTING
+        self.cycle.status = AjoCycle.Status.READY
+        self.cycle.rotation_confirmed_at = timezone.now()
+        self.cycle.rotation_confirmed_by = self.owner
+        self.cycle.save(update_fields=[
+            "onboarding_type",
+            "status",
+            "rotation_confirmed_at",
+            "rotation_confirmed_by",
+        ])
+
+        self.member_membership.status = GroupMembership.Status.APPROVED
+        self.member_membership.reviewed_by = self.owner
+        self.member_membership.reviewed_at = timezone.now()
+        self.member_membership.save()
+
+        self.member_participant = CycleParticipant.objects.create(
+            cycle=self.cycle,
+            membership=self.member_membership,
+            status=CycleParticipant.Status.ACTIVE,
+            payout_position=2,
+        )
+        self.owner_participant = self.cycle.participants.get(
+            membership=self.owner_membership
+        )
+        self.owner_participant.payout_position = 1
+        self.owner_participant.save(update_fields=["payout_position"])
+        self.first_payout_date = timezone.localdate() + timedelta(days=1)
+
+    def test_basic_migration_preserves_paid_members_without_fake_financial_records(self):
+        batch = create_historical_import_batch(
+            cycle_id=self.cycle.id,
+            actor=self.owner,
+            total_completed_rounds=1,
+            migration_mode=HistoricalImportBatch.MigrationMode.BASIC,
+        )
+        create_historical_rounds(
+            batch_id=batch.id,
+            actor=self.owner,
+            paid_participant_ids=[self.owner_participant.id],
+        )
+        live_rounds = finalize_historical_import(
+            batch_id=batch.id,
+            actor=self.owner,
+            first_payout_date=self.first_payout_date,
+        )
+
+        self.cycle.refresh_from_db()
+        batch.refresh_from_db()
+        historical_round = self.cycle.rounds.get(
+            record_source=AjoRound.RecordSource.HISTORICAL
+        )
+
+        self.assertEqual(self.cycle.status, AjoCycle.Status.ACTIVE)
+        self.assertEqual(batch.status, HistoricalImportBatch.Status.COMPLETED)
+        self.assertEqual(historical_round.round_number, 1)
+        self.assertEqual(historical_round.status, AjoRound.Status.COMPLETED)
+        self.assertEqual(len(live_rounds), 1)
+        self.assertEqual(live_rounds[0].round_number, 2)
+        self.assertEqual(live_rounds[0].participant, self.member_participant)
+        self.assertEqual(
+            HistoricalPayout.objects.filter(batch=batch).count(),
+            0,
+        )
+        self.assertEqual(
+            HistoricalContribution.objects.filter(batch=batch).count(),
+            0,
+        )
+        self.assertEqual(
+            HistoricalRecordReview.objects.filter(batch=batch).count(),
+            0,
+        )
+
+    def test_basic_migration_can_start_with_no_completed_rounds(self):
+        batch = create_historical_import_batch(
+            cycle_id=self.cycle.id,
+            actor=self.owner,
+            total_completed_rounds=0,
+            migration_mode=HistoricalImportBatch.MigrationMode.BASIC,
+        )
+        create_historical_rounds(
+            batch_id=batch.id,
+            actor=self.owner,
+            paid_participant_ids=[],
+        )
+        live_rounds = finalize_historical_import(
+            batch_id=batch.id,
+            actor=self.owner,
+            first_payout_date=self.first_payout_date,
+        )
+
+        self.assertEqual(len(live_rounds), 2)
+        self.assertFalse(
+            self.cycle.rounds.filter(
+                record_source=AjoRound.RecordSource.HISTORICAL
+            ).exists()
+        )
+
+
+class RoundProgressionNotificationTests(ContributionServiceTests):
+
+    def test_advancing_round_notifies_participants_about_next_recipient(self):
+        next_round = AjoRound.objects.create(
+            cycle=self.cycle,
+            round_number=2,
+            participant=self.member_participant,
+            scheduled_date=timezone.localdate(),
+            status=AjoRound.Status.UPCOMING,
+        )
+
+        advance_round(cycle_id=self.cycle.id, actor=self.owner)
+
+        notifications = GroupNotification.objects.filter(
+            group=self.group,
+            notification_type=GroupNotification.NotificationType.ROUND_ACTIVATED,
+        )
+        self.assertEqual(notifications.count(), 2)
+        self.assertTrue(
+            notifications.filter(
+                message__icontains=self.member.full_name
+            ).exists()
+        )
+
+    def test_finishing_last_round_notifies_cycle_completion(self):
+        advance_round(cycle_id=self.cycle.id, actor=self.owner)
+
+        notifications = GroupNotification.objects.filter(
+            group=self.group,
+            notification_type=GroupNotification.NotificationType.CYCLE_COMPLETED,
+        )
+        self.assertEqual(notifications.count(), 2)
