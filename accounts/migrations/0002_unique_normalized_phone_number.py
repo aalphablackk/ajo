@@ -4,7 +4,6 @@ import re
 
 def normalize_existing_numbers(apps, schema_editor):
     User = apps.get_model("accounts", "User")
-    User.objects.filter(phone_number="").update(phone_number=None)
     seen = {}
     duplicates = []
 
@@ -41,6 +40,16 @@ class Migration(migrations.Migration):
     dependencies = [("accounts", "0001_initial")]
 
     operations = [
+        migrations.AlterField(
+            model_name="user",
+            name="phone_number",
+            field=models.CharField(
+                blank=True,
+                null=True,
+                max_length=20,
+                help_text="Use one phone number per account. Nigerian numbers are saved with +234.",
+            ),
+        ),
         migrations.RunPython(normalize_existing_numbers, migrations.RunPython.noop),
         migrations.AlterField(
             model_name="user",
@@ -54,3 +63,4 @@ class Migration(migrations.Migration):
             ),
         ),
     ]
+}
