@@ -1,4 +1,3 @@
-
 from django.contrib import admin
 from django.contrib.auth.admin import UserAdmin as BaseUserAdmin
 
@@ -24,8 +23,6 @@ class UserAdmin(BaseUserAdmin):
     )
 
     list_per_page = 50
-    date_hierarchy = "date_joined"
-    list_select_related = ()
 
     list_filter = (
         "is_active",
