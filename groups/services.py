@@ -2679,6 +2679,18 @@ def advance_round(*, cycle_id, actor):
             "updated_at",
         ])
 
+        notify_cycle_participants(
+            cycle=cycle,
+            actor=actor,
+            notification_type=GroupNotification.NotificationType.CYCLE_ACTIVATED,
+            title=f"Round {next_round.round_number} is now active",
+            message=(
+                f"Round {next_round.round_number} of {cycle.group.name} is now active. "
+                f"{next_round.participant.membership.user.get_full_name() or next_round.participant.membership.user.email} "
+                "is the scheduled payout recipient."
+            ),
+        )
+
         return next_round
 
     # All scheduled rounds have now been activated and completed.
@@ -2688,5 +2700,16 @@ def advance_round(*, cycle_id, actor):
         "status",
         "updated_at",
     ])
+
+    notify_cycle_participants(
+        cycle=cycle,
+        actor=actor,
+        notification_type=GroupNotification.NotificationType.CYCLE_ACTIVATED,
+        title="Ajo cycle completed",
+        message=(
+            f"All scheduled rounds in {cycle.group.name} Cycle "
+            f"{cycle.cycle_number} have been completed."
+        ),
+    )
 
     return None
