@@ -1300,7 +1300,15 @@ class HistoricalReviewWorkflowServiceTests(GroupTestBase):
         super().setUp()
 
         self.cycle.onboarding_type = AjoCycle.OnboardingType.EXISTING
-        self.cycle.save(update_fields=["onboarding_type"])
+        self.cycle.status = AjoCycle.Status.READY
+        self.cycle.rotation_confirmed_at = timezone.now()
+        self.cycle.rotation_confirmed_by = self.owner
+        self.cycle.save(update_fields=[
+            "onboarding_type",
+            "status",
+            "rotation_confirmed_at",
+            "rotation_confirmed_by",
+        ])
 
         self.member_membership.status = GroupMembership.Status.APPROVED
         self.member_membership.reviewed_by = self.owner
