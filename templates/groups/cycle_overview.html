@@ -150,6 +150,17 @@
                         </form>
                     {% endif %}
 
+                    {% for participant in cycle.participants.all %}
+                        {% if participant.membership.user_id == request.user.id and participant.status == "active" %}
+                            {% if cycle.historical_import.status == "review" or cycle.historical_import.status == "disputed" %}
+                                <a href="{% url 'groups:review_historical_import' group.id cycle.id %}"
+                                   class="btn btn-outline-primary btn-sm mt-3">
+                                    Review historical records
+                                </a>
+                            {% endif %}
+                        {% endif %}
+                    {% endfor %}
+
                     {% if membership.role == "owner" %}
 
     <div class="mt-3">
@@ -174,6 +185,35 @@
                                 <span class="badge bg-success">
                                     Rotation Confirmed
                                 </span>
+
+                                {% if cycle.onboarding_type == "existing" and cycle.historical_import.status and cycle.historical_import.status != "ready" %}
+                                    <a href="{% url 'groups:manage_historical_import' group.id cycle.id %}"
+                                       class="btn btn-outline-secondary btn-sm ms-2">
+                                        Continue historical import
+                                    </a>
+                                    {% if cycle.historical_import.status == "disputed" %}
+                                        <a href="{% url 'groups:resolve_historical_import_disputes' group.id cycle.id %}"
+                                           class="btn btn-outline-danger btn-sm ms-2">
+                                            Resolve disputes
+                                        </a>
+                                    {% endif %}
+                                {% elif cycle.onboarding_type == "existing" and cycle.status == "ready" %}
+                                    {% if not cycle.historical_import.status %}
+                                        <a href="{% url 'groups:manage_historical_import' group.id cycle.id %}"
+                                           class="btn btn-outline-secondary btn-sm ms-2">
+                                            Import detailed history (optional)
+                                        </a>
+                                    {% endif %}
+                                    <a href="{% url 'groups:activate_cycle' group.id cycle.id %}"
+                                       class="btn btn-brand btn-sm ms-2">
+                                        Activate cycle
+                                    </a>
+                                {% elif cycle.status == "ready" %}
+                                    <a href="{% url 'groups:activate_cycle' group.id cycle.id %}"
+                                       class="btn btn-brand btn-sm ms-2">
+                                        Activate cycle
+                                    </a>
+                                {% endif %}
 
                             {% endif %}
 
