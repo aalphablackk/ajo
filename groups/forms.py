@@ -167,22 +167,6 @@ class AjoCycleForm(forms.ModelForm):
         return participants
 
 class ActivateNewCycleForm(forms.Form):
-    existing_ajo_mode = forms.ChoiceField(
-        choices=[
-            ("start_fresh", "Start tracking from AjoCircle"),
-            ("basic", "Basic migration — mark members already paid"),
-        ],
-        required=False,
-        initial="start_fresh",
-        label="How should we handle previous rounds?",
-        help_text=(
-            "Choose Start tracking if no participant has already received a payout. "
-            "If some members have already received their turn, use Basic migration "
-            "to mark them as paid without entering historical financial amounts."
-        ),
-        widget=forms.RadioSelect,
-    )
-
     already_paid_participants = forms.ModelMultipleChoiceField(
         queryset=CycleParticipant.objects.none(),
         required=False,
@@ -207,15 +191,11 @@ class ActivateNewCycleForm(forms.Form):
 
     def clean(self):
         cleaned_data = super().clean()
-        mode = cleaned_data.get("existing_ajo_mode")
         paid = cleaned_data.get("already_paid_participants")
-        if mode == "basic" and self.cycle and paid is not None:
-            if not paid.exists():
-                self.add_error(
-                    "already_paid_participants",
-                    "Select at least one participant who has already received a payout, or choose Start tracking from AjoCircle.",
-                )
-                return cleaned_data
+
+        # Selecting at least one person means Basic migration.
+        # Leaving every box clear means start tracking from AjoCircle.
+        if self.cycle and paid is not None and paid.exists():
             participant_count = self.cycle.participants.filter(
                 status=CycleParticipant.Status.ACTIVE
             ).count()
