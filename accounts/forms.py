@@ -84,6 +84,17 @@ class UserChangeForm(forms.ModelForm):
 
 # Public registration form
 class RegistrationForm(forms.ModelForm):
+    phone_number = forms.CharField(
+        label="Phone number",
+        required=True,
+        max_length=20,
+        help_text="Enter your number, for example 08012345678 or +2348012345678.",
+        widget=forms.TextInput(attrs={
+            "placeholder": "08012345678",
+            "autocomplete": "tel",
+        }),
+    )
+
     password1 = forms.CharField(
         label="Password",
         widget=forms.PasswordInput,
