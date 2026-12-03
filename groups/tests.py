@@ -6364,18 +6364,26 @@ class LeaveGroupTests(GroupTestBase):
             ).exists()
         )
 
-    def test_member_cannot_leave_while_cycle_is_ready(self):
+    def test_member_can_leave_before_cycle_activation_and_rotation_is_reset(self):
         self.cycle.status = AjoCycle.Status.READY
-        self.cycle.save(update_fields=["status"])
+        self.cycle.rotation_confirmed_at = timezone.now()
+        self.cycle.rotation_confirmed_by = self.owner
+        self.cycle.save(update_fields=[
+            "status", "rotation_confirmed_at", "rotation_confirmed_by",
+        ])
+        self.participant.payout_position = 2
+        self.participant.save(update_fields=["payout_position"])
 
         response = self.client.post(self.url)
 
-        self.assertEqual(response.status_code, 302)
+        self.assertRedirects(response, reverse("groups:my_groups"))
         self.member_membership.refresh_from_db()
-        self.assertEqual(
-            self.member_membership.status,
-            GroupMembership.Status.APPROVED,
-        )
+        self.participant.refresh_from_db()
+        self.cycle.refresh_from_db()
+        self.assertEqual(self.member_membership.status, GroupMembership.Status.REMOVED)
+        self.assertEqual(self.participant.status, CycleParticipant.Status.WITHDRAWN)
+        self.assertEqual(self.cycle.status, AjoCycle.Status.SETUP)
+        self.assertIsNone(self.cycle.rotation_confirmed_at)
 
     def test_group_owner_cannot_use_leave_member_action(self):
         self.client.force_login(self.owner)
