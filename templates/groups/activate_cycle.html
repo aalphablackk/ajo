@@ -146,6 +146,7 @@
                     </div>
                 {% else %}
                 <div class="mb-3">
+                    <p class="small text-muted">{{ form.existing_ajo_mode.help_text }}</p>
                     {% for choice in form.existing_ajo_mode %}
                         <div class="form-check mb-2">
                             {{ choice.tag }}
