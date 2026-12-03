@@ -205,3 +205,64 @@ class LoginTests(TestCase):
             response,
             f"{self.login_url}?next={self.dashboard_url}"
         )
+
+
+class ProfileEditTests(TestCase):
+    def setUp(self):
+        self.user = User.objects.create_user(
+            email="profile@example.com",
+            full_name="Profile User",
+            password="StrongPassword!2026",
+        )
+        self.url = reverse("accounts:profile_edit")
+        self.client.force_login(self.user)
+
+    def test_profile_edit_page_loads(self):
+        response = self.client.get(self.url)
+        self.assertEqual(response.status_code, 200)
+
+    def test_user_can_update_name_and_phone_number(self):
+        response = self.client.post(
+            self.url,
+            {
+                "full_name": "Updated Profile",
+                "phone_number": "08098765432",
+            },
+        )
+
+        self.assertRedirects(response, self.url)
+        self.user.refresh_from_db()
+        self.assertEqual(self.user.full_name, "Updated Profile")
+        self.assertEqual(self.user.phone_number, "+2348098765432")
+
+    def test_profile_phone_number_is_required(self):
+        response = self.client.post(
+            self.url,
+            {
+                "full_name": "Updated Profile",
+                "phone_number": "",
+            },
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("phone_number", response.context["form"].errors)
+
+    def test_profile_rejects_phone_number_used_by_another_account(self):
+        User.objects.create_user(
+            email="another@example.com",
+            full_name="Another User",
+            password="StrongPassword!2026",
+            phone_number="08012345678",
+        )
+
+        response = self.client.post(
+            self.url,
+            {
+                "full_name": self.user.full_name,
+                "phone_number": "+234 801 234 5678",
+            },
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("phone_number", response.context["form"].errors)
+
