@@ -89,14 +89,17 @@
                         {% csrf_token %}
                         <input type="hidden" name="action" value="update_payout">
                         <input type="hidden" name="payout_id" value="{{ item.payout.id }}">
+                        {% if item.payout_edit_form.non_field_errors %}<div class="alert alert-danger">{{ item.payout_edit_form.non_field_errors }}</div>{% endif %}
                         <div class="row g-3">
                             <div class="col-md-6">
                                 <label class="form-label">Payout amount</label>
                                 {{ item.payout_edit_form.amount }}
+                                {{ item.payout_edit_form.amount.errors }}
                             </div>
                             <div class="col-md-6">
                                 <label class="form-label">Payout date</label>
                                 {{ item.payout_edit_form.payout_date }}
+                                {{ item.payout_edit_form.payout_date.errors }}
                             </div>
                             <div class="col-12">
                                 <label class="form-label">Reference</label>
@@ -156,18 +159,22 @@
                             {% csrf_token %}
                             <input type="hidden" name="action" value="update_contribution">
                             <input type="hidden" name="contribution_id" value="{{ contribution.record.id }}">
+                            {% if contribution.form.non_field_errors %}<div class="alert alert-danger">{{ contribution.form.non_field_errors }}</div>{% endif %}
                             <div class="row g-3">
                                 <div class="col-md-6">
                                     <label class="form-label">Participant</label>
                                     {{ contribution.form.participant }}
+                                    {{ contribution.form.participant.errors }}
                                 </div>
                                 <div class="col-md-6">
                                     <label class="form-label">Amount</label>
                                     {{ contribution.form.amount }}
+                                    {{ contribution.form.amount.errors }}
                                 </div>
                                 <div class="col-md-6">
                                     <label class="form-label">Contribution date</label>
                                     {{ contribution.form.contribution_date }}
+                                    {{ contribution.form.contribution_date.errors }}
                                 </div>
                                 <div class="col-md-6">
                                     <label class="form-label">Reference</label>
