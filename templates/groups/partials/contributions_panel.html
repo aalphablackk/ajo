@@ -77,7 +77,7 @@
         <div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-4">
             <div>
                 <span class="section-eyebrow">GROUP FINANCIAL ACTIVITY</span>
-                <h2 class="h4 fw-bold mb-1">Contributions</h2>
+                <div class="d-flex align-items-center gap-2 flex-wrap"><h2 class="h4 fw-bold mb-1">Contributions</h2>{% if tab_notification_counts.contributions %}<span class="status-pill status-warning">{{ tab_notification_counts.contributions }} new</span>{% endif %}</div>
                 <p class="text-muted mb-0">
                     Review submitted payments and monitor group contributions.
                 </p>
