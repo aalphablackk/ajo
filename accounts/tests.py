@@ -266,3 +266,92 @@ class ProfileEditTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertIn("phone_number", response.context["form"].errors)
 
+
+
+from django.test import override_settings
+from django.core import mail
+
+
+@override_settings(
+    EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend",
+    DEFAULT_FROM_EMAIL="AjoCircle <no-reply@example.com>",
+)
+class PasswordRecoveryTests(TestCase):
+
+    def setUp(self):
+        self.user = User.objects.create_user(
+            email="recover@example.com",
+            full_name="Recovery User",
+            password="OldStrongPassword!2026",
+        )
+
+    def test_password_reset_page_loads(self):
+        response = self.client.get(reverse("accounts:password_reset"))
+        self.assertEqual(response.status_code, 200)
+
+    def test_password_reset_sends_email_for_registered_account(self):
+        response = self.client.post(
+            reverse("accounts:password_reset"),
+            {"email": self.user.email},
+        )
+        self.assertRedirects(
+            response,
+            reverse("accounts:password_reset_done"),
+        )
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertEqual(mail.outbox[0].to, [self.user.email])
+        self.assertIn("password-reset", mail.outbox[0].body)
+
+    def test_password_reset_does_not_reveal_unknown_email(self):
+        response = self.client.post(
+            reverse("accounts:password_reset"),
+            {"email": "unknown@example.com"},
+        )
+        self.assertRedirects(
+            response,
+            reverse("accounts:password_reset_done"),
+        )
+        self.assertEqual(len(mail.outbox), 0)
+
+    def test_valid_reset_token_changes_password(self):
+        self.client.post(
+            reverse("accounts:password_reset"),
+            {"email": self.user.email},
+        )
+        reset_link = next(
+            line for line in mail.outbox[0].body.splitlines()
+            if "/password-reset/" in line
+        )
+        response = self.client.get(reset_link)
+        self.assertEqual(response.status_code, 302)
+        response = self.client.post(
+            response.url,
+            {
+                "new_password1": "NewStrongPassword!2026",
+                "new_password2": "NewStrongPassword!2026",
+            },
+        )
+        self.assertEqual(response.status_code, 302)
+        self.user.refresh_from_db()
+        self.assertTrue(self.user.check_password("NewStrongPassword!2026"))
+
+    def test_password_change_requires_login(self):
+        response = self.client.get(reverse("accounts:password_change"))
+        self.assertEqual(response.status_code, 302)
+
+    def test_authenticated_user_can_change_password(self):
+        self.client.force_login(self.user)
+        response = self.client.post(
+            reverse("accounts:password_change"),
+            {
+                "old_password": "OldStrongPassword!2026",
+                "new_password1": "NewStrongPassword!2026",
+                "new_password2": "NewStrongPassword!2026",
+            },
+        )
+        self.assertRedirects(
+            response,
+            reverse("accounts:password_change_done"),
+        )
+        self.user.refresh_from_db()
+        self.assertTrue(self.user.check_password("NewStrongPassword!2026"))
