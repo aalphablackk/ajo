@@ -85,3 +85,27 @@ The source edits are committed and pushed. The image path was confirmed from the
 ### Verification status
 
 The template and stylesheet updates are committed and pushed to the active feature branch. Django checks, automated tests and visual browser QA have not yet been run for this refinement.
+
+
+## Follow-up refinement — preserve group invitations through authentication
+
+### Expected user journey
+
+- A visitor opens a group invitation link and chooses to sign in or create an account.
+- The invitation URL is carried as a safe `next` destination through the login or registration form.
+- If the account is not email-verified, the verification email link carries the same destination.
+- After email verification, the user is returned to the sign-in page with the invitation destination intact.
+- After successful sign-in, the user is redirected to the original invitation page and can submit their membership request.
+
+### Implementation
+
+- Added same-site redirect validation using Django's `url_has_allowed_host_and_scheme`; external redirect targets are rejected.
+- Preserved the destination in login and registration forms and between the login/register links.
+- Added optional destination support to verification email generation and queued delivery.
+- Kept email verification as a separate step; verifying an address does not silently authenticate the user or submit a membership request.
+- Updated the invitation page's account-creation link to carry its own invitation URL.
+- Added tests for successful return navigation, unverified login email delivery, verification return navigation and rejection of external destinations.
+
+### Verification status
+
+The implementation and regression tests are committed and pushed. The tests have not yet been executed locally or in CI for this branch. Manual browser/email verification is also outstanding.
