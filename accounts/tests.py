@@ -177,6 +177,37 @@ class LoginTests(TestCase):
 
         self.assertEqual(response.status_code, 200)
 
+    def test_login_is_rate_limited_after_configured_failed_attempts(self):
+        from django.core.cache import cache
+
+        cache.clear()
+        with override_settings(
+            AUTH_RATE_LIMIT_MAX_ATTEMPTS=2,
+            AUTH_RATE_LIMIT_WINDOW_SECONDS=900,
+        ):
+            for _ in range(2):
+                response = self.client.post(
+                    self.login_url,
+                    {
+                        "username": "james@example.com",
+                        "password": "WrongPassword!2026",
+                    },
+                )
+                self.assertEqual(response.status_code, 200)
+
+            response = self.client.post(
+                self.login_url,
+                {
+                    "username": "james@example.com",
+                    "password": "StrongPassword!2026",
+                },
+            )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Too many unsuccessful sign-in attempts")
+        self.assertNotIn("_auth_user_id", self.client.session)
+        cache.clear()
+
     def test_dashboard_requires_login(self):
         response = self.client.get(self.dashboard_url)
 
