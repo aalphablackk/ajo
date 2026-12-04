@@ -49,6 +49,36 @@
         {% endif %}
     </div>
 
+    {% if dashboard_actions %}
+        <section class="workspace-section" id="dashboard-action-centre">
+            <div class="workspace-section-heading">
+                <div>
+                    <h2>Action Centre</h2>
+                    <p>These items still need your attention. Opening a notification does not clear an unfinished task.</p>
+                </div>
+            </div>
+
+            <div class="dashboard-group-grid">
+                {% for action in dashboard_actions %}
+                    <a href="{{ action.url }}" class="dashboard-group-card">
+                        <div class="dashboard-group-card-top">
+                            <div class="group-avatar">{{ action.group_name|first|upper }}</div>
+                            <span class="status-pill status-warning">
+                                {{ action.count }} waiting
+                            </span>
+                        </div>
+                        <h3>{{ action.label }}</h3>
+                        <p>{{ action.description }}</p>
+                        <div class="dashboard-group-card-footer">
+                            <span>{{ action.group_name }}</span>
+                            <strong>Review →</strong>
+                        </div>
+                    </a>
+                {% endfor %}
+            </div>
+        </section>
+    {% endif %}
+
     {% if has_owner_access %}
         <section class="workspace-section">
             <div class="workspace-section-heading">
@@ -65,7 +95,7 @@
                         <strong>{{ pending_requests }} people asking to join</strong>
                         <p>Review people who want to join your groups.</p>
                     </div>
-                    <a href="{% url 'groups:my_groups' %}" class="btn btn-sm btn-outline-brand">View groups</a>
+                    <a href="#dashboard-action-centre" class="btn btn-sm btn-outline-brand">Review actions</a>
                 </div>
             {% endif %}
 
