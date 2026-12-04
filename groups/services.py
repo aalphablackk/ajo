@@ -1,5 +1,6 @@
 from django.core.exceptions import ValidationError
 from django.db import transaction
+from .notification_email import queue_notification_email
 
 from .models import (
     AjoGroup,
@@ -1662,7 +1663,7 @@ def create_group_notification(
     if not title or not message:
         raise ValidationError("Notification title and message are required.")
 
-    return GroupNotification.objects.create(
+    notification = GroupNotification.objects.create(
         group=group,
         recipient=recipient,
         actor=actor,
@@ -1670,6 +1671,8 @@ def create_group_notification(
         title=title,
         message=message,
     )
+    queue_notification_email(notification)
+    return notification
 
 
 def notify_group_members(
@@ -1709,7 +1712,12 @@ def notify_group_members(
     if not notifications:
         return []
 
-    return GroupNotification.objects.bulk_create(notifications)
+    created_notifications = GroupNotification.objects.bulk_create(notifications)
+    for notification in created_notifications:
+        queue_notification_email(notification)
+    return created_notifications
+
+
 def notify_cycle_participants(
     *,
     cycle,
@@ -1748,7 +1756,10 @@ def notify_cycle_participants(
     if not notifications:
         return []
 
-    return GroupNotification.objects.bulk_create(notifications)
+    created_notifications = GroupNotification.objects.bulk_create(notifications)
+    for notification in created_notifications:
+        queue_notification_email(notification)
+    return created_notifications
 
 
 @transaction.atomic
