@@ -372,7 +372,7 @@ def get_dashboard_actions(user):
                 "cta": "Follow up",
                 "url": (
                     f"{reverse('groups:group_workspace', args=[ajo_round.cycle.group_id])}"
-                    f"?tab=contributions#overdue-participant-{participant.pk}"
+                    f"?tab=cycles#cycle-{ajo_round.cycle_id}"
                 ),
                 "priority": 25,
             })
