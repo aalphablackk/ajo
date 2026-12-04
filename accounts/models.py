@@ -1,4 +1,5 @@
 import re
+import uuid
 
 from django.conf import settings
 from django.db import models
@@ -189,7 +190,7 @@ class SupportTicket(models.Model):
         HIGH = "high", "High"
         URGENT = "urgent", "Urgent"
 
-    reference = models.UUIDField(default=__import__("uuid").uuid4, unique=True, editable=False)
+    reference = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)
     requester = models.ForeignKey(
         settings.AUTH_USER_MODEL, on_delete=models.CASCADE,
         related_name="support_tickets",
