@@ -2,27 +2,24 @@
 {% load crispy_forms_tags %}
 {% block title %}Support Request | AjoCircle{% endblock %}
 {% block content %}
-<div class="container py-4" style="max-width: 850px;">
-  <a href="{% url 'accounts:support_tickets' %}" class="text-decoration-none">← All support requests</a>
-  <div class="d-flex flex-wrap justify-content-between gap-3 mt-3 mb-4">
-    <div><p class="small text-success fw-semibold mb-1">REQUEST {{ ticket.reference|slice:":8"|upper }}</p><h1 class="h3 mb-1">{{ ticket.subject }}</h1><p class="text-muted mb-0">{{ ticket.get_category_display }} · Opened {{ ticket.created_at|date:"M j, Y" }}</p></div>
-    <span class="badge text-bg-light align-self-start">{{ ticket.get_status_display }}</span>
-  </div>
-  <div class="bg-white border rounded-3 p-4 mb-3">
-    <p class="small text-muted mb-2">Your request</p><div style="white-space: pre-wrap;">{{ ticket.description }}</div>
-  </div>
+<style>
+.support-detail{max-width:900px;margin:0 auto;padding:2rem 1rem 4rem}.support-detail-hero{background:linear-gradient(125deg,#092d26,#116143);border-radius:20px;padding:2rem;color:#fff}.support-detail-hero p{color:#d5e5dc}.support-message{background:#fff;border:1px solid #e5ebe7;border-radius:16px;padding:1.25rem;margin-top:1rem}.support-message.support-original{border-left:4px solid #caa64a}.support-message.support-reply{border-left:4px solid #168255}.support-message-body{white-space:pre-wrap;color:#40564a;line-height:1.75}.support-reply-box{background:#fff;border:1px solid #e5ebe7;border-radius:16px;padding:1.5rem;margin-top:1.5rem}.support-reply-box label{font-weight:650;color:#28483a}.support-reply-box .form-control{border-color:#dce5de;border-radius:10px;padding:.75rem}
+</style>
+<div class="support-detail">
+  <a href="{% url 'accounts:support_tickets' %}" class="text-decoration-none small fw-semibold" style="color:#08784b">← All support requests</a>
+  <header class="support-detail-hero mt-3 mb-4">
+    <div class="d-flex flex-wrap justify-content-between gap-3"><div><div class="small text-uppercase fw-bold mb-2" style="letter-spacing:.13em;color:#e5c46b">Request {{ ticket.reference|slice:":8"|upper }}</div><h1 class="h3 fw-bold mb-2">{{ ticket.subject }}</h1><p class="mb-0">{{ ticket.get_category_display }} · Opened {{ ticket.created_at|date:"M j, Y" }}</p></div><span class="badge rounded-pill text-bg-light align-self-start px-3 py-2">{{ ticket.get_status_display }}</span></div>
+  </header>
+  <article class="support-message support-original"><div class="d-flex justify-content-between flex-wrap gap-2 mb-3"><strong>Your request</strong><span class="small text-muted">{{ ticket.created_at|date:"M j, Y · g:i A" }}</span></div><div class="support-message-body">{{ ticket.description }}</div></article>
   {% for item in ticket_messages %}
-    <div class="bg-white border rounded-3 p-4 mb-3">
-      <div class="d-flex justify-content-between gap-2 mb-2"><strong>{% if item.is_staff_reply %}AjoCircle Support{% else %}You{% endif %}</strong><span class="small text-muted">{{ item.created_at|date:"M j, Y · g:i A" }}</span></div>
-      <div style="white-space: pre-wrap;">{{ item.message }}</div>
-    </div>
+    <article class="support-message support-reply"><div class="d-flex justify-content-between flex-wrap gap-2 mb-3"><strong>{% if item.is_staff_reply %}Alphix Solution Limited · Support{% else %}You{% endif %}</strong><span class="small text-muted">{{ item.created_at|date:"M j, Y · g:i A" }}</span></div><div class="support-message-body">{{ item.message }}</div></article>
   {% empty %}
-    <p class="text-muted">No replies yet. The support team will respond here.</p>
+    <div class="text-center text-muted py-4">No replies yet. Our support team will respond here.</div>
   {% endfor %}
   {% if ticket.status != "resolved" and ticket.status != "closed" %}
-    <form method="post" action="{% url 'accounts:support_ticket_reply' ticket.reference %}" class="bg-white border rounded-3 p-4 mt-4">{% csrf_token %}<h2 class="h5">Add a reply</h2>{{ reply_form|crispy }}<button type="submit" class="btn btn-brand mt-2">Send reply</button></form>
+    <form method="post" action="{% url 'accounts:support_ticket_reply' ticket.reference %}" class="support-reply-box">{% csrf_token %}<h2 class="h5 fw-bold mb-3">Continue the conversation</h2>{{ reply_form|crispy }}<button type="submit" class="btn btn-brand mt-3 px-4">Send reply →</button></form>
   {% else %}
-    <div class="alert alert-secondary mt-4">This request is closed. If you still need help, please create a new support request.</div>
+    <div class="alert alert-light border mt-4">This request is closed. If you still need help, create a new support request.</div>
   {% endif %}
 </div>
 {% endblock %}
