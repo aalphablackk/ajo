@@ -1,0 +1,260 @@
+{% extends "base.html" %}
+
+{% block title %}Historical Ajo Records | AjoCircle{% endblock %}
+
+{% block content %}
+{% include "components/page_header.html" with title="Import Existing Ajo History" description="Bring verified records from your current Ajo into AjoCircle without mixing them with live platform transactions." %}
+
+<div class="mb-4">
+    <a href="{% url 'groups:manage_existing_ajo_participants' group.id cycle.id %}" class="text-decoration-none">
+        &larr; Back to existing Ajo setup
+    </a>
+</div>
+
+<div class="alert alert-info">
+    <strong>Detailed migration</strong>
+    <p class="mb-0">
+        Mark members who have already received a payout. Add the real payout details for each past round and enter the contributions you want to keep. Members can then review the records and report any mistakes.
+        These past records stay separate from payments recorded in the app.
+    </p>
+</div>
+
+{% if not batch %}
+<div class="card border-0 shadow-sm mb-4">
+    <div class="card-body">
+        <h5>Start detailed import</h5>
+        <p class="text-muted">Select only members who have already received their turn in the existing arrangement.</p>
+        <form method="post">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="create_import">
+            {% if form.non_field_errors %}
+                <div class="alert alert-danger">{{ form.non_field_errors }}</div>
+            {% endif %}
+            {% for participant in form.paid_participants %}
+                <div class="form-check mb-2">
+                    {{ participant.tag }}
+                    <label class="form-check-label" for="{{ participant.id_for_label }}">
+                        {{ participant.choice_label }}
+                    </label>
+                </div>
+            {% endfor %}
+            {% for error in form.paid_participants.errors %}
+                <div class="text-danger small">{{ error }}</div>
+            {% endfor %}
+            <button type="submit" class="btn btn-success mt-3">Create historical rounds</button>
+        </form>
+    </div>
+</div>
+{% else %}
+<div class="card border-0 shadow-sm mb-4">
+    <div class="card-body">
+        <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
+            <div>
+                <h5 class="mb-1">{{ group.name }} — Cycle {{ cycle.cycle_number }}</h5>
+                <p class="text-muted mb-0">{{ batch.total_completed_rounds }} historical rounds · {{ payout_count }} payout records</p>
+            </div>
+            <span class="badge bg-info">{{ batch.get_status_display }}</span>
+        </div>
+    </div>
+</div>
+
+{% for item in rounds %}
+<div class="card border-0 shadow-sm mb-4">
+    <div class="card-body">
+        <div class="d-flex justify-content-between align-items-start flex-wrap gap-2 mb-3">
+            <div>
+                <h5 class="mb-1">Historical Round {{ item.round.round_number }}</h5>
+                <p class="text-muted mb-0">Recipient: {{ item.round.participant.membership.user.full_name|default:item.round.participant.membership.user.email }}</p>
+            </div>
+            {% if item.payout %}
+                <span class="badge bg-success">Payout recorded</span>
+            {% else %}
+                <span class="badge bg-warning text-dark">Payout details needed</span>
+            {% endif %}
+        </div>
+
+        {% if item.payout %}
+            <div class="border rounded p-3 mb-3">
+                <strong>Actual payout</strong>
+                <p class="mb-1">Amount: ₦{{ item.payout.amount|floatformat:2 }}</p>
+                <p class="mb-1">Date: {{ item.payout.payout_date|date:"M d, Y" }}</p>
+                {% if item.payout.reference %}<p class="mb-0">Reference: {{ item.payout.reference }}</p>{% endif %}
+            </div>
+            {% if batch.status == "disputed" %}
+                <details class="mb-3">
+                    <summary class="btn btn-outline-warning btn-sm">Correct payout details</summary>
+                    <form method="post" class="border rounded p-3 mt-3">
+                        {% csrf_token %}
+                        <input type="hidden" name="action" value="update_payout">
+                        <input type="hidden" name="payout_id" value="{{ item.payout.id }}">
+                        {% if item.payout_edit_form.non_field_errors %}<div class="alert alert-danger">{{ item.payout_edit_form.non_field_errors }}</div>{% endif %}
+                        <div class="row g-3">
+                            <div class="col-md-6">
+                                <label class="form-label">Payout amount</label>
+                                {{ item.payout_edit_form.amount }}
+                                {{ item.payout_edit_form.amount.errors }}
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label">Payout date</label>
+                                {{ item.payout_edit_form.payout_date }}
+                                {{ item.payout_edit_form.payout_date.errors }}
+                            </div>
+                            <div class="col-12">
+                                <label class="form-label">Reference</label>
+                                {{ item.payout_edit_form.reference }}
+                            </div>
+                            <div class="col-12">
+                                <label class="form-label">Notes</label>
+                                {{ item.payout_edit_form.notes }}
+                            </div>
+                        </div>
+                        <button type="submit" class="btn btn-warning btn-sm mt-3">Save payout correction</button>
+                    </form>
+                </details>
+            {% endif %}
+        {% elif batch.status == "draft" %}
+            <h6>Record actual payout</h6>
+            <form method="post" class="border rounded p-3 mb-4">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="record_payout">
+                <input type="hidden" name="round_id" value="{{ item.round.id }}">
+                {% if item.form.non_field_errors %}<div class="alert alert-danger">{{ item.form.non_field_errors }}</div>{% endif %}
+                <div class="row g-3">
+                    <div class="col-md-6">
+                        <label class="form-label">Payout amount</label>
+                        {{ item.form.amount }}
+                        {{ item.form.amount.errors }}
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label">Payout date</label>
+                        {{ item.form.payout_date }}
+                        {{ item.form.payout_date.errors }}
+                    </div>
+                    <div class="col-12">
+                        <label class="form-label">Transfer reference (optional)</label>
+                        {{ item.form.reference }}
+                    </div>
+                    <div class="col-12">
+                        <label class="form-label">Notes (optional)</label>
+                        {{ item.form.notes }}
+                    </div>
+                </div>
+                <button type="submit" class="btn btn-outline-success mt-3">Save payout details</button>
+            </form>
+        {% endif %}
+
+        <h6>Historical contributions</h6>
+        {% for contribution in item.contributions %}
+            <div class="border-bottom py-2">
+                <div class="d-flex justify-content-between flex-wrap gap-2">
+                    <span>{{ contribution.record.participant.membership.user.full_name|default:contribution.record.participant.membership.user.email }}</span>
+                    <span>₦{{ contribution.record.amount|floatformat:2 }} · {{ contribution.record.contribution_date|date:"M d, Y" }}</span>
+                </div>
+                {% if batch.status == "disputed" %}
+                    <details class="mt-2">
+                        <summary class="btn btn-outline-warning btn-sm">Correct contribution</summary>
+                        <form method="post" class="border rounded p-3 mt-2">
+                            {% csrf_token %}
+                            <input type="hidden" name="action" value="update_contribution">
+                            <input type="hidden" name="contribution_id" value="{{ contribution.record.id }}">
+                            {% if contribution.form.non_field_errors %}<div class="alert alert-danger">{{ contribution.form.non_field_errors }}</div>{% endif %}
+                            <div class="row g-3">
+                                <div class="col-md-6">
+                                    <label class="form-label">Participant</label>
+                                    {{ contribution.form.participant }}
+                                    {{ contribution.form.participant.errors }}
+                                </div>
+                                <div class="col-md-6">
+                                    <label class="form-label">Amount</label>
+                                    {{ contribution.form.amount }}
+                                    {{ contribution.form.amount.errors }}
+                                </div>
+                                <div class="col-md-6">
+                                    <label class="form-label">Contribution date</label>
+                                    {{ contribution.form.contribution_date }}
+                                    {{ contribution.form.contribution_date.errors }}
+                                </div>
+                                <div class="col-md-6">
+                                    <label class="form-label">Reference</label>
+                                    {{ contribution.form.reference }}
+                                </div>
+                                <div class="col-12">
+                                    <label class="form-label">Notes</label>
+                                    {{ contribution.form.notes }}
+                                </div>
+                            </div>
+                            <button type="submit" class="btn btn-warning btn-sm mt-3">Save contribution correction</button>
+                        </form>
+                    </details>
+                {% endif %}
+            </div>
+        {% empty %}
+            <p class="small text-muted">No contribution entries recorded for this round yet.</p>
+        {% endfor %}
+
+        {% if batch.status == "draft" %}
+        <details class="mt-3">
+            <summary class="btn btn-light btn-sm">Add a historical contribution</summary>
+            <form method="post" class="border rounded p-3 mt-3">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="record_contribution">
+                <input type="hidden" name="round_id" value="{{ item.round.id }}">
+                {% if item.contribution_form.non_field_errors %}<div class="alert alert-danger">{{ item.contribution_form.non_field_errors }}</div>{% endif %}
+                <div class="row g-3">
+                    <div class="col-md-6">
+                        <label class="form-label">Participant</label>
+                        {{ item.contribution_form.participant }}
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label">Amount</label>
+                        {{ item.contribution_form.amount }}
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label">Contribution date</label>
+                        {{ item.contribution_form.contribution_date }}
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label">Reference (optional)</label>
+                        {{ item.contribution_form.reference }}
+                    </div>
+                    <div class="col-12">
+                        <label class="form-label">Notes (optional)</label>
+                        {{ item.contribution_form.notes }}
+                    </div>
+                </div>
+                <button type="submit" class="btn btn-outline-primary mt-3">Save contribution</button>
+            </form>
+        </details>
+        {% endif %}
+    </div>
+</div>
+{% endfor %}
+
+{% if batch.status == "draft" %}
+<div class="card border-0 shadow-sm">
+    <div class="card-body">
+        <h5>Submit records for member review</h5>
+        <p class="text-muted">
+            For each past round, enter the real payout amount and date. Add each member's real contribution before asking them to review the records.
+        </p>
+        <form method="post">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="request_review">
+            <button type="submit" class="btn btn-success" {% if payout_count != rounds|length %}disabled{% endif %}>
+                Ask members to review the records
+            </button>
+        </form>
+    </div>
+</div>
+{% else %}
+<div class="alert alert-info">
+    This import is currently {{ batch.get_status_display|lower }}.
+    {% if batch.status == "disputed" %}
+        <a href="{% url 'groups:resolve_historical_import_disputes' group.id cycle.id %}">Resolve participant disputes</a>
+    {% elif batch.status == "ready" %}
+        Go back to the cycle page to start the remaining rounds.
+    {% endif %}
+</div>
+{% endif %}
+{% endif %}
+{% endblock %}

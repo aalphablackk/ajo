@@ -18,9 +18,15 @@
             </p>
         </div>
 
-        <a href="{% url 'groups:create_group' %}" class="btn btn-brand">
-            + Create a group
-        </a>
+        <div class="dashboard-welcome-actions">
+            <a href="{% url 'accounts:profile_edit' %}" class="dashboard-profile-link">
+                {% include "components/user_avatar.html" with avatar_user=request.user avatar_class="profile-avatar" %}
+                <span>Edit profile</span>
+            </a>
+            <a href="{% url 'groups:create_group' %}" class="btn btn-brand">
+                + Create a group
+            </a>
+        </div>
     </div>
 
     <div class="dashboard-metrics-grid">

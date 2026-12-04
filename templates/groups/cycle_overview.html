@@ -43,6 +43,24 @@
 
                 <div class="card-body">
 
+                    {% if membership.role == "owner" %}
+                        <section class="border rounded-3 p-3 mb-4 bg-light-subtle" aria-label="Owner cycle setup progress">
+                            <div class="d-flex justify-content-between align-items-start flex-wrap gap-2 mb-3">
+                                <div><span class="small text-uppercase fw-semibold text-success">OWNER SETUP FLOW</span><h6 class="mb-1">Get this Ajo ready, step by step</h6><p class="small text-muted mb-0">Complete these steps in order. You can return to earlier steps while the cycle is still being set up.</p></div>
+                                {% if cycle.status == "completed" %}<span class="badge bg-success">Cycle completed</span>{% elif cycle.status == "active" %}<span class="badge bg-primary">Cycle in progress</span>{% else %}<span class="badge bg-secondary">Setup checklist</span>{% endif %}
+                            </div>
+                            <div class="row g-2">
+                                <div class="col-12 col-md-6 col-xl-4"><div class="h-100 rounded-3 border p-3 {% if group.status != 'draft' %}border-success bg-success-subtle{% else %}bg-white{% endif %}"><div class="small fw-bold mb-1">{% if group.status != "draft" %}<span class="text-success">✓ STEP 1 · PUBLISHED</span>{% else %}<span class="text-primary">STEP 1 · START HERE</span>{% endif %}</div><div class="fw-semibold">Publish your group</div><p class="small text-muted mb-2">Open the group so people can join through your invitation link.</p>{% if group.status == "draft" %}<form method="post" action="{% url 'groups:publish_group' group.id %}">{% csrf_token %}<button type="submit" class="btn btn-sm btn-success">Publish group</button></form>{% else %}<a class="small" href="{% url 'groups:invitation_detail' group.invitation_token %}">Open invitation link</a>{% endif %}</div></div>
+                                <div class="col-12 col-md-6 col-xl-4"><div class="h-100 rounded-3 border p-3 {% if approved_member_count >= 2 %}border-success bg-success-subtle{% else %}bg-white{% endif %}"><div class="small fw-bold mb-1">{% if approved_member_count >= 2 %}<span class="text-success">✓ STEP 2 · READY</span>{% else %}<span class="text-primary">STEP 2</span>{% endif %}</div><div class="fw-semibold">Add and approve group members</div><p class="small text-muted mb-2">{{ approved_member_count }} approved member(s). Share the invitation, then approve requests from your Members page.</p><a class="btn btn-sm btn-outline-primary" href="{% url 'groups:manage_members' group.id %}">Manage members</a>{% if group.status != "draft" %}<a class="small ms-2" href="{% url 'groups:invitation_detail' group.invitation_token %}">View invite</a>{% endif %}</div></div>
+                                <div class="col-12 col-md-6 col-xl-4"><div class="h-100 rounded-3 border p-3 {% if cycle.active_participant_count >= 2 %}border-success bg-success-subtle{% else %}bg-white{% endif %}"><div class="small fw-bold mb-1">{% if cycle.active_participant_count >= 2 %}<span class="text-success">✓ STEP 3 · READY</span>{% else %}<span class="text-primary">STEP 3</span>{% endif %}</div><div class="fw-semibold">Add cycle participants</div><p class="small text-muted mb-2">{{ cycle.active_participant_count }} active participant(s). Only approved group members can be added to this rotation.</p>{% if cycle.onboarding_type == "existing" and cycle.status == "draft" or cycle.onboarding_type == "existing" and cycle.status == "setup" %}<a class="btn btn-sm btn-outline-primary" href="{% url 'groups:manage_existing_ajo_participants' group.id cycle.id %}">Add / manage participants</a>{% else %}<span class="small text-muted">Participants are selected when a new cycle is created.</span>{% endif %}</div></div>
+                                <div class="col-12 col-md-6 col-xl-4"><div class="h-100 rounded-3 border p-3 {% if cycle.rotation_confirmed_at %}border-success bg-success-subtle{% else %}bg-white{% endif %}"><div class="small fw-bold mb-1">{% if cycle.rotation_confirmed_at %}<span class="text-success">✓ STEP 4 · CONFIRMED</span>{% else %}<span class="text-primary">STEP 4</span>{% endif %}</div><div class="fw-semibold">Arrange payout order</div><p class="small text-muted mb-2">Set who receives the Ajo first, second, and next. Adding or restoring a participant resets this order.</p>{% if cycle.status == "draft" or cycle.status == "setup" %}<a class="btn btn-sm btn-outline-primary" href="{% url 'groups:manage_rotation' group.id cycle.id %}">Sort payout order</a>{% else %}<span class="small text-success">Payout order locked</span>{% endif %}</div></div>
+                                <div class="col-12 col-md-6 col-xl-4"><div class="h-100 rounded-3 border p-3 {% if cycle.start_date %}border-success bg-success-subtle{% else %}bg-white{% endif %}"><div class="small fw-bold mb-1">{% if cycle.start_date %}<span class="text-success">✓ STEP 5 · SCHEDULE SET</span>{% else %}<span class="text-primary">STEP 5</span>{% endif %}</div><div class="fw-semibold">Set the payout schedule</div><p class="small text-muted mb-2">{{ cycle.get_frequency_display }} contributions{% if cycle.start_date %} · Cycle starts {{ cycle.start_date|date:"M d, Y" }}{% else %} · Confirm the first payout date before activation{% endif %}.</p>{% if cycle.status == "ready" %}<a class="btn btn-sm btn-outline-primary" href="{% url 'groups:activate_cycle' group.id cycle.id %}">Review payout date</a>{% else %}<span class="small text-muted">Available after payout order is confirmed.</span>{% endif %}</div></div>
+                                <div class="col-12 col-md-6 col-xl-4"><div class="h-100 rounded-3 border p-3 {% if payment_details %}border-success bg-success-subtle{% else %}bg-white{% endif %}"><div class="small fw-bold mb-1">{% if payment_details %}<span class="text-success">✓ STEP 6 · ADDED</span>{% else %}<span class="text-primary">STEP 6</span>{% endif %}</div><div class="fw-semibold">Add group bank details</div><p class="small text-muted mb-2">{% if payment_details %}{{ payment_details.bank_name }} · Account ending {{ payment_details.account_number|slice:"-4:" }}{% else %}Add the account members will use to send their contributions.{% endif %}</p><a class="btn btn-sm btn-outline-primary" href="{% url 'groups:group_workspace' group.id %}?tab=settings">{% if payment_details %}Manage bank details{% else %}Add bank details{% endif %}</a></div></div>
+                                <div class="col-12"><div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-2 rounded-3 border p-3 {% if cycle.status == 'active' or cycle.status == 'completed' %}border-success bg-success-subtle{% else %}bg-white{% endif %}"><div><div class="small fw-bold mb-1">{% if cycle.status == "active" or cycle.status == "completed" %}<span class="text-success">✓ STEP 7 · LIVE</span>{% else %}<span class="text-primary">STEP 7 · FINAL STEP</span>{% endif %}</div><div class="fw-semibold">Review and activate the cycle</div><div class="small text-muted">Activation is available after the participant order is confirmed and bank details are saved.</div></div>{% if cycle.status == "ready" and payment_details %}<a class="btn btn-success" href="{% url 'groups:activate_cycle' group.id cycle.id %}">Review and activate</a>{% elif cycle.status == "active" or cycle.status == "completed" %}<span class="badge bg-success">Cycle {{ cycle.get_status_display }}</span>{% else %}<button class="btn btn-secondary" type="button" disabled>Complete steps above first</button>{% endif %}</div></div>
+                            </div>
+                        </section>              </section>
+                    {% endif %}
+
                     <div class="d-flex justify-content-between align-items-start">
 
                         <div>
@@ -120,6 +138,73 @@
 
                     {% endfor %}
 
+                    {% if cycle.rounds.all %}
+                        <hr>
+                        <h6>Round timeline</h6>
+                        {% for round in cycle.rounds.all %}
+                            <div class="d-flex justify-content-between align-items-center border-bottom py-2 flex-wrap gap-2">
+                                <div>
+                                    <strong>Round {{ round.round_number }}</strong>
+                                    <div class="small text-muted">
+                                        {{ round.participant.membership.user.full_name|default:round.participant.membership.user.email }}
+                                        {% if round.scheduled_date %}
+                                            · {{ round.scheduled_date|date:"M d, Y" }}
+                                        {% elif round.record_source == "historical" %}
+                                            {% with historical_payout=round.historical_payouts.first %}
+                                                {% if historical_payout %}· Paid {{ historical_payout.payout_date|date:"M d, Y" }}{% endif %}
+                                            {% endwith %}
+                                        {% endif %}
+                                    </div>
+                                    <div class="small text-muted">
+                                        {% if round.record_source == "historical" %}Imported historical record{% else %}Managed by AjoCircle{% endif %}
+                                    </div>
+                                </div>
+                                <span class="badge bg-secondary">{{ round.get_status_display }}</span>
+                            </div>
+                        {% endfor %}
+                    {% endif %}
+
+                    {% if membership.role == "owner" and cycle.status == "active" %}
+                        <button type="button"
+                                class="btn btn-warning btn-sm mt-3"
+                                data-bs-toggle="modal"
+                                data-bs-target="#cycleEndRoundModal{{ cycle.id }}">
+                            End active round
+                        </button>
+                        <div class="modal fade" id="cycleEndRoundModal{{ cycle.id }}" tabindex="-1" aria-labelledby="cycleEndRoundModalLabel{{ cycle.id }}" aria-hidden="true">
+                            <div class="modal-dialog modal-dialog-centered">
+                                <div class="modal-content">
+                                    <div class="modal-header">
+                                        <h2 class="modal-title fs-5" id="cycleEndRoundModalLabel{{ cycle.id }}">End this round?</h2>
+                                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                                    </div>
+                                    <div class="modal-body">
+                                        <p>You are about to close the current active round for <strong>{{ group.name }} — Cycle {{ cycle.cycle_number }}</strong>.</p>
+                                        <p class="small text-muted mb-0">The next scheduled round will become active. Any outstanding contributions remain visible for follow-up; ending a round does not mean every member has paid or that the recipient's payout is confirmed.</p>
+                                    </div>
+                                    <div class="modal-footer">
+                                        <button type="button" class="btn btn-light" data-bs-dismiss="modal">Keep round open</button>
+                                        <form method="post" action="{% url 'groups:end_cycle_round' group.id cycle.id %}">
+                                            {% csrf_token %}
+                                            <button type="submit" class="btn btn-warning">End round and continue</button>
+                                        </form>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    {% endif %}
+
+                    {% for participant in cycle.participants.all %}
+                        {% if participant.membership.user_id == request.user.id and participant.status == "active" %}
+                            {% if cycle.historical_import.status == "review" or cycle.historical_import.status == "disputed" %}
+                                <a href="{% url 'groups:review_historical_import' group.id cycle.id %}"
+                                   class="btn btn-outline-primary btn-sm mt-3">
+                                    Review historical records
+                                </a>
+                            {% endif %}
+                        {% endif %}
+                    {% endfor %}
+
                     {% if membership.role == "owner" %}
 
     <div class="mt-3">
@@ -144,6 +229,38 @@
                                 <span class="badge bg-success">
                                     Rotation Confirmed
                                 </span>
+
+                                {% if cycle.onboarding_type == "existing" and cycle.historical_import.status and cycle.historical_import.status != "ready" %}
+                                    <a href="{% url 'groups:manage_historical_import' group.id cycle.id %}"
+                                       class="btn btn-outline-secondary btn-sm ms-2">
+                                        Continue historical import
+                                    </a>
+                                    {% if cycle.historical_import.status == "disputed" %}
+                                        <a href="{% url 'groups:resolve_historical_import_disputes' group.id cycle.id %}"
+                                           class="btn btn-outline-danger btn-sm ms-2">
+                                            Resolve disputes
+                                        </a>
+                                    {% endif %}
+                                {% elif cycle.onboarding_type == "existing" and cycle.status == "ready" %}
+                                    {% comment %}
+                                    Temporarily hidden while the detailed history workflow is simplified.
+                                    {% if not cycle.historical_import.status %}
+                                        <a href="{% url 'groups:manage_historical_import' group.id cycle.id %}"
+                                           class="btn btn-outline-secondary btn-sm ms-2">
+                                            Import detailed history (optional)
+                                        </a>
+                                    {% endif %}
+                                    {% endcomment %}
+                                    <a href="{% url 'groups:activate_cycle' group.id cycle.id %}"
+                                       class="btn btn-brand btn-sm ms-2">
+                                        Activate cycle
+                                    </a>
+                                {% elif cycle.status == "ready" %}
+                                    <a href="{% url 'groups:activate_cycle' group.id cycle.id %}"
+                                       class="btn btn-brand btn-sm ms-2">
+                                        Activate cycle
+                                    </a>
+                                {% endif %}
 
                             {% endif %}
 

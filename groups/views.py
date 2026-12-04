@@ -14,7 +14,12 @@ from .forms import (
     ContributionSubmissionForm,
     ContributionRejectionForm,
     PayoutRecordForm,
-    ExistingAjoParticipantsForm
+    ExistingAjoParticipantsForm,
+    HistoricalImportSetupForm,
+    HistoricalPayoutForm,
+    HistoricalReviewForm,
+    HistoricalContributionForm,
+    HistoricalDisputeResolutionForm,
 )
 
 from .models import (
@@ -30,11 +35,25 @@ from .models import (
     AjoRound,
     Payout,
     HistoricalImportBatch,
+    HistoricalRecordReview,
+    HistoricalPayout,
+    HistoricalContribution,
     GroupPaymentDetailsHistory
 )
 from django.db.models.deletion import ProtectedError
 from .services import (
     activate_new_cycle,
+    advance_round,
+    create_historical_import_batch,
+    create_historical_rounds,
+    finalize_historical_import,
+    record_historical_payout,
+    create_historical_contribution,
+    update_historical_payout,
+    update_historical_contribution,
+    request_historical_record_review,
+    submit_historical_record_review,
+    resolve_historical_record_dispute,
     update_group_payment_details,
     create_group_notification,
     notify_cycle_participants,
@@ -46,11 +65,82 @@ from .services import (
     confirm_payout,
     dispute_payout,
 )
-from django.db.models import Count, Q, Sum
+from django.db.models import Count, Q, Sum, Max, Exists, OuterRef
 import random
 from django.core.exceptions import ValidationError
 from .services import activate_new_cycle, update_group_payment_details, create_group_notification,notify_cycle_participants, submit_contribution
 from django.http import JsonResponse, Http404, FileResponse
+
+
+@login_required
+@require_POST
+def leave_group(request, group_id):
+    """Allow a member to leave while no cycle is active or paused."""
+    with transaction.atomic():
+        group = get_object_or_404(AjoGroup.objects.select_for_update(), pk=group_id)
+        membership = get_object_or_404(
+            GroupMembership.objects.select_for_update(),
+            group=group,
+            user=request.user,
+            role=GroupMembership.Role.MEMBER,
+            status=GroupMembership.Status.APPROVED,
+        )
+        locked_cycles = group.cycles.select_for_update().filter(
+            status__in=[
+                AjoCycle.Status.ACTIVE,
+                AjoCycle.Status.PAUSED,
+            ]
+        )
+        if locked_cycles.exists():
+            messages.error(
+                request,
+                "You cannot leave while a cycle is active or paused.",
+            )
+            return redirect("groups:group_workspace", group_id=group.id)
+
+        affected_ids = list(
+            CycleParticipant.objects.filter(
+                membership=membership,
+                cycle__group=group,
+                cycle__status__in=[AjoCycle.Status.DRAFT, AjoCycle.Status.SETUP, AjoCycle.Status.READY],
+                status=CycleParticipant.Status.ACTIVE,
+            ).values_list("cycle_id", flat=True)
+        )
+        CycleParticipant.objects.filter(
+            membership=membership,
+            cycle_id__in=affected_ids,
+            status=CycleParticipant.Status.ACTIVE,
+        ).update(status=CycleParticipant.Status.WITHDRAWN, payout_position=None)
+
+        for cycle in AjoCycle.objects.select_for_update().filter(id__in=affected_ids):
+            CycleParticipant.objects.filter(
+                cycle=cycle,
+                status=CycleParticipant.Status.ACTIVE,
+            ).update(payout_position=None)
+            cycle.status = AjoCycle.Status.SETUP
+            cycle.rotation_confirmed_at = None
+            cycle.rotation_confirmed_by = None
+            cycle.save(update_fields=[
+                "status", "rotation_confirmed_at",
+                "rotation_confirmed_by", "updated_at",
+            ])
+
+        membership.status = GroupMembership.Status.REMOVED
+        membership.removed_by = None
+        membership.removed_at = timezone.now()
+        membership.removal_reason = "Left group voluntarily"
+        membership.save(update_fields=[
+            "status", "removed_by", "removed_at", "removal_reason",
+        ])
+        GroupMembershipHistory.objects.create(
+            membership=membership,
+            event_type=GroupMembershipHistory.EventType.REMOVED,
+            performed_by=request.user,
+            reason="Left group voluntarily",
+        )
+
+    messages.success(request, f"You have left {group.name}.")
+    return redirect("groups:my_groups")
 
 @login_required
 def create_group(request):
@@ -125,10 +215,39 @@ def create_group(request):
 @login_required
 def my_groups(request):
 
+    attention_filter = Q(
+        group__notifications__recipient=request.user,
+        group__notifications__is_read=False,
+    )
     memberships = (
         GroupMembership.objects
         .filter(user=request.user)
         .select_related("group")
+        .annotate(
+            unread_notification_count=Count(
+                "group__notifications",
+                filter=attention_filter,
+                distinct=True,
+            ),
+            latest_notification_at=Max(
+                "group__notifications__created_at",
+                filter=Q(group__notifications__recipient=request.user),
+            ),
+            can_leave_group=~Exists(
+                AjoCycle.objects.filter(
+                    group_id=OuterRef("group_id"),
+                    status__in=[
+                        AjoCycle.Status.ACTIVE,
+                        AjoCycle.Status.PAUSED,
+                    ],
+                )
+            ),
+        )
+        .order_by(
+            "-unread_notification_count",
+            "-group__updated_at",
+            "-joined_at",
+        )
     )
 
     return render(
@@ -225,7 +344,9 @@ def group_workspace(request, group_id):
             )
         )
         .prefetch_related(
-            "participants__membership__user"
+            "participants__membership__user",
+            "rounds__participant__membership__user",
+            "rounds__historical_payouts",
         )
         .order_by("-cycle_number")
         .distinct()
@@ -246,11 +367,44 @@ def group_workspace(request, group_id):
     if active_tab not in allowed_tabs:
         active_tab = "overview"
 
+    unread_group_notifications = GroupNotification.objects.filter(
+        group=group, recipient=request.user, is_read=False,
+    )
+    unread_types = list(unread_group_notifications.values_list("notification_type", flat=True))
+    member_attention_count = sum(1 for item in unread_types if item == GroupNotification.NotificationType.MEMBERSHIP_REQUESTED)
+    cycle_attention_types = {
+        GroupNotification.NotificationType.CYCLE_CREATED,
+        GroupNotification.NotificationType.ROTATION_CONFIRMED,
+        GroupNotification.NotificationType.CYCLE_ACTIVATED,
+        GroupNotification.NotificationType.ROUND_ACTIVATED,
+        GroupNotification.NotificationType.HISTORICAL_REVIEW_REQUESTED,
+        GroupNotification.NotificationType.CYCLE_COMPLETED,
+    }
+    cycle_attention_types.discard(GroupNotification.NotificationType.ROUND_ACTIVATED)
+    cycle_attention_count = sum(1 for item in unread_types if item in cycle_attention_types)
+    payout_attention_count = sum(
+        1 for item in unread_types
+        if item == GroupNotification.NotificationType.ROUND_ACTIVATED
+    )
+    contribution_attention_types = {
+        GroupNotification.NotificationType.CONTRIBUTION_SUBMITTED,
+        GroupNotification.NotificationType.CONTRIBUTION_VERIFIED,
+        GroupNotification.NotificationType.CONTRIBUTION_REJECTED,
+        GroupNotification.NotificationType.PAYMENT_DETAILS_UPDATED,
+    }
+    contribution_attention_count = sum(1 for item in unread_types if item in contribution_attention_types)
+    tab_notification_counts = {
+        "members": member_attention_count,
+        "cycles": cycle_attention_count,
+        "contributions": contribution_attention_count,
+        "payouts": payout_attention_count,
+    }
+
     workspace_tabs = [
         {"id": "overview", "label": "Overview"},
-        {"id": "cycles", "label": "Cycles"},
-        {"id": "contributions", "label": "Contributions"},
-        {"id": "payouts", "label": "Payouts"},
+        {"id": "cycles", "label": "Cycles", "count": cycle_attention_count},
+        {"id": "contributions", "label": "Contributions", "count": contribution_attention_count},
+        {"id": "payouts", "label": "Payouts", "count": payout_attention_count},
     ]
 
     if is_owner:
@@ -259,7 +413,7 @@ def group_workspace(request, group_id):
             {
                 "id": "members",
                 "label": "Members",
-                "count": pending_member_count,
+                "count": max(pending_member_count, member_attention_count),
             },
         )
 
@@ -814,6 +968,17 @@ def group_workspace(request, group_id):
         "rejected_total": rejected_total,
         "outstanding": outstanding,
         "payout_summaries": payout_summaries,
+        "tab_notification_counts": tab_notification_counts,
+        "can_leave_group": (
+            not is_owner
+            and not group.cycles.filter(
+                status__in=[
+                    AjoCycle.Status.READY,
+                    AjoCycle.Status.ACTIVE,
+                    AjoCycle.Status.PAUSED,
+                ]
+            ).exists()
+        ),
     }
 
     return render(
@@ -860,7 +1025,9 @@ def cycle_overview(request, group_id):
             )
         )
         .prefetch_related(
-            "participants__membership__user"
+            "participants__membership__user",
+            "rounds__participant__membership__user",
+            "rounds__historical_payouts",
         )
         .order_by("cycle_number")
     )
@@ -869,6 +1036,10 @@ def cycle_overview(request, group_id):
         .order_by("-cycle_number")
         .first()
     )
+    payment_details = GroupPaymentDetails.objects.filter(group=group).first()
+    approved_member_count = group.memberships.filter(
+        status=GroupMembership.Status.APPROVED,
+    ).count()
     return render(
         request,
         "groups/cycle_overview.html",
@@ -877,6 +1048,8 @@ def cycle_overview(request, group_id):
             "cycles": cycles,
             "membership": membership,
             "latest_cycle": latest_cycle,
+            "payment_details": payment_details,
+            "approved_member_count": approved_member_count,
         }
     )
 
@@ -2087,14 +2260,23 @@ def manage_existing_ajo_participants(request, group_id, cycle_id):
                     form.cleaned_data["participants"]
                 )
 
-                CycleParticipant.objects.bulk_create([
-                    CycleParticipant(
+                for selected_membership in selected_members:
+                    participant, created = CycleParticipant.objects.get_or_create(
                         cycle=cycle,
-                        membership=membership,
-                        status=CycleParticipant.Status.ACTIVE,
+                        membership=selected_membership,
+                        defaults={"status": CycleParticipant.Status.ACTIVE},
                     )
-                    for membership in selected_members
-                ])
+                    if not created and participant.status == CycleParticipant.Status.WITHDRAWN:
+                        participant.status = CycleParticipant.Status.ACTIVE
+                        participant.payout_position = None
+                        participant.save(update_fields=["status", "payout_position"])
+
+                # Adding or restoring a participant invalidates the old order.
+                if selected_members:
+                    CycleParticipant.objects.filter(
+                        cycle=cycle,
+                        status=CycleParticipant.Status.ACTIVE,
+                    ).update(payout_position=None)
 
                 cycle.status = AjoCycle.Status.SETUP
                 cycle.save(update_fields=["status", "updated_at"])
@@ -2122,8 +2304,103 @@ def manage_existing_ajo_participants(request, group_id, cycle_id):
             "cycle": cycle,
             "form": form,
             "existing_participants": existing_participants,
+            "withdrawn_participants": (
+                CycleParticipant.objects
+                .filter(cycle=cycle, status=CycleParticipant.Status.WITHDRAWN)
+                .select_related("membership__user")
+                .order_by("joined_at")
+            ),
         },
     )
+
+@login_required
+@require_POST
+def remove_existing_ajo_participant(request, group_id, cycle_id, participant_id):
+    """
+    Withdraw a participant from an existing Ajo cycle before its
+    rotation is confirmed or any rounds/history are created.
+    This does not remove the person from the group itself.
+    """
+    with transaction.atomic():
+        group = get_object_or_404(
+            AjoGroup.objects.select_for_update(),
+            pk=group_id,
+            owner=request.user,
+        )
+        cycle = get_object_or_404(
+            AjoCycle.objects.select_for_update(),
+            pk=cycle_id,
+            group=group,
+            onboarding_type=AjoCycle.OnboardingType.EXISTING,
+        )
+
+        if (
+            cycle.status not in [AjoCycle.Status.DRAFT, AjoCycle.Status.SETUP]
+            or cycle.rotation_confirmed_at
+            or cycle.rounds.exists()
+            or hasattr(cycle, "historical_import")
+        ):
+            messages.error(
+                request,
+                "Participants can only be removed before the payout order is confirmed.",
+            )
+            return redirect(
+                "groups:manage_existing_ajo_participants",
+                group_id=group.id,
+                cycle_id=cycle.id,
+            )
+
+        participant = get_object_or_404(
+            CycleParticipant.objects.select_for_update().select_related(
+                "membership__user"
+            ),
+            pk=participant_id,
+            cycle=cycle,
+            status=CycleParticipant.Status.ACTIVE,
+        )
+
+        if participant.membership.role == GroupMembership.Role.OWNER:
+            messages.error(request, "The group owner cannot be removed from the cycle here.")
+            return redirect(
+                "groups:manage_existing_ajo_participants",
+                group_id=group.id,
+                cycle_id=cycle.id,
+            )
+
+        participant_name = (
+            participant.membership.user.full_name
+            or participant.membership.user.email
+        )
+        participant.status = CycleParticipant.Status.WITHDRAWN
+        participant.payout_position = None
+        participant.save(update_fields=["status", "payout_position"])
+
+        # Any previous ordering is now stale; the owner must arrange it again.
+        CycleParticipant.objects.filter(
+            cycle=cycle,
+            status=CycleParticipant.Status.ACTIVE,
+        ).update(payout_position=None)
+        cycle.status = AjoCycle.Status.SETUP
+        cycle.rotation_confirmed_at = None
+        cycle.rotation_confirmed_by = None
+        cycle.save(update_fields=[
+            "status",
+            "rotation_confirmed_at",
+            "rotation_confirmed_by",
+            "updated_at",
+        ])
+
+        messages.success(
+            request,
+            f"{participant_name} was removed from this cycle. The payout order needs to be arranged again.",
+        )
+
+    return redirect(
+        "groups:manage_existing_ajo_participants",
+        group_id=group.id,
+        cycle_id=cycle.id,
+    )
+
 
 @login_required
 @require_POST
@@ -2319,6 +2596,409 @@ def confirm_rotation(request, group_id, cycle_id):
     )
 
 @login_required
+def manage_historical_import(request, group_id, cycle_id):
+    group = get_object_or_404(AjoGroup, pk=group_id, owner=request.user)
+    cycle = get_object_or_404(
+        AjoCycle,
+        pk=cycle_id,
+        group=group,
+        onboarding_type=AjoCycle.OnboardingType.EXISTING,
+    )
+
+    if (
+        cycle.status != AjoCycle.Status.READY
+        or not cycle.rotation_confirmed_at
+    ):
+        messages.error(
+            request,
+            "Confirm and lock the payout rotation before importing historical records.",
+        )
+        return redirect("groups:cycle_overview", group_id=group.id)
+
+    batch = getattr(cycle, "historical_import", None)
+    form = HistoricalImportSetupForm(cycle=cycle) if not batch else None
+    submitted_payout_form = None
+    submitted_contribution_form = None
+    submitted_round_id = None
+
+    if request.method == "POST":
+        action = request.POST.get("action")
+
+        if action == "create_import" and not batch:
+            form = HistoricalImportSetupForm(request.POST, cycle=cycle)
+            if form.is_valid():
+                paid = list(form.cleaned_data["paid_participants"])
+                try:
+                    with transaction.atomic():
+                        batch = create_historical_import_batch(
+                            cycle_id=cycle.id,
+                            actor=request.user,
+                            total_completed_rounds=len(paid),
+                            migration_mode=HistoricalImportBatch.MigrationMode.DETAILED,
+                            notes="Detailed historical records supplied by the group owner.",
+                        )
+                        create_historical_rounds(
+                            batch_id=batch.id,
+                            actor=request.user,
+                            paid_participant_ids=[participant.id for participant in paid],
+                        )
+                except ValidationError as exc:
+                    batch = None
+                    for error in exc.messages:
+                        form.add_error(None, error)
+                else:
+                    messages.success(request, "Historical rounds created. Record the actual payout details for each completed round.")
+                    return redirect("groups:manage_historical_import", group_id=group.id, cycle_id=cycle.id)
+
+        elif action == "record_payout" and batch:
+            round_id = request.POST.get("round_id")
+            payout_form = HistoricalPayoutForm(request.POST)
+            submitted_payout_form = payout_form
+            submitted_round_id = str(round_id)
+            if payout_form.is_valid():
+                try:
+                    record_historical_payout(
+                        batch_id=batch.id,
+                        round_id=round_id,
+                        actor=request.user,
+                        **payout_form.cleaned_data,
+                    )
+                except ValidationError as exc:
+                    for error in exc.messages:
+                        payout_form.add_error(None, error)
+                else:
+                    messages.success(request, "Historical payout details saved.")
+                    return redirect("groups:manage_historical_import", group_id=group.id, cycle_id=cycle.id)
+
+        elif action == "update_payout" and batch:
+            payout_id = request.POST.get("payout_id")
+            payout = get_object_or_404(HistoricalPayout, pk=payout_id, batch=batch)
+            payout_form = HistoricalPayoutForm(request.POST)
+            submitted_payout_form = payout_form
+            submitted_round_id = str(payout.ajo_round_id)
+            if payout_form.is_valid():
+                try:
+                    update_historical_payout(
+                        payout_id=payout.id,
+                        actor=request.user,
+                        **payout_form.cleaned_data,
+                    )
+                except ValidationError as exc:
+                    for error in exc.messages:
+                        payout_form.add_error(None, error)
+                else:
+                    messages.success(request, "Historical payout correction saved.")
+                    return redirect("groups:manage_historical_import", group_id=group.id, cycle_id=cycle.id)
+
+        elif action == "record_contribution" and batch:
+            round_id = request.POST.get("round_id")
+            contribution_form = HistoricalContributionForm(
+                request.POST,
+                cycle=cycle,
+            )
+            submitted_contribution_form = contribution_form
+            submitted_round_id = str(round_id)
+            if contribution_form.is_valid():
+                try:
+                    contribution_data = contribution_form.cleaned_data.copy()
+                    participant = contribution_data.pop("participant")
+                    create_historical_contribution(
+                        batch_id=batch.id,
+                        round_id=round_id,
+                        participant_id=participant.id,
+                        actor=request.user,
+                        **contribution_data,
+                    )
+                except ValidationError as exc:
+                    for error in exc.messages:
+                        contribution_form.add_error(None, error)
+                else:
+                    messages.success(request, "Historical contribution saved.")
+                    return redirect("groups:manage_historical_import", group_id=group.id, cycle_id=cycle.id)
+
+        elif action == "update_contribution" and batch:
+            contribution_id = request.POST.get("contribution_id")
+            contribution = get_object_or_404(
+                HistoricalContribution,
+                pk=contribution_id,
+                batch=batch,
+            )
+            contribution_form = HistoricalContributionForm(
+                request.POST,
+                cycle=cycle,
+            )
+            submitted_contribution_form = contribution_form
+            submitted_round_id = str(contribution.ajo_round_id)
+            if contribution_form.is_valid():
+                try:
+                    contribution_data = contribution_form.cleaned_data.copy()
+                    participant = contribution_data.pop("participant")
+                    if participant.id != contribution.participant_id:
+                        raise ValidationError(
+                            "A historical contribution cannot be reassigned to another participant."
+                        )
+                    update_historical_contribution(
+                        contribution_id=contribution.id,
+                        actor=request.user,
+                        **contribution_data,
+                    )
+                except ValidationError as exc:
+                    for error in exc.messages:
+                        contribution_form.add_error(None, error)
+                else:
+                    messages.success(request, "Historical contribution correction saved.")
+                    return redirect("groups:manage_historical_import", group_id=group.id, cycle_id=cycle.id)
+
+        elif action == "request_review" and batch:
+            completed_rounds = batch.cycle.rounds.filter(
+                record_source=AjoRound.RecordSource.HISTORICAL,
+                status=AjoRound.Status.COMPLETED,
+            )
+            missing_contributions = [
+                (ajo_round.round_number, participant.payout_position)
+                for ajo_round in completed_rounds
+                for participant in cycle.participants.filter(
+                    status=CycleParticipant.Status.ACTIVE
+                )
+                if not batch.contributions.filter(
+                    ajo_round=ajo_round,
+                    participant=participant,
+                ).exists()
+            ]
+            if completed_rounds.count() != batch.payouts.count():
+                messages.error(request, "Record the actual payout amount and date for every completed historical round before requesting member review.")
+            elif missing_contributions:
+                messages.error(
+                    request,
+                    "Record the actual contribution amount and date for every participant in every completed round before requesting review.",
+                )
+            else:
+                try:
+                    request_historical_record_review(batch_id=batch.id, actor=request.user)
+                except ValidationError as exc:
+                    for error in exc.messages:
+                        messages.error(request, error)
+                else:
+                    notify_cycle_participants(
+                        cycle=cycle,
+                        actor=request.user,
+                        notification_type=GroupNotification.NotificationType.HISTORICAL_REVIEW_REQUESTED,
+                        title="Review existing Ajo records",
+                        message=f"The owner has submitted the historical records for {group.name} for your confirmation.",
+                    )
+                    messages.success(request, "Historical records have been sent to participants for review.")
+                    return redirect("groups:cycle_overview", group_id=group.id)
+
+    rounds = []
+    if batch:
+        for ajo_round in batch.cycle.rounds.filter(
+            record_source=AjoRound.RecordSource.HISTORICAL
+        ).select_related("participant__membership__user").order_by("round_number"):
+            rounds.append({
+                "round": ajo_round,
+                "payout": batch.payouts.filter(ajo_round=ajo_round).first(),
+                "payout_edit_form": (
+                    submitted_payout_form
+                    if submitted_round_id == str(ajo_round.id)
+                    and submitted_payout_form is not None
+                    and request.POST.get("payout_id")
+                    else HistoricalPayoutForm(
+                        initial={
+                            "amount": batch.payouts.filter(ajo_round=ajo_round).first().amount,
+                            "payout_date": batch.payouts.filter(ajo_round=ajo_round).first().payout_date,
+                            "reference": batch.payouts.filter(ajo_round=ajo_round).first().reference,
+                            "notes": batch.payouts.filter(ajo_round=ajo_round).first().notes,
+                        }
+                    ) if batch.payouts.filter(ajo_round=ajo_round).exists()
+                    else None
+                ),
+                "form": (
+                    submitted_payout_form
+                    if submitted_round_id == str(ajo_round.id)
+                    and submitted_payout_form is not None
+                    else HistoricalPayoutForm()
+                ),
+                "contribution_form": (
+                    submitted_contribution_form
+                    if submitted_round_id == str(ajo_round.id)
+                    and submitted_contribution_form is not None
+                    else HistoricalContributionForm(cycle=cycle)
+                ),
+                "contributions": [
+                    {
+                        "record": contribution,
+                        "form": (
+                            submitted_contribution_form
+                            if submitted_round_id == str(ajo_round.id)
+                            and submitted_contribution_form is not None
+                            and request.POST.get("contribution_id") == str(contribution.id)
+                            else HistoricalContributionForm(
+                                cycle=cycle,
+                                initial={
+                                    "participant": contribution.participant_id,
+                                    "amount": contribution.amount,
+                                    "contribution_date": contribution.contribution_date,
+                                    "reference": contribution.reference,
+                                    "notes": contribution.notes,
+                                },
+                            )
+                        ),
+                    }
+                    for contribution in batch.contributions.filter(
+                        ajo_round=ajo_round
+                    ).select_related("participant__membership__user")
+                ],
+            })
+
+    return render(
+        request,
+        "groups/manage_historical_import.html",
+        {
+            "group": group,
+            "cycle": cycle,
+            "batch": batch,
+            "form": form,
+            "rounds": rounds,
+            "payout_count": batch.payouts.count() if batch else 0,
+        },
+    )
+
+
+@login_required
+def review_historical_import(request, group_id, cycle_id):
+    group = get_object_or_404(AjoGroup, pk=group_id)
+    membership = get_object_or_404(
+        GroupMembership,
+        group=group,
+        user=request.user,
+        status=GroupMembership.Status.APPROVED,
+    )
+    cycle = get_object_or_404(
+        AjoCycle,
+        pk=cycle_id,
+        group=group,
+        onboarding_type=AjoCycle.OnboardingType.EXISTING,
+        participants__membership=membership,
+        participants__status=CycleParticipant.Status.ACTIVE,
+    )
+    batch = get_object_or_404(
+        HistoricalImportBatch,
+        cycle=cycle,
+        migration_mode=HistoricalImportBatch.MigrationMode.DETAILED,
+        status__in=[
+            HistoricalImportBatch.Status.REVIEW,
+            HistoricalImportBatch.Status.DISPUTED,
+        ],
+    )
+    review = get_object_or_404(
+        HistoricalRecordReview,
+        batch=batch,
+        participant__membership=membership,
+    )
+
+    if request.method == "POST":
+        form = HistoricalReviewForm(request.POST)
+        if form.is_valid():
+            try:
+                submit_historical_record_review(
+                    batch_id=batch.id,
+                    actor=request.user,
+                    decision=form.cleaned_data["decision"],
+                    dispute_reason=form.cleaned_data["dispute_reason"],
+                )
+            except ValidationError as exc:
+                for error in exc.messages:
+                    form.add_error(None, error)
+            else:
+                messages.success(request, "Your historical record review has been submitted.")
+                return redirect("groups:cycle_overview", group_id=group.id)
+    else:
+        form = HistoricalReviewForm()
+
+    return render(
+        request,
+        "groups/review_historical_import.html",
+        {
+            "group": group,
+            "cycle": cycle,
+            "batch": batch,
+            "review": review,
+            "form": form,
+            "historical_rounds": batch.cycle.rounds.filter(
+                record_source=AjoRound.RecordSource.HISTORICAL
+            ).select_related("participant__membership__user").order_by("round_number"),
+        },
+    )
+
+
+@login_required
+def resolve_historical_import_disputes(request, group_id, cycle_id):
+    group = get_object_or_404(AjoGroup, pk=group_id, owner=request.user)
+    cycle = get_object_or_404(
+        AjoCycle,
+        pk=cycle_id,
+        group=group,
+        onboarding_type=AjoCycle.OnboardingType.EXISTING,
+    )
+    batch = get_object_or_404(
+        HistoricalImportBatch,
+        cycle=cycle,
+        migration_mode=HistoricalImportBatch.MigrationMode.DETAILED,
+        status=HistoricalImportBatch.Status.DISPUTED,
+    )
+
+    if request.method == "POST":
+        review_id = request.POST.get("review_id")
+        form = HistoricalDisputeResolutionForm(request.POST)
+        if form.is_valid():
+            try:
+                review = resolve_historical_record_dispute(
+                    review_id=review_id,
+                    actor=request.user,
+                    resolution_note=form.cleaned_data["resolution_note"],
+                )
+            except ValidationError as exc:
+                for error in exc.messages:
+                    form.add_error(None, error)
+            else:
+                create_group_notification(
+                    group=group,
+                    recipient=review.participant.membership.user,
+                    actor=request.user,
+                    notification_type=GroupNotification.NotificationType.HISTORICAL_REVIEW_REQUESTED,
+                    title="Historical record dispute addressed",
+                    message=f"The owner has addressed your dispute for {group.name}. Please review the records again.",
+                )
+                batch.refresh_from_db()
+                messages.success(request, "Dispute resolution saved. The participant has been asked to review the records again.")
+                if batch.status == HistoricalImportBatch.Status.DISPUTED:
+                    return redirect(
+                        "groups:resolve_historical_import_disputes",
+                        group_id=group.id,
+                        cycle_id=cycle.id,
+                    )
+                return redirect("groups:cycle_overview", group_id=group.id)
+    else:
+        form = HistoricalDisputeResolutionForm()
+
+    disputed_reviews = batch.member_reviews.filter(
+        status=HistoricalRecordReview.Status.DISPUTED
+    ).select_related("participant__membership__user")
+
+    return render(
+        request,
+        "groups/resolve_historical_import_disputes.html",
+        {
+            "group": group,
+            "cycle": cycle,
+            "batch": batch,
+            "disputed_reviews": disputed_reviews,
+            "form": form,
+        },
+    )
+
+
+@login_required
 def activate_cycle(request, group_id, cycle_id):
     group = get_object_or_404(
         AjoGroup,
@@ -2332,11 +3012,16 @@ def activate_cycle(request, group_id, cycle_id):
         group=group,
     )
 
-    # Only a new cycle with a confirmed rotation can be activated.
+    # New cycles and existing Ajo cycles that deliberately skip
+    # historical imports can use the standard activation workflow.
     if (
-        cycle.onboarding_type != AjoCycle.OnboardingType.NEW
-        or cycle.status != AjoCycle.Status.READY
+        cycle.status != AjoCycle.Status.READY
         or not cycle.rotation_confirmed_at
+        or (
+            cycle.onboarding_type == AjoCycle.OnboardingType.EXISTING
+            and hasattr(cycle, "historical_import")
+            and cycle.historical_import.status != HistoricalImportBatch.Status.READY
+        )
     ):
         messages.error(
             request,
@@ -2346,6 +3031,8 @@ def activate_cycle(request, group_id, cycle_id):
             "groups:cycle_overview",
             group_id=group.id,
         )
+
+    payment_details = GroupPaymentDetails.objects.filter(group=group).first()
 
     participants = (
         CycleParticipant.objects
@@ -2358,17 +3045,71 @@ def activate_cycle(request, group_id, cycle_id):
     )
 
     if request.method == "POST":
-        form = ActivateNewCycleForm(request.POST)
+        form = ActivateNewCycleForm(request.POST, cycle=cycle)
 
-        if form.is_valid():
+        if not payment_details:
+            form.add_error(
+                None,
+                "Add the group's contribution bank details before activating this cycle. Open Group Settings and save the bank account first.",
+            )
+        if form.is_valid() and payment_details:
             try:
-                activate_new_cycle(
-                    cycle_id=cycle.id,
-                    actor=request.user,
-                    first_payout_date=form.cleaned_data[
-                        "first_payout_date"
-                    ],
-                )
+                if (
+                    cycle.onboarding_type == AjoCycle.OnboardingType.EXISTING
+                    and hasattr(cycle, "historical_import")
+                ):
+                    finalize_historical_import(
+                        batch_id=cycle.historical_import.id,
+                        actor=request.user,
+                        first_payout_date=form.cleaned_data["first_payout_date"],
+                    )
+                elif (
+                    cycle.onboarding_type == AjoCycle.OnboardingType.EXISTING
+                    and form.cleaned_data["already_paid_participants"].exists()
+                ):
+                    with transaction.atomic():
+                        paid_participants = list(
+                            form.cleaned_data["already_paid_participants"]
+                        )
+                        batch = create_historical_import_batch(
+                            cycle_id=cycle.id,
+                            actor=request.user,
+                            total_completed_rounds=len(paid_participants),
+                            migration_mode=(
+                                HistoricalImportBatch.MigrationMode.BASIC
+                            ),
+                            notes=(
+                                "Basic migration: previously paid participants "
+                                "were identified without importing financial details."
+                            ),
+                        )
+                        create_historical_rounds(
+                            batch_id=batch.id,
+                            actor=request.user,
+                            paid_participant_ids=[
+                                participant.id
+                                for participant in paid_participants
+                            ],
+                        )
+                        finalize_historical_import(
+                            batch_id=batch.id,
+                            actor=request.user,
+                            first_payout_date=form.cleaned_data[
+                                "first_payout_date"
+                            ],
+                        )
+                else:
+                    activate_new_cycle(
+                        cycle_id=cycle.id,
+                        actor=request.user,
+                        first_payout_date=form.cleaned_data[
+                            "first_payout_date"
+                        ],
+                        allow_existing=(
+                            cycle.onboarding_type
+                            == AjoCycle.OnboardingType.EXISTING
+                        ),
+                    )
 
             except ValidationError as exc:
                 for error in exc.messages:
@@ -2387,6 +3128,7 @@ def activate_cycle(request, group_id, cycle_id):
 
     else:
         form = ActivateNewCycleForm(
+            cycle=cycle,
             initial={
                 "first_payout_date": cycle.start_date,
             }
@@ -2400,8 +3142,61 @@ def activate_cycle(request, group_id, cycle_id):
             "cycle": cycle,
             "form": form,
             "participants": participants,
+            "historical_batch": getattr(cycle, "historical_import", None),
+            "payment_details": payment_details,
+            "bank_details_configured": bool(payment_details),
         },
     )
+
+
+@login_required
+@require_POST
+def end_cycle_round(request, group_id, cycle_id):
+    """
+    Let the group owner close the active platform round and activate
+    the next scheduled round.
+    """
+    group = get_object_or_404(
+        AjoGroup,
+        pk=group_id,
+        owner=request.user,
+    )
+    cycle = get_object_or_404(
+        AjoCycle,
+        pk=cycle_id,
+        group=group,
+    )
+
+    try:
+        next_round = advance_round(
+            cycle_id=cycle.id,
+            actor=request.user,
+        )
+    except ValidationError as exc:
+        for error in exc.messages:
+            messages.error(request, error)
+    else:
+        if next_round:
+            messages.success(
+                request,
+                f"Round {next_round.round_number} is now active.",
+            )
+        else:
+            messages.success(
+                request,
+                f"Cycle {cycle.cycle_number} has been completed.",
+            )
+
+    if request.POST.get("return_to") == "payouts":
+        return redirect(
+            f"{reverse('groups:group_workspace', args=[group.id])}?tab=payouts"
+        )
+
+    return redirect(
+        "groups:cycle_overview",
+        group_id=group.id,
+    )
+
 
 @login_required
 def notification_list(request):
@@ -2438,9 +3233,31 @@ def mark_notification_read(request, notification_id):
         notification.read_at = timezone.now()
         notification.save(update_fields=["is_read", "read_at"])
 
+    if notification.notification_type in {
+        GroupNotification.NotificationType.MEMBERSHIP_REJECTED,
+        GroupNotification.NotificationType.MEMBER_REMOVED,
+    }:
+        return redirect("groups:my_groups")
+
+    destination_tabs = {
+        GroupNotification.NotificationType.MEMBERSHIP_REQUESTED: "members",
+        GroupNotification.NotificationType.MEMBERSHIP_APPROVED: "cycles",
+        GroupNotification.NotificationType.PAYMENT_DETAILS_UPDATED: (
+            "settings" if notification.group.owner_id == request.user.id else "contributions"
+        ),
+        GroupNotification.NotificationType.CYCLE_CREATED: "cycles",
+        GroupNotification.NotificationType.ROTATION_CONFIRMED: "cycles",
+        GroupNotification.NotificationType.CYCLE_ACTIVATED: "cycles",
+        GroupNotification.NotificationType.ROUND_ACTIVATED: "payouts",
+        GroupNotification.NotificationType.HISTORICAL_REVIEW_REQUESTED: "cycles",
+        GroupNotification.NotificationType.CYCLE_COMPLETED: "cycles",
+        GroupNotification.NotificationType.CONTRIBUTION_SUBMITTED: "contributions",
+        GroupNotification.NotificationType.CONTRIBUTION_VERIFIED: "contributions",
+        GroupNotification.NotificationType.CONTRIBUTION_REJECTED: "contributions",
+    }
+    tab = destination_tabs.get(notification.notification_type, "overview")
     return redirect(
-        "groups:group_workspace",
-        group_id=notification.group_id,
+        f"{reverse('groups:group_workspace', args=[notification.group_id])}?tab={tab}"
     )
 
 @login_required

@@ -10,7 +10,7 @@ from django.db.models import Count, Q
 
 from groups.models import AjoGroup, GroupMembership, CycleParticipant, AjoCycle
 
-from .forms import RegistrationForm
+from .forms import RegistrationForm, ProfileEditForm
 
 
 
@@ -64,6 +64,28 @@ def logout_view(request):
     return redirect("accounts:login")
 
 
+
+
+@login_required
+def profile_edit_view(request):
+    if request.method == "POST":
+        form = ProfileEditForm(
+            request.POST,
+            request.FILES,
+            instance=request.user,
+        )
+        if form.is_valid():
+            form.save()
+            messages.success(request, "Your profile has been updated.")
+            return redirect("accounts:profile_edit")
+    else:
+        form = ProfileEditForm(instance=request.user)
+
+    return render(
+        request,
+        "accounts/profile_edit.html",
+        {"form": form},
+    )
 
 @login_required
 def dashboard_view(request):

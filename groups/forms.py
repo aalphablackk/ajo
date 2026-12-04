@@ -1,7 +1,8 @@
 from django import forms
 from django.core.exceptions import ValidationError
 from django.utils import timezone
-from .models import AjoGroup, AjoCycle, GroupMembership, Payout
+from django.db.models import Q
+from .models import AjoGroup, AjoCycle, GroupMembership, CycleParticipant, Payout
 from .validators import validate_contribution_evidence
 from decimal import Decimal
 
@@ -166,6 +167,45 @@ class AjoCycleForm(forms.ModelForm):
         return participants
 
 class ActivateNewCycleForm(forms.Form):
+    already_paid_participants = forms.ModelMultipleChoiceField(
+        queryset=CycleParticipant.objects.none(),
+        required=False,
+        label="Members who have already received their payout",
+        help_text="Select only participants who have already received their turn.",
+        widget=forms.CheckboxSelectMultiple,
+    )
+
+    def __init__(self, *args, cycle=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.cycle = cycle
+        if cycle:
+            self.fields["already_paid_participants"].queryset = (
+                CycleParticipant.objects
+                .filter(
+                    cycle=cycle,
+                    status=CycleParticipant.Status.ACTIVE,
+                )
+                .select_related("membership__user")
+                .order_by("payout_position")
+            )
+
+    def clean(self):
+        cleaned_data = super().clean()
+        paid = cleaned_data.get("already_paid_participants")
+
+        # Selecting at least one person means Basic migration.
+        # Leaving every box clear means start tracking from AjoCircle.
+        if self.cycle and paid is not None and paid.exists():
+            participant_count = self.cycle.participants.filter(
+                status=CycleParticipant.Status.ACTIVE
+            ).count()
+            if paid.count() >= participant_count:
+                self.add_error(
+                    "already_paid_participants",
+                    "At least one participant must remain for the live Ajo rotation.",
+                )
+        return cleaned_data
+
     first_payout_date = forms.DateField(
         label="First scheduled payout date",
         required=True,
@@ -454,8 +494,12 @@ class ExistingAjoParticipantsForm(forms.Form):
                     group=cycle.group,
                     status=GroupMembership.Status.APPROVED,
                 )
-                .exclude(
-                    cycle_participations__cycle=cycle,
+                .filter(
+                    Q(cycle_participations__isnull=True)
+                    | Q(
+                        cycle_participations__cycle=cycle,
+                        cycle_participations__status=CycleParticipant.Status.WITHDRAWN,
+                    )
                 )
                 .select_related("user")
                 .order_by("joined_at")
@@ -485,3 +529,132 @@ class ExistingAjoParticipantsForm(forms.Form):
             )
 
         return selected
+
+class HistoricalImportSetupForm(forms.Form):
+    paid_participants = forms.ModelMultipleChoiceField(
+        queryset=CycleParticipant.objects.none(),
+        required=False,
+        label="Participants who have already received a payout",
+        widget=forms.CheckboxSelectMultiple,
+    )
+
+    def __init__(self, *args, cycle=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.cycle = cycle
+        if cycle:
+            self.fields["paid_participants"].queryset = (
+                CycleParticipant.objects.filter(
+                    cycle=cycle,
+                    status=CycleParticipant.Status.ACTIVE,
+                )
+                .select_related("membership__user")
+                .order_by("payout_position")
+            )
+
+    def clean_paid_participants(self):
+        paid = self.cleaned_data["paid_participants"]
+        if not self.cycle:
+            raise forms.ValidationError("A valid Ajo cycle is required.")
+        participant_count = self.cycle.participants.filter(
+            status=CycleParticipant.Status.ACTIVE
+        ).count()
+        if paid.count() >= participant_count:
+            raise forms.ValidationError(
+                "At least one participant must remain for the live rotation."
+            )
+        return paid
+
+
+class HistoricalPayoutForm(forms.Form):
+    amount = forms.DecimalField(
+        min_value=Decimal("0.01"),
+        max_digits=12,
+        decimal_places=2,
+        widget=forms.NumberInput(attrs={"class": "form-control", "step": "0.01"}),
+    )
+    payout_date = forms.DateField(
+        widget=forms.DateInput(attrs={"class": "form-control", "type": "date"}),
+    )
+    reference = forms.CharField(
+        required=False,
+        max_length=150,
+        widget=forms.TextInput(attrs={"class": "form-control"}),
+    )
+    notes = forms.CharField(
+        required=False,
+        widget=forms.Textarea(attrs={"class": "form-control", "rows": 2}),
+    )
+
+    def clean_payout_date(self):
+        value = self.cleaned_data["payout_date"]
+        if value > timezone.localdate():
+            raise forms.ValidationError("A historical payout date cannot be in the future.")
+        return value
+
+
+class HistoricalReviewForm(forms.Form):
+    decision = forms.ChoiceField(
+        choices=[("confirm", "Confirm records"), ("dispute", "Dispute records")],
+        widget=forms.RadioSelect,
+    )
+    dispute_reason = forms.CharField(
+        required=False,
+        widget=forms.Textarea(attrs={"class": "form-control", "rows": 3}),
+    )
+
+    def clean(self):
+        cleaned = super().clean()
+        if cleaned.get("decision") == "dispute" and not cleaned.get("dispute_reason", "").strip():
+            self.add_error("dispute_reason", "Explain what is incorrect before submitting a dispute.")
+        return cleaned
+
+
+class HistoricalContributionForm(forms.Form):
+    participant = forms.ModelChoiceField(
+        queryset=CycleParticipant.objects.none(),
+        widget=forms.Select(attrs={"class": "form-select"}),
+    )
+    amount = forms.DecimalField(
+        min_value=Decimal("0.01"),
+        max_digits=12,
+        decimal_places=2,
+        widget=forms.NumberInput(attrs={"class": "form-control", "step": "0.01"}),
+    )
+    contribution_date = forms.DateField(
+        widget=forms.DateInput(attrs={"class": "form-control", "type": "date"}),
+    )
+    reference = forms.CharField(
+        required=False,
+        max_length=150,
+        widget=forms.TextInput(attrs={"class": "form-control"}),
+    )
+    notes = forms.CharField(
+        required=False,
+        widget=forms.Textarea(attrs={"class": "form-control", "rows": 2}),
+    )
+
+    def __init__(self, *args, cycle=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        if cycle:
+            self.fields["participant"].queryset = (
+                CycleParticipant.objects.filter(
+                    cycle=cycle,
+                    status=CycleParticipant.Status.ACTIVE,
+                )
+                .select_related("membership__user")
+                .order_by("payout_position")
+            )
+
+    def clean_contribution_date(self):
+        value = self.cleaned_data["contribution_date"]
+        if value > timezone.localdate():
+            raise forms.ValidationError("A historical contribution date cannot be in the future.")
+        return value
+
+
+class HistoricalDisputeResolutionForm(forms.Form):
+    resolution_note = forms.CharField(
+        min_length=5,
+        widget=forms.Textarea(attrs={"class": "form-control", "rows": 3}),
+        label="How was this dispute addressed?",
+    )

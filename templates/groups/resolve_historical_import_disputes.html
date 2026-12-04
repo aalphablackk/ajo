@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+
+{% block title %}Resolve Historical Ajo Disputes | AjoCircle{% endblock %}
+
+{% block content %}
+{% include "components/page_header.html" with title="Resolve Historical Record Disputes" description="Review participant feedback and document how each disputed record was addressed." %}
+
+<div class="mb-4">
+    <a href="{% url 'groups:cycle_overview' group.id %}" class="text-decoration-none">
+        &larr; Back to cycles
+    </a>
+</div>
+
+<div class="mb-3">
+    <a href="{% url 'groups:manage_historical_import' group.id cycle.id %}"
+       class="btn btn-outline-secondary btn-sm">
+        Correct imported records
+    </a>
+</div>
+
+<div class="alert alert-info">
+    First, fix the payout or contribution in the import workspace. Then come back here, explain the fix and ask the member to review it again.
+    The member will need to check the records again and confirm them before you can start the cycle.
+</div>
+
+{% for review in disputed_reviews %}
+<div class="card border-0 shadow-sm mb-3">
+    <div class="card-body">
+        <h5>{{ review.participant.membership.user.full_name|default:review.participant.membership.user.email }}</h5>
+        <p class="mb-1"><strong>Dispute:</strong> {{ review.dispute_reason }}</p>
+        <p class="small text-muted">Payout position {{ review.participant.payout_position }}</p>
+
+        <form method="post">
+            {% csrf_token %}
+            <input type="hidden" name="review_id" value="{{ review.id }}">
+            <label class="form-label">Resolution note</label>
+            {{ form.resolution_note }}
+            {% if form.non_field_errors %}<div class="text-danger small">{{ form.non_field_errors }}</div>{% endif %}
+            {% for error in form.resolution_note.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
+            <button type="submit" class="btn btn-primary btn-sm mt-3">Save resolution & request re-review</button>
+        </form>
+    </div>
+</div>
+{% empty %}
+<div class="alert alert-success">
+    There are no open disputes. You can start the cycle after all members confirm the records.
+</div>
+{% endfor %}
+{% endblock %}

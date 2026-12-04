@@ -351,6 +351,10 @@ class CycleParticipant(models.Model):
 
 class HistoricalImportBatch(models.Model):
 
+    class MigrationMode(models.TextChoices):
+        DETAILED = "detailed", "Full historical records"
+        BASIC = "basic", "Basic migration"
+
     class Status(models.TextChoices):
         DRAFT = "draft", "Draft"
         REVIEW = "review", "Awaiting member review"
@@ -362,6 +366,12 @@ class HistoricalImportBatch(models.Model):
         AjoCycle,
         on_delete=models.CASCADE,
         related_name="historical_import"
+    )
+
+    migration_mode = models.CharField(
+        max_length=10,
+        choices=MigrationMode.choices,
+        default=MigrationMode.DETAILED,
     )
 
     status = models.CharField(
@@ -863,6 +873,21 @@ class GroupNotification(models.Model):
         CYCLE_ACTIVATED = (
             "cycle_activated",
             "Cycle activated",
+        )
+
+        ROUND_ACTIVATED = (
+            "round_activated",
+            "Payout round activated",
+        )
+
+        HISTORICAL_REVIEW_REQUESTED = (
+            "historical_review_requested",
+            "Historical records need review",
+        )
+
+        CYCLE_COMPLETED = (
+            "cycle_completed",
+            "Ajo cycle completed",
         )
         CONTRIBUTION_SUBMITTED = (
             "contribution_submitted",

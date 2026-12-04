@@ -35,6 +35,12 @@
 
     <p class="sidebar-section-label">ACCOUNT</p>
 
+    <a class="sidebar-link {% if request.resolver_match.namespace == 'accounts' and request.resolver_match.url_name == 'profile_edit' %}active{% endif %}"
+       href="{% url 'accounts:profile_edit' %}">
+        {% include "components/user_avatar.html" with avatar_user=request.user avatar_class="sidebar-profile-avatar" %}
+        <span>Edit profile</span>
+    </a>
+
     <form method="POST" action="{% url 'accounts:logout' %}">
         {% csrf_token %}
         <button type="submit" class="sidebar-link sidebar-logout">

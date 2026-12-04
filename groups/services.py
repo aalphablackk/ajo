@@ -37,6 +37,7 @@ def create_historical_import_batch(
     actor,
     total_completed_rounds,
     notes="",
+    migration_mode=HistoricalImportBatch.MigrationMode.DETAILED,
 ):
     """
     Create a historical import batch for an existing Ajo cycle.
@@ -72,6 +73,7 @@ def create_historical_import_batch(
     if cycle.status not in [
         AjoCycle.Status.DRAFT,
         AjoCycle.Status.SETUP,
+        AjoCycle.Status.READY,
     ]:
         raise ValidationError(
             "Historical records cannot be imported after the cycle starts."
@@ -94,6 +96,9 @@ def create_historical_import_batch(
         raise ValidationError(
             "Completed rounds cannot be negative."
         )
+
+    if migration_mode not in HistoricalImportBatch.MigrationMode.values:
+        raise ValidationError("Choose a valid historical migration mode.")
 
     active_participants = CycleParticipant.objects.filter(
         cycle=cycle,
@@ -127,6 +132,7 @@ def create_historical_import_batch(
         cycle=cycle,
         created_by=actor,
         total_completed_rounds=total_completed_rounds,
+        migration_mode=migration_mode,
         notes=notes.strip(),
     )
 
@@ -175,6 +181,7 @@ def create_historical_rounds(
     if cycle.status not in [
         AjoCycle.Status.DRAFT,
         AjoCycle.Status.SETUP,
+        AjoCycle.Status.READY,
     ]:
         raise ValidationError(
             "Historical rounds cannot be created after the cycle starts."
@@ -350,6 +357,7 @@ def create_historical_contribution(
     if cycle.status not in [
         AjoCycle.Status.DRAFT,
         AjoCycle.Status.SETUP,
+        AjoCycle.Status.READY,
     ]:
         raise ValidationError(
             "Historical contributions cannot be recorded after the cycle starts."
@@ -466,6 +474,7 @@ def record_historical_payout(
     if cycle.status not in [
         AjoCycle.Status.DRAFT,
         AjoCycle.Status.SETUP,
+        AjoCycle.Status.READY,
     ]:
         raise ValidationError(
             "Historical payouts cannot be recorded after the cycle starts."
@@ -530,6 +539,108 @@ def record_historical_payout(
     return payout
 
 
+@transaction.atomic
+def update_historical_payout(
+    *,
+    payout_id,
+    actor,
+    amount,
+    payout_date,
+    reference="",
+    notes="",
+):
+    """Correct a historical payout while its batch has an open dispute."""
+    if not actor or not actor.is_authenticated:
+        raise ValidationError("Authentication is required.")
+
+    payout = (
+        HistoricalPayout.objects
+        .select_for_update()
+        .select_related("batch__cycle__group")
+        .filter(pk=payout_id)
+        .first()
+    )
+    if not payout:
+        raise ValidationError("The historical payout does not exist.")
+
+    batch = payout.batch
+    cycle = batch.cycle
+    if cycle.group.owner_id != actor.pk:
+        raise ValidationError("Only the group owner can correct historical payouts.")
+    if batch.status != HistoricalImportBatch.Status.DISPUTED:
+        raise ValidationError("Historical payouts can only be corrected while a dispute is open.")
+    if cycle.status != AjoCycle.Status.READY:
+        raise ValidationError("Historical payouts cannot be corrected after activation.")
+    if not isinstance(payout_date, date) or isinstance(payout_date, datetime):
+        raise ValidationError("A valid historical payout date is required.")
+    if payout_date > timezone.localdate():
+        raise ValidationError("A historical payout date cannot be in the future.")
+
+    payout.amount = amount
+    payout.payout_date = payout_date
+    payout.reference = (reference or "").strip()
+    payout.notes = (notes or "").strip()
+    payout.full_clean()
+    payout.save(update_fields=[
+        "amount",
+        "payout_date",
+        "reference",
+        "notes",
+    ])
+    return payout
+
+
+@transaction.atomic
+def update_historical_contribution(
+    *,
+    contribution_id,
+    actor,
+    amount,
+    contribution_date,
+    reference="",
+    notes="",
+):
+    """Correct a historical contribution while its batch has an open dispute."""
+    if not actor or not actor.is_authenticated:
+        raise ValidationError("Authentication is required.")
+
+    contribution = (
+        HistoricalContribution.objects
+        .select_for_update()
+        .select_related("batch__cycle__group")
+        .filter(pk=contribution_id)
+        .first()
+    )
+    if not contribution:
+        raise ValidationError("The historical contribution does not exist.")
+
+    batch = contribution.batch
+    cycle = batch.cycle
+    if cycle.group.owner_id != actor.pk:
+        raise ValidationError("Only the group owner can correct historical contributions.")
+    if batch.status != HistoricalImportBatch.Status.DISPUTED:
+        raise ValidationError("Historical contributions can only be corrected while a dispute is open.")
+    if cycle.status != AjoCycle.Status.READY:
+        raise ValidationError("Historical contributions cannot be corrected after activation.")
+    if not isinstance(contribution_date, date) or isinstance(contribution_date, datetime):
+        raise ValidationError("A valid historical contribution date is required.")
+    if contribution_date > timezone.localdate():
+        raise ValidationError("A historical contribution date cannot be in the future.")
+
+    contribution.amount = amount
+    contribution.contribution_date = contribution_date
+    contribution.reference = (reference or "").strip()
+    contribution.notes = (notes or "").strip()
+    contribution.full_clean()
+    contribution.save(update_fields=[
+        "amount",
+        "contribution_date",
+        "reference",
+        "notes",
+    ])
+    return contribution
+
+
 def _update_historical_batch_review_status(batch):
     """
     Recalculate the import status from all participant review records.
@@ -591,6 +702,7 @@ def request_historical_record_review(*, batch_id, actor):
     if cycle.status not in [
         AjoCycle.Status.DRAFT,
         AjoCycle.Status.SETUP,
+        AjoCycle.Status.READY,
     ]:
         raise ValidationError(
             "Historical records cannot be reviewed after the cycle starts."
@@ -828,6 +940,7 @@ def resolve_historical_record_dispute(
     if cycle.status not in [
         AjoCycle.Status.DRAFT,
         AjoCycle.Status.SETUP,
+        AjoCycle.Status.READY,
     ]:
         raise ValidationError(
             "Historical disputes cannot be resolved after the cycle starts."
@@ -979,14 +1092,25 @@ def finalize_historical_import(
     if cycle.status not in [
         AjoCycle.Status.DRAFT,
         AjoCycle.Status.SETUP,
+        AjoCycle.Status.READY,
     ]:
         raise ValidationError(
             "This Ajo cycle has already started or cannot be activated."
         )
 
-    if batch.status != HistoricalImportBatch.Status.READY:
+    if not cycle.rotation_confirmed_at or not cycle.rotation_confirmed_by_id:
         raise ValidationError(
-            "All historical records must be confirmed before activation."
+            "The payout rotation must be confirmed before historical activation."
+        )
+
+    if batch.migration_mode == HistoricalImportBatch.MigrationMode.DETAILED:
+        if batch.status != HistoricalImportBatch.Status.READY:
+            raise ValidationError(
+                "All detailed historical records must be confirmed before activation."
+            )
+    elif batch.status != HistoricalImportBatch.Status.DRAFT:
+        raise ValidationError(
+            "The basic migration is no longer editable."
         )
 
     if (
@@ -1071,32 +1195,49 @@ def finalize_historical_import(
                 "Historical rounds must preserve the participant's original payout position."
             )
 
-        if not HistoricalPayout.objects.filter(
-            batch=batch,
-            ajo_round=historical_round,
-        ).exists():
+        if (
+            batch.migration_mode == HistoricalImportBatch.MigrationMode.DETAILED
+            and not HistoricalPayout.objects.filter(
+                batch=batch,
+                ajo_round=historical_round,
+            ).exists()
+        ):
             raise ValidationError(
                 "Every participant marked as already paid must have a historical payout record."
             )
 
-    reviews = list(
-        HistoricalRecordReview.objects
-        .select_for_update()
-        .filter(batch=batch)
-    )
-
-    if len(reviews) != participant_count:
-        raise ValidationError(
-            "Every active participant must have a historical review."
+    if batch.migration_mode == HistoricalImportBatch.MigrationMode.DETAILED:
+        reviews = list(
+            HistoricalRecordReview.objects
+            .select_for_update()
+            .filter(batch=batch)
         )
 
-    if any(
-        review.status != HistoricalRecordReview.Status.CONFIRMED
-        for review in reviews
-    ):
-        raise ValidationError(
-            "Every participant must confirm their historical records before activation."
-        )
+        if len(reviews) != participant_count:
+            raise ValidationError(
+                "Every active participant must have a historical review."
+            )
+
+        if any(
+            review.status != HistoricalRecordReview.Status.CONFIRMED
+            for review in reviews
+        ):
+            raise ValidationError(
+                "Every participant must confirm their historical records before activation."
+            )
+    else:
+        if HistoricalContribution.objects.filter(batch=batch).exists():
+            raise ValidationError(
+                "Basic migration cannot contain detailed contribution records."
+            )
+        if HistoricalPayout.objects.filter(batch=batch).exists():
+            raise ValidationError(
+                "Basic migration cannot contain detailed payout records."
+            )
+        if HistoricalRecordReview.objects.filter(batch=batch).exists():
+            raise ValidationError(
+                "Basic migration does not use detailed member reviews."
+            )
 
     paid_participant_ids = {
         item.participant_id for item in historical_rounds
@@ -1178,7 +1319,7 @@ def finalize_historical_import(
 
 
 @transaction.atomic
-def activate_new_cycle(*, cycle_id, actor, first_payout_date):
+def activate_new_cycle(*, cycle_id, actor, first_payout_date, allow_existing=False):
     """
     Activate a new Ajo cycle and create its platform-managed payout rounds.
 
@@ -1225,9 +1366,22 @@ def activate_new_cycle(*, cycle_id, actor, first_payout_date):
     if cycle is None:
         raise ValidationError("The selected Ajo cycle does not exist.")
 
-    if cycle.onboarding_type != AjoCycle.OnboardingType.NEW:
+    allowed_existing = (
+        allow_existing
+        and cycle.onboarding_type == AjoCycle.OnboardingType.EXISTING
+    )
+
+    if (
+        cycle.onboarding_type != AjoCycle.OnboardingType.NEW
+        and not allowed_existing
+    ):
         raise ValidationError(
             "This activation process is only for new Ajo cycles."
+        )
+
+    if allowed_existing and hasattr(cycle, "historical_import"):
+        raise ValidationError(
+            "An existing Ajo with imported history must use the historical review and finalization process."
         )
 
     if cycle.status != AjoCycle.Status.READY:
@@ -2666,6 +2820,18 @@ def advance_round(*, cycle_id, actor):
             "updated_at",
         ])
 
+        notify_cycle_participants(
+            cycle=cycle,
+            actor=actor,
+            notification_type=GroupNotification.NotificationType.ROUND_ACTIVATED,
+            title=f"Round {next_round.round_number} is now active",
+            message=(
+                f"Round {next_round.round_number} of {cycle.group.name} is now active. "
+                f"{next_round.participant.membership.user.full_name or next_round.participant.membership.user.email} "
+                "is the scheduled payout recipient."
+            ),
+        )
+
         return next_round
 
     # All scheduled rounds have now been activated and completed.
@@ -2675,5 +2841,16 @@ def advance_round(*, cycle_id, actor):
         "status",
         "updated_at",
     ])
+
+    notify_cycle_participants(
+        cycle=cycle,
+        actor=actor,
+        notification_type=GroupNotification.NotificationType.CYCLE_COMPLETED,
+        title="Ajo cycle completed",
+        message=(
+            f"All scheduled rounds in {cycle.group.name} Cycle "
+            f"{cycle.cycle_number} have been completed."
+        ),
+    )
 
     return None

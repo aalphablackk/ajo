@@ -1,4 +1,3 @@
-
 from django.contrib import admin
 from django.contrib.auth.admin import UserAdmin as BaseUserAdmin
 
@@ -23,6 +22,8 @@ class UserAdmin(BaseUserAdmin):
         "date_joined",
     )
 
+    list_per_page = 50
+
     list_filter = (
         "is_active",
         "is_staff",
@@ -32,7 +33,7 @@ class UserAdmin(BaseUserAdmin):
 
     search_fields = ("email", "full_name", "phone_number")
     ordering = ("-date_joined",)
-
+    list_display_links = ("email",)
     readonly_fields = (
         "last_login",
         "date_joined",

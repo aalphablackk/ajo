@@ -1,9 +1,33 @@
+import re
+
 from django.db import models
 from django.contrib.auth.models import (
     AbstractBaseUser,
     BaseUserManager,
     PermissionsMixin,
 )
+
+
+def normalize_phone_number(value):
+    """Store Nigerian phone numbers in one format to prevent duplicates."""
+    if value is None:
+        return None
+
+    value = re.sub(r"[\s()\-]", "", str(value))
+    if not value:
+        return None
+
+    if value.startswith("00"):
+        value = "+" + value[2:]
+    if value.startswith("0") and len(value) == 11:
+        value = "+234" + value[1:]
+    elif value.startswith("234") and len(value) == 13:
+        value = "+" + value
+
+    if not re.fullmatch(r"\+?[1-9]\d{7,14}", value):
+        raise ValueError("Enter a valid phone number, including the country code.")
+
+    return value if value.startswith("+") else "+" + value
 
 
 class UserManager(BaseUserManager):
@@ -54,7 +78,10 @@ class User(AbstractBaseUser, PermissionsMixin):
 
     phone_number = models.CharField(
         max_length=20,
-        blank=True
+        blank=True,
+        null=True,
+        unique=True,
+        help_text="Use one phone number per account. Nigerian numbers are saved with +234."
     )
 
     profile_picture = models.ImageField(
@@ -76,6 +103,10 @@ class User(AbstractBaseUser, PermissionsMixin):
 
     USERNAME_FIELD = "email"
     REQUIRED_FIELDS = ["full_name"]
+
+    def save(self, *args, **kwargs):
+        self.phone_number = normalize_phone_number(self.phone_number)
+        super().save(*args, **kwargs)
 
     def __str__(self):
         return self.email

@@ -22,6 +22,7 @@ urlpatterns = [
     path("<int:group_id>/members/<int:membership_id>/reject/",views.reject_member,name="reject_member"),
     path("<int:group_id>/members/<int:membership_id>/remove/",views.remove_member,name="remove_member"),
     path("<int:group_id>/members/<int:membership_id>/readd/",views.readd_member,name="readd_member"),
+    path("<int:group_id>/leave/",views.leave_group,name="leave_group"),
     path("<int:group_id>/cycles/<int:cycle_id>/rotation/",views.manage_rotation,name="manage_rotation"),
     path("<int:group_id>/cycles/<int:cycle_id>/rotation/random/",views.generate_random_rotation,name="generate_random_rotation"),
     path("<int:group_id>/cycles/<int:cycle_id>/rotation/confirm/",views.confirm_rotation,name="confirm_rotation"),
@@ -39,4 +40,9 @@ urlpatterns = [
     path("<int:group_id>/payouts/<int:payout_id>/dispute/",views.dispute_round_payout,name="dispute_round_payout",),
     path("<int:group_id>/payouts/<int:payout_id>/evidence/",views.download_payout_evidence,name="download_payout_evidence",),
     path("<int:group_id>/cycles/<int:cycle_id>/existing-ajo/participants/",views.manage_existing_ajo_participants,name="manage_existing_ajo_participants",),
+    path("<int:group_id>/cycles/<int:cycle_id>/existing-ajo/participants/<int:participant_id>/remove/",views.remove_existing_ajo_participant,name="remove_existing_ajo_participant",),
+    path("<int:group_id>/cycles/<int:cycle_id>/existing-ajo/history/",views.manage_historical_import,name="manage_historical_import",),
+    path("<int:group_id>/cycles/<int:cycle_id>/existing-ajo/review/",views.review_historical_import,name="review_historical_import",),
+    path("<int:group_id>/cycles/<int:cycle_id>/existing-ajo/disputes/",views.resolve_historical_import_disputes,name="resolve_historical_import_disputes",),
+    path("<int:group_id>/cycles/<int:cycle_id>/rounds/end/",views.end_cycle_round,name="end_cycle_round",),
 ]

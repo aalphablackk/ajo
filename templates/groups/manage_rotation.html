@@ -59,9 +59,8 @@
         <strong>How payout rotation works</strong>
 
         <p class="mb-0 mt-1">
-            Arrange members in the order they should receive their payouts.
-            Position 1 receives the first payout, position 2 receives the
-            second, and so on.
+            Set the order in which members will receive payouts.
+            The member in position 1 gets the first payout, position 2 gets the next, and so on.
         </p>
 
     </div>
@@ -106,6 +105,7 @@
                                         {{ forloop.counter }}
                                     </span>
 
+                                    {% include "components/user_avatar.html" with avatar_user=participant.membership.user avatar_class="member-avatar" %}
                                     <div>
                                         <div class="fw-semibold">
                                             {{ participant.membership.user.full_name }}
@@ -151,7 +151,7 @@
                     <button type="submit"
                             class="btn btn-primary"
                             id="saveRotationButton">
-                        Save Payout Order
+                        Save payout order
                     </button>
 
                 </form>
@@ -177,8 +177,7 @@
                 <h5>Randomize Payout Order</h5>
 
                 <p class="text-muted">
-                    Generate a new random arrangement. You can still
-                    manually adjust the resulting order before confirming.
+                    Create a random order. You can change it before you confirm.
                 </p>
 
                 <form method="POST"
@@ -187,7 +186,7 @@
                     {% csrf_token %}
 
                     <button type="submit" class="btn btn-outline-dark">
-                        Generate New Random Order
+                        Create random order
                     </button>
 
                 </form>
@@ -204,7 +203,7 @@
 
         <div class="card-body">
 
-            <h5>Confirm Payout Rotation</h5>
+            <h5>Confirm payout order</h5>
 
             <p class="text-muted">
                 Review the arrangement carefully before confirming.

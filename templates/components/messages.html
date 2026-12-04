@@ -1,44 +1,23 @@
-
 {% if messages %}
-    <div class="message-stack mb-4" aria-label="Notifications">
+    <div id="appServerMessages" class="d-none" aria-hidden="true">
         {% for message in messages %}
-            <div
-                class="alert
-                    {% if 'error' in message.tags %}
-                        alert-danger
-                    {% elif 'success' in message.tags %}
-                        alert-success
-                    {% elif 'warning' in message.tags %}
-                        alert-warning
-                    {% elif 'debug' in message.tags %}
-                        alert-secondary
-                    {% else %}
-                        alert-info
-                    {% endif %}
-                    alert-dismissible fade show message-alert"
-                role="alert"
-            >
-                <div class="d-flex align-items-start gap-2">
-                    <span class="message-indicator" aria-hidden="true">
-                        {% if 'error' in message.tags %}!
-                        {% elif 'success' in message.tags %}✓
-                        {% elif 'warning' in message.tags %}!
-                        {% else %}i
-                        {% endif %}
-                    </span>
-
-                    <div class="message-content">
-                        {{ message }}
-                    </div>
-                </div>
-
-                <button
-                    type="button"
-                    class="btn-close"
-                    data-bs-dismiss="alert"
-                    aria-label="Dismiss notification"
-                ></button>
-            </div>
+            <span class="app-server-message" data-tags="{{ message.tags }}">{{ message }}</span>
         {% endfor %}
     </div>
 {% endif %}
+
+<div class="modal fade" id="appFeedbackModal" tabindex="-1"
+     aria-labelledby="appFeedbackModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header" id="appFeedbackModalHeader">
+                <h2 class="modal-title fs-5" id="appFeedbackModalLabel">AjoCircle update</h2>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body" id="appFeedbackModalBody" aria-live="polite"></div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-brand" data-bs-dismiss="modal">Okay</button>
+            </div>
+        </div>
+    </div>
+</div>

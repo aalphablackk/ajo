@@ -6,7 +6,7 @@
                 <span class="section-eyebrow">CONTRIBUTION INFORMATION</span>
                 <h3 class="h5 fw-bold mb-1">Where to pay</h3>
                 <p class="text-muted small mb-0">
-                    Use these bank details when transferring contributions to the group owner.
+                    Use these bank details to pay your group contribution.
                 </p>
             </div>
             {% if payment_details %}
@@ -52,7 +52,7 @@
     </div>
 </div>
                 <p class="text-muted small mt-3 mb-0">
-                    Always verify the account details before making a transfer. If the owner updates the destination, review the latest details before your next contribution.
+                    Check the account details before you send money. If the owner changes them, use the new details for your next payment.
                 </p>
             </div>
         {% else %}
@@ -62,7 +62,7 @@
                         Your group does not have a contribution bank account yet.
                         <a href="{% url 'groups:group_workspace' group.id %}?tab=settings">Configure payment details</a>
                     {% else %}
-                        The group owner has not configured a contribution bank account yet. Contact the owner before making a transfer.
+                        The group owner has not added bank details yet. Contact the owner before sending money.
                     {% endif %}
                 </p>
             </div>
@@ -77,9 +77,9 @@
         <div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-4">
             <div>
                 <span class="section-eyebrow">GROUP FINANCIAL ACTIVITY</span>
-                <h2 class="h4 fw-bold mb-1">Contributions</h2>
+                <div class="d-flex align-items-center gap-2 flex-wrap"><h2 class="h4 fw-bold mb-1">Contributions</h2>{% if tab_notification_counts.contributions %}<span class="status-pill status-warning">{{ tab_notification_counts.contributions }} new</span>{% endif %}</div>
                 <p class="text-muted mb-0">
-                    Review submitted payments and monitor group contributions.
+                    Check payments sent by members.
                 </p>
             </div>
 
@@ -133,7 +133,7 @@
                 <div>
                     <h3 class="h5 fw-bold mb-1">Awaiting verification</h3>
                     <p class="text-muted small mb-0">
-                        Confirm the transaction before marking a payment as verified.
+                        Check the transaction before you confirm a payment.
                     </p>
                 </div>
 
@@ -255,8 +255,7 @@
                                     <div class="modal-body">
 
                                         <p class="text-muted small">
-                                            Explain why this payment cannot be verified.
-                                            The member will receive this reason.
+                                            Tell the member why you cannot confirm this payment.
                                         </p>
 
                                         <label class="form-label"
@@ -347,7 +346,7 @@
             <span class="section-eyebrow">YOUR FINANCIAL ACTIVITY</span>
             <h2 class="h4 fw-bold mb-1">Contributions</h2>
             <p class="text-muted mb-0">
-                Submit payments and track their verification status.
+                Send your payment details and check their status.
             </p>
         </div>
 
@@ -420,8 +419,7 @@
                 <div class="empty-state text-center py-4">
                     <h3 class="h5 fw-bold">No active contribution round</h3>
                     <p class="text-muted mb-0">
-                        Your contribution form will appear when you are participating
-                        in an active cycle with an active round.
+                        You can send a contribution when you are part of an active cycle and round.
                     </p>
                 </div>
             </div>

@@ -3,7 +3,87 @@
    DIGITAL AJO — SHARED JAVASCRIPT
 ========================================================= */
 
+window.showAppModal = function (title, message, variant = "info") {
+    const modalElement = document.getElementById("appFeedbackModal");
+    if (!modalElement || !window.bootstrap) {
+        console.error(message);
+        return;
+    }
+
+    const header = document.getElementById("appFeedbackModalHeader");
+    const titleElement = document.getElementById("appFeedbackModalLabel");
+    const bodyElement = document.getElementById("appFeedbackModalBody");
+
+    titleElement.textContent = title;
+    bodyElement.textContent = message;
+    header.classList.remove("border-danger", "border-success", "border-warning", "border-info");
+    header.classList.add(
+        variant === "danger" ? "border-danger" :
+        variant === "success" ? "border-success" :
+        variant === "warning" ? "border-warning" : "border-info"
+    );
+
+    bootstrap.Modal.getOrCreateInstance(modalElement).show();
+};
+
 document.addEventListener("DOMContentLoaded", () => {
+    // Show Django messages in the shared modal instead of inline alert banners.
+    const serverMessages = Array.from(
+        document.querySelectorAll(".app-server-message")
+    );
+
+    if (serverMessages.length) {
+        const firstTags = serverMessages[0].dataset.tags || "";
+        const variant = firstTags.includes("error") ? "danger" :
+            firstTags.includes("success") ? "success" :
+            firstTags.includes("warning") ? "warning" : "info";
+        const title = variant === "danger" ? "Something needs your attention" :
+            variant === "success" ? "Completed successfully" :
+            variant === "warning" ? "Please note" : "AjoCircle update";
+        const message = serverMessages.map((item) => item.textContent.trim()).join("\n\n");
+        window.showAppModal(title, message, variant);
+    }
+
+    // Existing Ajo: selected paid members automatically switch to Basic migration.
+    const activationForm = document.getElementById("activationForm");
+    if (activationForm) {
+        const paidCheckboxes = Array.from(
+            activationForm.querySelectorAll('input[name="already_paid_participants"]')
+        );
+        const startCard = document.getElementById("startTrackingCard");
+        const basicCard = document.getElementById("basicMigrationCard");
+        const startState = document.getElementById("startTrackingState");
+        const basicState = document.getElementById("basicMigrationState");
+        const countBadge = document.getElementById("paidParticipantCount");
+        const liveNote = document.getElementById("migrationLiveNote");
+
+        const updateMigrationChoice = () => {
+            const selectedCount = paidCheckboxes.filter((checkbox) => checkbox.checked).length;
+            const basicSelected = selectedCount > 0;
+
+            if (countBadge) {
+                countBadge.textContent = selectedCount + " selected";
+                countBadge.className = "status-pill " + (basicSelected ? "status-success" : "status-neutral");
+            }
+            if (startCard) startCard.classList.toggle("is-selected", !basicSelected);
+            if (basicCard) basicCard.classList.toggle("is-selected", basicSelected);
+            if (startState) startState.textContent = basicSelected ? "Not selected" : "Selected by default";
+            if (basicState) basicState.textContent = basicSelected ? "Selected automatically" : "Not selected";
+            if (liveNote) {
+                liveNote.textContent = basicSelected
+                    ? selectedCount + (selectedCount === 1
+                        ? " participant will be marked as already paid. Basic migration is selected."
+                        : " participants will be marked as already paid. Basic migration is selected.")
+                    : "No members selected. The app will start tracking from the first payout.";
+                liveNote.classList.toggle("is-basic", basicSelected);
+            }
+        };
+
+        paidCheckboxes.forEach((checkbox) => {
+            checkbox.addEventListener("change", updateMigrationChoice);
+        });
+        updateMigrationChoice();
+    }
 
     // Mobile navigation
     const mobileNavigation = document.getElementById("mobileNavigation");
@@ -63,10 +143,39 @@ document.addEventListener("DOMContentLoaded", () => {
                     body: new FormData(paymentForm),
                     headers: {
                         "X-Requested-With": "XMLHttpRequest",
+                        "Accept": "application/json",
                     },
                 });
 
-                const data = await response.json();
+                const contentType = response.headers.get("content-type") || "";
+                if (!contentType.includes("application/json")) {
+                    // A completed save can sometimes be followed by a normal
+                    // HTML redirect response. Reload instead of showing a false
+                    // network error after the server has already saved the data.
+                    if (response.ok) {
+                        window.location.reload();
+                        return;
+                    }
+                    throw new Error("The server returned an unexpected response.");
+                }
+
+                const responseText = await response.text();
+                let data;
+
+                try {
+                    data = JSON.parse(responseText);
+                } catch (parseError) {
+                    // The server may have saved the account but returned an
+                    // HTML response (for example, after a redirect). Refresh
+                    // the page so the saved details are displayed correctly.
+                    if (response.ok) {
+                        feedback.textContent = "Your bank details were saved. Refreshing the page...";
+                        feedback.classList.add("text-success");
+                        window.location.reload();
+                        return;
+                    }
+                    throw new Error("The server returned an unexpected response.");
+                }
 
                 if (!response.ok || !data.success) {
                     feedback.textContent =
@@ -107,18 +216,28 @@ document.addEventListener("DOMContentLoaded", () => {
                 }
 
                 const details = data.payment_details;
+                const bankNameElement = document.getElementById("paymentBankName");
+                const accountNameElement = document.getElementById("paymentAccountName");
+                const accountNumberElement = document.getElementById("paymentAccountNumber");
+                const versionElement = document.getElementById("paymentDetailsVersion");
 
-                document.getElementById("paymentBankName").textContent =
-                    details.bank_name;
+                // On the first save, these display elements do not exist yet
+                // because the template only renders them for saved accounts.
+                // The save has succeeded, so reload to render the new account.
+                if (
+                    !bankNameElement ||
+                    !accountNameElement ||
+                    !accountNumberElement ||
+                    !versionElement
+                ) {
+                    window.location.reload();
+                    return;
+                }
 
-                document.getElementById("paymentAccountName").textContent =
-                    details.account_name;
-
-                document.getElementById("paymentAccountNumber").textContent =
-                    details.account_number;
-
-                document.getElementById("paymentDetailsVersion").textContent =
-                    details.version;
+                bankNameElement.textContent = details.bank_name;
+                accountNameElement.textContent = details.account_name;
+                accountNumberElement.textContent = details.account_number;
+                versionElement.textContent = details.version;
 
                 feedback.textContent = data.message;
                 feedback.classList.add("text-success");
@@ -155,7 +274,7 @@ document.addEventListener("click", async function (event) {
     const input = document.getElementById(targetId);
 
     if (!input || !input.value) {
-        alert("Invitation link not found.");
+        window.showAppModal("Invitation link unavailable", "The invitation link could not be found. Refresh the page and try again.", "warning");
         return;
     }
 
@@ -186,7 +305,7 @@ document.addEventListener("click", async function (event) {
 
     } catch (error) {
         console.error("Copy failed:", error);
-        alert("Unable to copy automatically. Please select and copy the link manually.");
+        window.showAppModal("Unable to copy link", "Automatic copying was unsuccessful. You can still select and copy the invitation link manually.", "warning");
     }
 });
 // Move modal elements to the document body before Bootstrap opens them.

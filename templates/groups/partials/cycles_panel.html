@@ -7,9 +7,9 @@
     <div class="workspace-section-heading">
         <div>
             <span class="section-eyebrow">SAVINGS MANAGEMENT</span>
-            <h2>Group cycles</h2>
+            <div class="d-flex align-items-center gap-2 flex-wrap"><h2>Group cycles</h2>{% if tab_notification_counts.cycles %}<span class="status-pill status-warning">{{ tab_notification_counts.cycles }} new</span>{% endif %}</div>
             <p>
-                View cycle arrangements, participants and payout rotation status.
+                View each cycle, its members and payout order.
             </p>
         </div>
 
@@ -177,15 +177,14 @@
                     <div class="alert alert-info mt-4 mb-3">
                         <strong>Existing Ajo setup</strong>
                         <p class="mb-2">
-                            Add existing participants, arrange the original
-                            payout order and import completed rounds before
-                            activating the remaining rounds on Digital Ajo.
+                            Add the members in your group and set their payout order. You can also add past records or start tracking from now.
                         </p>
 
                         <a href="{% url 'groups:manage_existing_ajo_participants' group.id cycle.id %}"
                            class="btn btn-success btn-sm">
                             Continue Existing Ajo Setup →
                         </a>
+
                     </div>
 
                 {% elif is_owner and cycle.onboarding_type == "new" and cycle.status == "draft" or is_owner and cycle.onboarding_type == "new" and cycle.status == "setup" %}
@@ -193,8 +192,7 @@
                     <div class="alert alert-light border mt-4 mb-3">
                         <strong>New Ajo setup</strong>
                         <p class="mb-0">
-                            Select participants, arrange the payout rotation
-                            and confirm the first payout date before activation.
+                            Choose the members, set their payout order and choose the first payout date before you start the cycle.
                         </p>
                     </div>
 
@@ -230,9 +228,7 @@
                                     <div class="member-row">
 
                                         <div class="member-identity">
-                                            <div class="member-avatar">
-                                                {{ participant.membership.user.full_name|default:participant.membership.user.email|first|upper }}
-                                            </div>
+                                            {% include "components/user_avatar.html" with avatar_user=participant.membership.user avatar_class="member-avatar" %}
 
                                             <div>
                                                 <strong>
@@ -268,9 +264,7 @@
                                     <div class="member-row">
 
                                         <div class="member-identity">
-                                            <div class="member-avatar">
-                                                {{ participant.membership.user.full_name|default:participant.membership.user.email|first|upper }}
-                                            </div>
+                                            {% include "components/user_avatar.html" with avatar_user=participant.membership.user avatar_class="member-avatar" %}
 
                                             <div>
                                                 <strong>
@@ -317,6 +311,84 @@
 
                 {% endif %}
 
+                {% for participant in cycle.participants.all %}
+                    {% if participant.membership.user_id == request.user.id and participant.status == "active" %}
+                        {% if cycle.historical_import.status == "review" or cycle.historical_import.status == "disputed" %}
+                            <div class="mt-3">
+                                <a href="{% url 'groups:review_historical_import' group.id cycle.id %}"
+                                   class="btn btn-outline-primary btn-sm">
+                                    Review historical records
+                                </a>
+                            </div>
+                        {% endif %}
+                    {% endif %}
+                {% endfor %}
+
+                {% if cycle.rounds.all %}
+                    <section class="mt-4" aria-label="Round timeline">
+                        <div class="section-card-heading">
+                            <div>
+                                <h2>Round timeline</h2>
+                                <p>Completed history and upcoming payouts for this cycle.</p>
+                            </div>
+                            <span class="status-pill status-info">
+                                {{ cycle.rounds.all|length }} rounds
+                            </span>
+                        </div>
+
+                        <div class="list-group list-group-flush">
+                            {% for round in cycle.rounds.all %}
+                                <div class="list-group-item px-0 py-3">
+                                    <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
+                                        <div>
+                                            <strong>Round {{ round.round_number }}</strong>
+                                            <div class="small text-muted">
+                                                {{ round.participant.membership.user.full_name|default:round.participant.membership.user.email }}
+                                                {% if round.scheduled_date %}
+                                                    · {{ round.scheduled_date|date:"M d, Y" }}
+                                                {% elif round.record_source == "historical" %}
+                                                    {% with historical_payout=round.historical_payouts.first %}
+                                                        {% if historical_payout %}· Paid {{ historical_payout.payout_date|date:"M d, Y" }}{% endif %}
+                                                    {% endwith %}
+                                                {% endif %}
+                                            </div>
+                                            <div class="small text-muted">
+                                                {% if round.record_source == "historical" %}
+                                                    Imported existing Ajo record
+                                                {% else %}
+                                                    Managed by AjoCircle
+                                                {% endif %}
+                                            </div>
+                                        </div>
+                                        <span class="status-pill
+                                            {% if round.status == 'active' %}status-success
+                                            {% elif round.status == 'completed' %}status-neutral
+                                            {% else %}status-info{% endif %}">
+                                            {{ round.get_status_display }}
+                                        </span>
+                                    </div>
+                                </div>
+                            {% endfor %}
+                        </div>
+                    </section>
+                {% endif %}
+
+                {% if is_owner and cycle.status == "active" %}
+                    <div class="mt-3">
+                        <form method="POST"
+                              action="{% url 'groups:end_cycle_round' group.id cycle.id %}"
+                              onsubmit="return confirm('End the active round and move to the next scheduled round?');">
+                            {% csrf_token %}
+                            <button type="submit" class="btn btn-warning btn-sm">
+                                End active round
+                            </button>
+                        </form>
+                        <p class="small text-muted mt-2 mb-0">
+                            This closes the current round and starts the next one. You can still track unpaid contributions.
+                        </p>
+                    </div>
+                {% endif %}
+
                 {% comment %} {# ====================================================
                    CYCLE ACTIONS
                    ==================================================== #} {% endcomment %}
@@ -346,6 +418,36 @@
                                class="btn btn-outline-brand btn-sm">
                                 Manage payout rotation
                             </a>
+
+                        {% elif cycle.status == "ready" and cycle.rotation_confirmed_at %}
+
+                            <span class="status-pill status-success">
+                                Rotation confirmed
+                            </span>
+
+                            {% if cycle.onboarding_type == "existing" and cycle.historical_import.status and cycle.historical_import.status != "ready" %}
+                                <a href="{% url 'groups:manage_historical_import' group.id cycle.id %}"
+                                   class="btn btn-outline-secondary btn-sm ms-2">
+                                    Continue historical import
+                                </a>
+                                {% if cycle.historical_import.status == "disputed" %}
+                                    <a href="{% url 'groups:resolve_historical_import_disputes' group.id cycle.id %}"
+                                       class="btn btn-outline-danger btn-sm ms-2">
+                                        Resolve disputes
+                                    </a>
+                                {% endif %}
+                            {% else %}
+                                {% if cycle.onboarding_type == "existing" and not cycle.historical_import.status %}
+                                    <a href="{% url 'groups:manage_historical_import' group.id cycle.id %}"
+                                       class="btn btn-outline-secondary btn-sm ms-2">
+                                        Import detailed history (optional)
+                                    </a>
+                                {% endif %}
+                                <a href="{% url 'groups:activate_cycle' group.id cycle.id %}"
+                                   class="btn btn-brand btn-sm ms-2">
+                                    Activate cycle
+                                </a>
+                            {% endif %}
 
                         {% elif cycle.rotation_confirmed_at %}
 

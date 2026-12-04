@@ -46,7 +46,7 @@
 <section class="app-card mb-4">
     <div class="section-card-heading">
         <div>
-            <h2>Pending requests</h2>
+            <div class="d-flex align-items-center gap-2 flex-wrap"><h2>Pending requests</h2>{% if tab_notification_counts.members %}<span class="status-pill status-warning">{{ tab_notification_counts.members }} new</span>{% endif %}</div>
             <p>Review people who have requested to join this group.</p>
         </div>
 
@@ -59,9 +59,7 @@
         {% for membership in visible_pending %}
             <div class="member-row">
                 <div class="member-identity">
-                    <div class="member-avatar">
-                        {{ membership.user.full_name|default:membership.user.email|first|upper }}
-                    </div>
+                    {% include "components/user_avatar.html" with avatar_user=membership.user avatar_class="member-avatar" %}
 
                     <div>
                         <strong>{{ membership.user.full_name|default:membership.user.email }}</strong>
@@ -159,9 +157,7 @@
         {% for membership in remaining_pending %}
             <div class="member-row">
                 <div class="member-identity">
-                    <div class="member-avatar">
-                        {{ membership.user.full_name|default:membership.user.email|first|upper }}
-                    </div>
+                    {% include "components/user_avatar.html" with avatar_user=membership.user avatar_class="member-avatar" %}
 
                     <div>
                         <strong>{{ membership.user.full_name|default:membership.user.email }}</strong>
@@ -260,9 +256,7 @@
         {% for membership in visible_approved %}
             <div class="member-row">
                 <div class="member-identity">
-                    <div class="member-avatar">
-                        {{ membership.user.full_name|default:membership.user.email|first|upper }}
-                    </div>
+                    {% include "components/user_avatar.html" with avatar_user=membership.user avatar_class="member-avatar" %}
 
                     <div>
                         <strong>{{ membership.user.full_name|default:membership.user.email }}</strong>
@@ -354,9 +348,7 @@
         {% for membership in remaining_approved %}
             <div class="member-row">
                 <div class="member-identity">
-                    <div class="member-avatar">
-                        {{ membership.user.full_name|default:membership.user.email|first|upper }}
-                    </div>
+                    {% include "components/user_avatar.html" with avatar_user=membership.user avatar_class="member-avatar" %}
 
                     <div>
                         <strong>{{ membership.user.full_name|default:membership.user.email }}</strong>
@@ -470,9 +462,7 @@
         {% for membership in visible_rejected %}
             <div class="member-row">
                 <div class="member-identity">
-                    <div class="member-avatar member-avatar-muted">
-                        {{ membership.user.full_name|default:membership.user.email|first|upper }}
-                    </div>
+                    {% include "components/user_avatar.html" with avatar_user=membership.user avatar_class="member-avatar" %}
                     <div>
                         <strong>{{ membership.user.full_name|default:membership.user.email }}</strong>
                         <span>{{ membership.user.email }}</span>
@@ -495,9 +485,7 @@
         {% for membership in remaining_rejected %}
             <div class="member-row">
                 <div class="member-identity">
-                    <div class="member-avatar member-avatar-muted">
-                        {{ membership.user.full_name|default:membership.user.email|first|upper }}
-                    </div>
+                    {% include "components/user_avatar.html" with avatar_user=membership.user avatar_class="member-avatar" %}
                     <div>
                         <strong>{{ membership.user.full_name|default:membership.user.email }}</strong>
                         <span>{{ membership.user.email }}</span>
@@ -541,22 +529,19 @@
             <div class="member-row member-row-stacked">
                 <div class="member-row-top">
                     <div class="member-identity">
-                        <div class="member-avatar member-avatar-muted">
-                            {{ membership.user.full_name|default:membership.user.email|first|upper }}
-                        </div>
+                        {% include "components/user_avatar.html" with avatar_user=membership.user avatar_class="member-avatar" %}
                         <div>
                             <strong>{{ membership.user.full_name|default:membership.user.email }}</strong>
                             <span>{{ membership.user.email }}</span>
                             <small>Phone: {{ membership.user.phone_number|default:"Not provided" }}</small>
                         </div>
                     </div>
-                    <span class="status-pill status-danger">Removed</span>
+                    <span class="status-pill {% if membership.removal_reason == 'Left group voluntarily' %}status-neutral{% else %}status-danger{% endif %}">{% if membership.removal_reason == 'Left group voluntarily' %}Left group{% else %}Removed{% endif %}</span>
                 </div>
 
                 <div class="member-record-details">
                     <span>
-                        Removed by:
-                        <strong>{{ membership.removed_by.full_name|default:membership.removed_by.email|default:"Unknown" }}</strong>
+                        {% if membership.removal_reason == 'Left group voluntarily' %}Left voluntarily{% else %}Removed by: <strong>{{ membership.removed_by.full_name|default:membership.removed_by.email|default:"Unknown" }}</strong>{% endif %}
                     </span>
                     <span>
                         Date:
@@ -624,22 +609,19 @@
             <div class="member-row member-row-stacked">
                 <div class="member-row-top">
                     <div class="member-identity">
-                        <div class="member-avatar member-avatar-muted">
-                            {{ membership.user.full_name|default:membership.user.email|first|upper }}
-                        </div>
+                        {% include "components/user_avatar.html" with avatar_user=membership.user avatar_class="member-avatar" %}
                         <div>
                             <strong>{{ membership.user.full_name|default:membership.user.email }}</strong>
                             <span>{{ membership.user.email }}</span>
                             <small>Phone: {{ membership.user.phone_number|default:"Not provided" }}</small>
                         </div>
                     </div>
-                    <span class="status-pill status-danger">Removed</span>
+                    <span class="status-pill {% if membership.removal_reason == 'Left group voluntarily' %}status-neutral{% else %}status-danger{% endif %}">{% if membership.removal_reason == 'Left group voluntarily' %}Left group{% else %}Removed{% endif %}</span>
                 </div>
 
                 <div class="member-record-details">
                     <span>
-                        Removed by:
-                        <strong>{{ membership.removed_by.full_name|default:membership.removed_by.email|default:"Unknown" }}</strong>
+                        {% if membership.removal_reason == 'Left group voluntarily' %}Left voluntarily{% else %}Removed by: <strong>{{ membership.removed_by.full_name|default:membership.removed_by.email|default:"Unknown" }}</strong>{% endif %}
                     </span>
                     <span>
                         Date:
@@ -740,7 +722,7 @@
                     </strong>
 
                     {% if event.event_type == "removed" %}
-                        <span class="status-pill status-danger">Removed</span>
+                        <span class="status-pill {% if membership.removal_reason == 'Left group voluntarily' %}status-neutral{% else %}status-danger{% endif %}">{% if membership.removal_reason == 'Left group voluntarily' %}Left group{% else %}Removed{% endif %}</span>
                     {% else %}
                         <span class="status-pill status-success">Rejoined</span>
                     {% endif %}
@@ -778,7 +760,7 @@
                     </strong>
 
                     {% if event.event_type == "removed" %}
-                        <span class="status-pill status-danger">Removed</span>
+                        <span class="status-pill {% if membership.removal_reason == 'Left group voluntarily' %}status-neutral{% else %}status-danger{% endif %}">{% if membership.removal_reason == 'Left group voluntarily' %}Left group{% else %}Removed{% endif %}</span>
                     {% else %}
                         <span class="status-pill status-success">Rejoined</span>
                     {% endif %}

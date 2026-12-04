@@ -12,7 +12,7 @@
             <span class="section-eyebrow">YOUR AJO SPACE</span>
             <h1 class="page-title">My Groups</h1>
             <p class="page-description">
-                All your savings groups, together in one place.
+                See and manage all your Ajo groups here.
             </p>
         </div>
 
@@ -115,6 +115,13 @@
                             {% else %}status-dot-muted{% endif %}">
                         </span>
                         {{ membership.get_status_display }}
+                        {% if membership.unread_notification_count %}
+                            <span class="status-pill status-warning ms-2">
+                                {{ membership.unread_notification_count }} needs attention
+                            </span>
+                        {% elif membership.status == "pending" %}
+                            <span class="status-pill status-info ms-2">Awaiting approval</span>
+                        {% endif %}
                     </div>
 
                     {% if membership.status == "approved" %}
@@ -131,6 +138,43 @@
                     {% endif %}
 
                 </div>
+
+                {% if membership.role == "member" and membership.status == "approved" and membership.can_leave_group %}
+                    <div class="mt-3 pt-3 border-top d-flex justify-content-end">
+                        <button type="button" class="btn btn-outline-danger btn-sm"
+                                data-bs-toggle="modal"
+                                data-bs-target="#leaveGroupModal{{ membership.id }}">
+                            Leave group
+                        </button>
+                    </div>
+                    <div class="modal fade" id="leaveGroupModal{{ membership.id }}"
+                         tabindex="-1" aria-labelledby="leaveGroupModalLabel{{ membership.id }}"
+                         aria-hidden="true">
+                        <div class="modal-dialog modal-dialog-centered">
+                            <div class="modal-content">
+                                <div class="modal-header">
+                                    <h2 class="modal-title fs-5" id="leaveGroupModalLabel{{ membership.id }}">Leave {{ membership.group.name }}?</h2>
+                                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                                </div>
+                                <div class="modal-body">
+                                    <p>Are you sure you want to leave this group?</p>
+                                    <p class="small text-muted mb-0">You can leave because this group has no active or paused cycle. Your membership history will be retained.</p>
+                                </div>
+                                <div class="modal-footer">
+                                    <button type="button" class="btn btn-light" data-bs-dismiss="modal">Stay in group</button>
+                                    <form method="post" action="{% url 'groups:leave_group' membership.group.id %}">
+                                        {% csrf_token %}
+                                        <button type="submit" class="btn btn-danger">Yes, leave group</button>
+                                    </form>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                {% elif membership.role == "member" and membership.status == "approved" %}
+                    <div class="mt-3 pt-3 border-top">
+                        <span class="small text-muted">Leaving is unavailable while a cycle is active or paused.</span>
+                    </div>
+                {% endif %}
 
                 {% if membership.role == "owner" and membership.group.status == "open" and membership.group.invitation_active %}
                     {% url 'groups:invitation_detail' membership.group.invitation_token as invitation_path %}
@@ -167,7 +211,7 @@
                 <div class="group-empty-icon">+</div>
                 <h2>Your Ajo space starts here</h2>
                 <p>
-                    Create your first group or join one through an invitation.
+                    Create a group or join one using an invitation link.
                 </p>
                 <a href="{% url 'groups:create_group' %}" class="btn btn-brand">
                     Create your first group

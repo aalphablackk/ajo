@@ -24,8 +24,7 @@
             <span class="section-eyebrow">FINAL SETUP</span>
             <h1 class="page-title">Activate Cycle {{ cycle.cycle_number }}</h1>
             <p class="page-description">
-                Review the payout arrangement and confirm when the first
-                payout is scheduled.
+                Check the payout order and choose when the first payout should happen.
             </p>
         </div>
 
@@ -33,6 +32,25 @@
             {{ cycle.get_status_display }}
         </span>
     </div>
+
+    <section class="app-card border-0 shadow-sm p-3 p-md-4 mb-4" aria-label="Cycle activation progress">
+        <div class="d-flex justify-content-between align-items-start flex-wrap gap-2 mb-3">
+            <div><span class="section-eyebrow">YOUR SETUP PROGRESS</span><h2 class="h5 mb-1">Final setup before your Ajo goes live</h2><p class="small text-muted mb-0">The participant order is confirmed. Set the first payout date, check the bank account, then activate.</p></div>
+            <span class="badge bg-primary">1 of 4 steps completed</span>
+        </div>
+        <div class="progress mb-4" role="progressbar" aria-label="Cycle setup progress" aria-valuenow="25" aria-valuemin="0" aria-valuemax="100" style="height: 9px;"><div class="progress-bar bg-success" style="width: 25%"></div></div>
+        <div class="row g-3">
+            <div class="col-12 col-sm-6 col-xl-3"><div class="h-100 rounded-3 border border-success bg-success-subtle p-3"><div class="d-flex align-items-center gap-2 mb-2"><span class="badge rounded-pill bg-success">✓</span><span class="small fw-bold text-success">STEP 1 · DONE</span></div><h3 class="h6 mb-1">Participants &amp; order</h3><p class="small text-muted mb-0">Members and payout order have been confirmed.</p></div></div>
+            <div class="col-12 col-sm-6 col-xl-3"><div class="h-100 rounded-3 border border-primary bg-primary-subtle p-3"><div class="d-flex align-items-center gap-2 mb-2"><span class="badge rounded-pill bg-primary">2</span><span class="small fw-bold text-primary">STEP 2 · CURRENT</span></div><h3 class="h6 mb-1">Payout schedule</h3><p class="small text-muted mb-0">Choose the first payout date in the schedule form below.</p></div></div>
+            <div class="col-12 col-sm-6 col-xl-3"><div class="h-100 rounded-3 border {% if bank_details_configured %}border-success bg-success-subtle{% else %}border-warning bg-warning-subtle{% endif %} p-3"><div class="d-flex align-items-center gap-2 mb-2"><span class="badge rounded-pill {% if bank_details_configured %}bg-success{% else %}bg-warning text-dark{% endif %}">{% if bank_details_configured %}✓{% else %}3{% endif %}</span><span class="small fw-bold {% if bank_details_configured %}text-success{% else %}text-warning-emphasis{% endif %}">STEP 3 · {% if bank_details_configured %}DONE{% else %}ACTION REQUIRED{% endif %}</span></div><h3 class="h6 mb-1">Bank details</h3><p class="small text-muted mb-2">{% if bank_details_configured %}Contribution account is saved.{% else %}Add the account members will use to send contributions.{% endif %}</p>{% if not bank_details_configured %}<a class="btn btn-sm btn-outline-success" href="{% url 'groups:group_workspace' group.id %}?tab=settings">Add bank details</a>{% else %}<span class="small fw-semibold text-success">Account configured</span>{% endif %}</div></div>
+            <div class="col-12 col-sm-6 col-xl-3"><div class="h-100 rounded-3 border bg-body-tertiary p-3"><div class="d-flex align-items-center gap-2 mb-2"><span class="badge rounded-pill bg-secondary">4</span><span class="small fw-bold text-secondary">STEP 4 · NEXT</span></div><h3 class="h6 mb-1">Activate cycle</h3><p class="small text-muted mb-0">Review the information and start contribution tracking.</p></div></div>
+        </div>
+        {% if payment_details %}
+            <div class="border rounded-3 p-3 mt-3 bg-body"><div class="d-flex align-items-center justify-content-between flex-wrap gap-2"><div><span class="small text-muted d-block">Contribution account</span><strong>{{ payment_details.bank_name }} · {{ payment_details.account_name }}</strong><div class="small text-muted">••••••{{ payment_details.account_number|slice:"-4:" }}</div></div><a href="{% url 'groups:group_workspace' group.id %}?tab=settings" class="btn btn-sm btn-outline-secondary">Manage account</a></div></div>
+        {% else %}
+            <div class="border border-warning rounded-3 p-3 mt-3 mb-0 bg-warning-subtle" role="status"><strong>Bank details are still missing.</strong><div class="small">Members need a destination for their contributions. Add it before activating this cycle.</div></div>
+        {% endif %}
+    </section>
 
     <div class="activation-layout">
 
@@ -76,8 +94,7 @@
                         <span class="section-eyebrow">CONFIRMED ARRANGEMENT</span>
                         <h2>Payout order</h2>
                         <p>
-                            This is the order in which members are scheduled
-                            to receive their payouts.
+                            This is the order in which members will receive payouts.
                         </p>
                     </div>
 
@@ -96,13 +113,10 @@
                                     {{ participant.payout_position }}
                                 </span>
 
+                                {% include "components/user_avatar.html" with avatar_user=participant.membership.user avatar_class="member-avatar" %}
                                 <div>
-                                    <strong>
-                                        {{ participant.membership.user.full_name|default:participant.membership.user.email }}
-                                    </strong>
-                                    <small>
-                                        {{ participant.membership.user.email }}
-                                    </small>
+                                    <strong>{{ participant.membership.user.full_name|default:participant.membership.user.email }}</strong>
+                                    <small>{{ participant.membership.user.email }}</small>
                                 </div>
 
                             </div>
@@ -123,6 +137,87 @@
 
             </section>
 
+            <form method="POST" id="activationForm" novalidate>
+            {% if cycle.onboarding_type == "existing" %}
+            <section class="workspace-section">
+                <div class="workspace-section-heading">
+                    <div>
+                        <span class="section-eyebrow">EXISTING AJO HISTORY</span>
+                        <h2>Previous rounds</h2>
+                        <p>
+                            You do not need to enter all your past payments again.
+                            Choose whether to start tracking from now or mark members who have already received a payout.
+                        </p>
+                    </div>
+                </div>
+
+                {% if historical_batch %}
+                    <div class="alert alert-success">
+                        Detailed historical import status:
+                        <strong>{{ historical_batch.get_status_display }}</strong>.
+                        After all members confirm, the app will create the remaining rounds.
+                        <a href="{% url 'groups:manage_historical_import' group.id cycle.id %}">View imported records</a>
+                    </div>
+                {% else %}
+                <div class="migration-choice-panel">
+                    <div class="migration-choice-card migration-choice-default" id="startTrackingCard">
+                        <span class="migration-choice-icon">↗</span>
+                        <div>
+                            <strong>Start tracking from AjoCircle</strong>
+                            <p>No one has received a payout yet. Leave all boxes clear and the app will start from the first participant.</p>
+                        </div>
+                        <span class="migration-choice-state" id="startTrackingState">Selected by default</span>
+                    </div>
+
+                    <div class="migration-choice-card" id="basicMigrationCard">
+                        <div class="migration-choice-icon">✓</div>
+                        <div>
+                            <strong>Basic migration — mark members already paid</strong>
+                            <p>Tick each person who has already received a payout. The app will automatically use Basic migration.</p>
+                        </div>
+                        <span class="migration-choice-state" id="basicMigrationState">Not selected</span>
+                    </div>
+                </div>
+
+                <div class="border rounded-4 p-3 p-md-4 mt-3 migration-participant-picker">
+                    <div class="d-flex justify-content-between align-items-start gap-3 flex-wrap mb-3">
+                        <div>
+                            <strong>Who has already received a payout?</strong>
+                            <p class="small text-muted mb-0">Select only members who have already received their turn.</p>
+                        </div>
+                        <span class="status-pill status-neutral" id="paidParticipantCount">0 selected</span>
+                    </div>
+
+                    <div class="small text-muted mb-3">
+                        Selected members will be marked as completed past rounds. You do not need to enter old payment amounts or dates.
+                    </div>
+
+                    <div class="migration-participant-list" id="paidParticipantList">
+                        {% for participant in form.already_paid_participants %}
+                            <label class="migration-participant-option" for="{{ participant.id_for_label }}">
+                                {{ participant.tag }}
+                                <span class="migration-participant-check" aria-hidden="true">✓</span>
+                                <span class="migration-participant-name">{{ participant.choice_label }}</span>
+                                <span class="migration-participant-hint">Already paid</span>
+                            </label>
+                        {% empty %}
+                            <p class="small text-muted mb-0">Add the group members to this cycle before choosing who has already been paid.</p>
+                        {% endfor %}
+                    </div>
+
+                    <div class="migration-live-note" id="migrationLiveNote" role="status" aria-live="polite">
+                        No members selected. The app will start tracking from the first payout.
+                    </div>
+
+                    {% for error in form.already_paid_participants.errors %}
+                        <div class="field-error">{{ error }}</div>
+                    {% endfor %}
+                </div>
+                
+            </section>
+            {% endif %}
+            {% endif %}
+
             <section class="workspace-section">
 
                 <div class="workspace-section-heading">
@@ -135,8 +230,6 @@
                         </p>
                     </div>
                 </div>
-
-                <form method="POST" id="activationForm" novalidate>
 
                     {% csrf_token %}
 
@@ -160,7 +253,7 @@
                         {% endfor %}
 
                         <div class="form-text">
-                            The date must be today or a future date.
+                            Choose today or a later date.
                         </div>
 
                     </div>
@@ -187,7 +280,7 @@
                             class="btn btn-brand"
                             data-bs-toggle="modal"
                             data-bs-target="#activateCycleModal"
-                            {% if not participants %}disabled{% endif %}
+                            {% if not participants or not bank_details_configured %}disabled{% endif %}
                         >
                             Review activation →
                         </button>
@@ -217,14 +310,12 @@
 
                                 <div class="modal-body">
                                     <p>
-                                        You are about to activate
+                                        You are about to start
                                         <strong>{{ group.name }} — Cycle {{ cycle.cycle_number }}</strong>.
                                     </p>
 
                                     <p class="mb-0">
-                                        The confirmed payout order will be used
-                                        to create the cycle's rounds. Check the
-                                        first scheduled payout date before proceeding.
+                                        The app will use the confirmed payout order to create the rounds. Check the first payout date before you continue.
                                     </p>
                                 </div>
 
@@ -270,9 +361,7 @@
                 <span class="section-eyebrow">FINANCIAL RECORDS</span>
                 <strong>Activation does not mean a payout has happened.</strong>
                 <p>
-                    A scheduled payout date is a plan. Actual payout completion
-                    must be recorded separately when the recipient receives
-                    the funds.
+                    A scheduled date is only a plan. Record the payout after the member receives the money.
                 </p>
             </section>
 

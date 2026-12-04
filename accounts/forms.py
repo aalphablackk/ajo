@@ -3,7 +3,7 @@ from django import forms
 from django.contrib.auth.forms import ReadOnlyPasswordHashField
 from django.contrib.auth.password_validation import validate_password
 
-from .models import User
+from .models import User, normalize_phone_number
 
 
 # Admin user creation form
@@ -20,6 +20,23 @@ class UserCreationForm(forms.ModelForm):
     class Meta:
         model = User
         fields = ("email", "full_name", "phone_number")
+
+    def clean_phone_number(self):
+        phone_number = self.cleaned_data.get("phone_number")
+        try:
+            phone_number = normalize_phone_number(phone_number)
+        except ValueError as exc:
+            raise forms.ValidationError(str(exc))
+
+        existing_numbers = User.objects.filter(phone_number=phone_number)
+        if self.instance.pk:
+            existing_numbers = existing_numbers.exclude(pk=self.instance.pk)
+
+        if phone_number and existing_numbers.exists():
+            raise forms.ValidationError(
+                "This phone number is already linked to another account."
+            )
+        return phone_number
 
     def clean_password2(self):
         password1 = self.cleaned_data.get("password1")
@@ -44,6 +61,22 @@ class UserCreationForm(forms.ModelForm):
 class UserChangeForm(forms.ModelForm):
     password = ReadOnlyPasswordHashField()
 
+    def clean_phone_number(self):
+        phone_number = self.cleaned_data.get("phone_number")
+        try:
+            phone_number = normalize_phone_number(phone_number)
+        except ValueError as exc:
+            raise forms.ValidationError(str(exc))
+
+        if phone_number and User.objects.filter(phone_number=phone_number).exclude(
+            pk=getattr(self.instance, "pk", None)
+        ).exists():
+            raise forms.ValidationError(
+                "This phone number is already linked to another account."
+            )
+        return phone_number
+
+
     class Meta:
         model = User
         fields = "__all__"
@@ -51,6 +84,17 @@ class UserChangeForm(forms.ModelForm):
 
 # Public registration form
 class RegistrationForm(forms.ModelForm):
+    phone_number = forms.CharField(
+        label="Phone number",
+        required=True,
+        max_length=20,
+        help_text="Enter your number, for example 08012345678 or +2348012345678.",
+        widget=forms.TextInput(attrs={
+            "placeholder": "08012345678",
+            "autocomplete": "tel",
+        }),
+    )
+
     password1 = forms.CharField(
         label="Password",
         widget=forms.PasswordInput,
@@ -64,6 +108,19 @@ class RegistrationForm(forms.ModelForm):
     class Meta:
         model = User
         fields = ("email", "full_name", "phone_number")
+
+    def clean_phone_number(self):
+        phone_number = self.cleaned_data.get("phone_number")
+        try:
+            phone_number = normalize_phone_number(phone_number)
+        except ValueError as exc:
+            raise forms.ValidationError(str(exc))
+
+        if phone_number and User.objects.filter(phone_number=phone_number).exists():
+            raise forms.ValidationError(
+                "This phone number is already linked to another account."
+            )
+        return phone_number
 
     def clean_email(self):
         email = self.cleaned_data["email"].strip().lower()
@@ -105,3 +162,51 @@ class RegistrationForm(forms.ModelForm):
             user.save()
 
         return user
+
+
+class ProfileEditForm(forms.ModelForm):
+    phone_number = forms.CharField(
+        label="Phone number",
+        required=True,
+        max_length=20,
+        help_text="Use a number you can be reached on, for example 08012345678.",
+        widget=forms.TextInput(attrs={
+            "class": "form-control",
+            "placeholder": "08012345678",
+            "autocomplete": "tel",
+        }),
+    )
+
+    class Meta:
+        model = User
+        fields = ("full_name", "phone_number", "profile_picture")
+        widgets = {
+            "full_name": forms.TextInput(attrs={
+                "class": "form-control",
+                "autocomplete": "name",
+            }),
+            "profile_picture": forms.ClearableFileInput(attrs={
+                "class": "form-control",
+                "accept": "image/jpeg,image/png,image/webp",
+            }),
+        }
+
+    def clean_phone_number(self):
+        value = self.cleaned_data.get("phone_number")
+        try:
+            value = normalize_phone_number(value)
+        except ValueError as exc:
+            raise forms.ValidationError(str(exc))
+
+        if User.objects.filter(phone_number=value).exclude(pk=self.instance.pk).exists():
+            raise forms.ValidationError(
+                "This phone number is already linked to another account."
+            )
+        return value
+
+    def clean_profile_picture(self):
+        picture = self.cleaned_data.get("profile_picture")
+        if picture and picture.size > 5 * 1024 * 1024:
+            raise forms.ValidationError("Choose an image smaller than 5 MB.")
+        return picture
+
