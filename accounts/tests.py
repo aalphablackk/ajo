@@ -298,7 +298,7 @@ class LoginTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertNotIn("_auth_user_id", self.client.session)
         self.assertContains(response, "Verify your email address before signing in.")
-        send_verification.assert_called_once_with(self.user)
+        send_verification.assert_called_once_with(self.user, next_url="")
 
     @patch("accounts.views.send_email_verification", return_value=False)
     def test_failed_verification_delivery_does_not_authenticate_user(self, send_verification):
