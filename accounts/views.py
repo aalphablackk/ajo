@@ -5,6 +5,9 @@ from django.contrib.auth import authenticate, login, logout
 from django.contrib.auth.forms import AuthenticationForm
 from django.contrib.auth.decorators import login_required
 from django.views.decorators.http import require_POST
+from django.core.cache import cache
+from django.conf import settings
+import hashlib
 
 from django.db.models import Count, Q
 
@@ -36,6 +39,28 @@ def register_view(request):
     return render(request, "accounts/register.html", {"form": form})
 
 
+
+
+
+def _login_attempt_cache_key(request):
+    remote_ip = request.META.get("REMOTE_ADDR", "unknown")
+    digest = hashlib.sha256(remote_ip.encode("utf-8")).hexdigest()
+    return f"ajo:login-attempts:{digest}"
+
+
+def _login_attempts_exceeded(request):
+    return cache.get(_login_attempt_cache_key(request), 0) >= settings.AUTH_RATE_LIMIT_MAX_ATTEMPTS
+
+
+def _record_login_failure(request):
+    key = _login_attempt_cache_key(request)
+    if not cache.add(key, 1, timeout=settings.AUTH_RATE_LIMIT_WINDOW_SECONDS):
+        try:
+            cache.incr(key)
+        except ValueError:
+            cache.set(key, 1, timeout=settings.AUTH_RATE_LIMIT_WINDOW_SECONDS)
+
+
 def login_view(request):
     if request.user.is_authenticated:
         return redirect("accounts:dashboard")
@@ -43,13 +68,21 @@ def login_view(request):
     if request.method == "POST":
         form = AuthenticationForm(request, data=request.POST)
 
-        if form.is_valid():
+        if _login_attempts_exceeded(request):
+            form.add_error(
+                None,
+                "Too many unsuccessful sign-in attempts. Please wait before trying again.",
+            )
+        elif form.is_valid():
+            cache.delete(_login_attempt_cache_key(request))
             user = form.get_user()
             login(request, user)
 
             messages.success(request, "Welcome back!")
 
             return redirect("accounts:dashboard")
+        else:
+            _record_login_failure(request)
     else:
         form = AuthenticationForm()
 
