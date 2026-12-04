@@ -14,6 +14,7 @@ from .forms import (
     ContributionSubmissionForm,
     ContributionRejectionForm,
     PayoutRecordForm,
+    PayoutDisputeResolutionForm,
     ExistingAjoParticipantsForm,
     HistoricalImportSetupForm,
     HistoricalPayoutForm,
@@ -64,6 +65,7 @@ from .services import (
     record_payout,
     confirm_payout,
     dispute_payout,
+    resolve_payout_dispute,
 )
 from django.db.models import Count, Q, Sum, Max, Exists, OuterRef
 import random
@@ -433,6 +435,8 @@ def group_workspace(request, group_id):
         GroupNotification.NotificationType.PAYOUT_RECORDED,
         GroupNotification.NotificationType.PAYOUT_CONFIRMED,
         GroupNotification.NotificationType.PAYOUT_DISPUTED,
+        GroupNotification.NotificationType.PAYOUT_FAILED,
+        GroupNotification.NotificationType.PAYOUT_REVERSED,
     }
     payout_attention_count = sum(
         1 for item in unread_types if item in payout_attention_types
@@ -3338,6 +3342,8 @@ def mark_notification_read(request, notification_id):
         GroupNotification.NotificationType.PAYOUT_RECORDED: "payouts",
         GroupNotification.NotificationType.PAYOUT_CONFIRMED: "payouts",
         GroupNotification.NotificationType.PAYOUT_DISPUTED: "payouts",
+        GroupNotification.NotificationType.PAYOUT_FAILED: "payouts",
+        GroupNotification.NotificationType.PAYOUT_REVERSED: "payouts",
     }
     tab = destination_tabs.get(notification.notification_type, "overview")
     return redirect(
@@ -3841,6 +3847,50 @@ def confirm_round_payout(request, group_id, payout_id):
 
     return redirect(
         f"{reverse('groups:group_workspace', args=[group_id])}?tab=payouts"
+    )
+
+
+@login_required
+@require_POST
+def resolve_round_payout_dispute(request, group_id, payout_id):
+    group = get_object_or_404(
+        AjoGroup,
+        pk=group_id,
+        owner=request.user,
+    )
+    payout = get_object_or_404(
+        Payout,
+        pk=payout_id,
+        ajo_round__cycle__group=group,
+    )
+    form = PayoutDisputeResolutionForm(request.POST)
+
+    if not form.is_valid():
+        messages.error(
+            request,
+            "Please choose an outcome and provide a clear resolution note.",
+        )
+        return redirect(
+            f"{reverse('groups:group_workspace', args=[group.id])}?tab=payouts"
+        )
+
+    try:
+        resolve_payout_dispute(
+            payout_id=payout.id,
+            actor=request.user,
+            outcome=form.cleaned_data["outcome"],
+            resolution_note=form.cleaned_data["resolution_note"],
+        )
+    except ValidationError as error:
+        messages.error(request, " ".join(error.messages))
+    else:
+        messages.success(
+            request,
+            "The payout dispute has been resolved. You can now record a replacement transfer if required.",
+        )
+
+    return redirect(
+        f"{reverse('groups:group_workspace', args=[group.id])}?tab=payouts"
     )
 
 
