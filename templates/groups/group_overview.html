@@ -240,12 +240,12 @@
             </form>
         {% endif %}
 
-        {% if True %}
+        {% if can_delete_group %}
             <button type="button"
                     class="btn btn-outline-danger btn-sm w-100"
                     data-bs-toggle="modal"
                     data-bs-target="#deleteGroupModal">
-                Delete draft group
+                Delete group
             </button>
         {% endif %}
     </div>
@@ -267,7 +267,7 @@
 
 </section>
 
-{% if is_owner %}
+{% if is_owner and can_delete_group %}
 <div class="modal fade" id="deleteGroupModal" tabindex="-1"
      aria-labelledby="deleteGroupModalLabel" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered">
@@ -275,7 +275,7 @@
 
             <div class="modal-header">
                 <h2 class="modal-title fs-5" id="deleteGroupModalLabel">
-                    Delete draft group?
+                    Delete group?
                 </h2>
                 <button type="button" class="btn-close"
                         data-bs-dismiss="modal"
@@ -285,7 +285,7 @@
             <div class="modal-body">
                 <p class="mb-0">
                     This will permanently delete <strong>{{ group.name }}</strong>
-                    and its associated draft records. This action cannot be undone.
+                    and its unstarted setup records. This action cannot be undone.
                 </p>
             </div>
 
