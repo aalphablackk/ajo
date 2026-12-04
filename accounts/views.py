@@ -397,8 +397,9 @@ def terms_of_service_view(request):
     return render(request, "legal/terms_of_service.html")
 
 
-@login_required
 def support_ticket_list_view(request):
+    if not request.user.is_authenticated:
+        return render(request, "accounts/support/support_landing.html")
     tickets = SupportTicket.objects.filter(requester=request.user).order_by("-updated_at")
     return render(request, "accounts/support/ticket_list.html", {"tickets": tickets})
 
