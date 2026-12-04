@@ -133,7 +133,6 @@ class AjoOwnerAccessRequest(models.Model):
         max_length=10,
         choices=Status.choices,
         default=Status.PENDING,
-        db_index=True,
     )
     reviewed_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
