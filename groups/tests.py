@@ -5459,7 +5459,11 @@ class PayoutFundingServiceTests(ContributionServiceTests):
 
         self.assertEqual(
             first_payout.status,
-            Payout.Status.DISPUTED,
+            Payout.Status.FAILED,
+        )
+        self.assertEqual(
+            first_payout.resolution_note,
+            "The bank confirmed that the transfer failed.",
         )
 
         self.assertEqual(
