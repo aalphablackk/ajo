@@ -3282,6 +3282,15 @@ def mark_notification_read(request, notification_id):
     )
 
 @login_required
+def notification_status(request):
+    unread_count = GroupNotification.objects.filter(
+        recipient=request.user,
+        is_read=False,
+    ).count()
+    return JsonResponse({"unread_count": unread_count})
+
+
+@login_required
 @require_POST
 def mark_all_notifications_read(request):
     now = timezone.now()
