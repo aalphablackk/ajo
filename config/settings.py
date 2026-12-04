@@ -250,12 +250,20 @@ MEDIA_ROOT = BASE_DIR / 'media'
 
 PRIVATE_MEDIA_ROOT = BASE_DIR / "private_media"
 
+# Use regular static storage during Django tests because tests do not
+# normally run collectstatic or generate the production manifest.
+STATICFILES_BACKEND = (
+    'django.contrib.staticfiles.storage.StaticFilesStorage'
+    if 'test' in sys.argv
+    else 'whitenoise.storage.CompressedManifestStaticFilesStorage'
+)
+
 STORAGES = {
     'default': {
         'BACKEND': 'django.core.files.storage.FileSystemStorage',
     },
     'staticfiles': {
-        'BACKEND': 'whitenoise.storage.CompressedManifestStaticFilesStorage',
+        'BACKEND': STATICFILES_BACKEND,
     },
 }
 # Email
