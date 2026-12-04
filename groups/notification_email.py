@@ -11,7 +11,7 @@ logger = logging.getLogger(__name__)
 
 def send_notification_email(notification):
     recipient = notification.recipient
-    if not recipient or not recipient.email:
+    if not recipient or not recipient.email or not recipient.email_verified:
         return
 
     site_url = settings.SITE_URL.rstrip("/")
