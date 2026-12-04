@@ -254,7 +254,7 @@
 
     <div class="member-list">
         {% for membership in visible_approved %}
-            <div class="member-row">
+            <div class="member-row" id="membership-request-{{ membership.id }}">
                 <div class="member-identity">
                     {% include "components/user_avatar.html" with avatar_user=membership.user avatar_class="member-avatar" %}
 
