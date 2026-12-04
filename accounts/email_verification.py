@@ -1,0 +1,46 @@
+import logging
+
+from django.conf import settings
+from django.core.mail import send_mail
+from django.db import transaction
+from django.template.loader import render_to_string
+from django.urls import reverse
+from django.contrib.auth.tokens import default_token_generator
+from django.utils.encoding import force_bytes
+from django.utils.http import urlsafe_base64_encode
+
+logger = logging.getLogger(__name__)
+
+
+def send_email_verification(user):
+    uidb64 = urlsafe_base64_encode(force_bytes(user.pk))
+    token = default_token_generator.make_token(user)
+    site_url = settings.SITE_URL.rstrip("/")
+    verification_url = (
+        f"{site_url}{reverse('accounts:verify_email', kwargs={'uidb64': uidb64, 'token': token})}"
+    )
+    context = {
+        "user": user,
+        "verification_url": verification_url,
+    }
+
+    try:
+        send_mail(
+            subject="Verify your AjoCircle email address",
+            message=render_to_string("emails/email_verification.txt", context),
+            from_email=settings.DEFAULT_FROM_EMAIL,
+            recipient_list=[user.email],
+            html_message=render_to_string("emails/email_verification.html", context),
+            fail_silently=False,
+        )
+    except Exception:
+        logger.exception(
+            "Unable to send AjoCircle email verification (user_id=%s)",
+            user.pk,
+        )
+
+
+def queue_email_verification(user):
+    transaction.on_commit(
+        lambda user=user: send_email_verification(user)
+    )
