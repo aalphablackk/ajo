@@ -100,6 +100,19 @@ PASSWORD_RESET_RATE_LIMIT_WINDOW_SECONDS = config(
     cast=int,
 )
 
+if ENVIRONMENT == "production":
+    CACHE_BACKEND = config("CACHE_BACKEND", default="database")
+    if CACHE_BACKEND != "database":
+        raise ImproperlyConfigured(
+            "Production must use the shared database cache for authentication throttling."
+        )
+    CACHES = {
+        "default": {
+            "BACKEND": "django.core.cache.backends.db.DatabaseCache",
+            "LOCATION": "django_cache",
+        }
+    }
+
 
 
 # Application definition
