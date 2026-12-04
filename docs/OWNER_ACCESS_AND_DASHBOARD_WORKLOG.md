@@ -30,9 +30,19 @@
 - Each decision stores the reviewer and review time. Admin notes can be added to the request.
 - A new request sends an email to active platform superusers after the database transaction commits. The email includes applicant contact details, reason, experience, submission time and a link to the protected admin list.
 - The applicant receives an email after approval or rejection.
+- The applicant receives an immediate receipt email after submission, with the review process and dashboard link.
+- Admin notifications link directly to the individual request record. Approval and rejection emails explain the outcome and next steps.
 - Email failures are logged and do not undo the saved request or decision. Delivery still depends on the configured email provider.
 
-## 4. Simpler dashboard
+## 4. Identity and group bank-account name checks
+
+- Public registration requires at least a first and last name, rejects digits and invalid name characters, and trims repeated spaces.
+- The registration form tells members to use the correct full legal name shown on their bank account.
+- When a group owner adds or changes the group's contribution bank details, the account name must match that owner's AjoCircle full name (case-insensitive, with whitespace normalized).
+- The same name check is enforced in both the form and the payment-details service, so a direct service call cannot bypass it.
+- This consistency check reduces avoidable mismatches but does not independently prove bank-account ownership. Provider-based account-name enquiry should be added before treating the account as verified.
+
+## 5. Simpler dashboard
 
 - Reduced the dashboard to a small set of counts and two clear group lists.
 - Members see their groups, active savings rounds and the owner-access request status.
@@ -42,7 +52,7 @@
 - Added a simple owner-access request page and a sidebar link for members who are not yet approved.
 - The My Groups page now shows owner actions only to approved owners.
 
-## 5. Files changed
+## 6. Files changed
 
 - `accounts/models.py`
 - `accounts/forms.py`
@@ -62,7 +72,7 @@
 - `templates/groups/my_groups.html`
 - `docs/DASHBOARD_AND_OWNER_ACCESS_PLAN.md`
 
-## 6. Verification still required
+## 7. Verification still required
 
 The code has been committed to this branch through GitHub. It has **not** been run in the developer's local environment yet. Do not treat the tests below as passed until their output is checked.
 
