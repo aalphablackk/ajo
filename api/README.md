@@ -91,3 +91,66 @@ product approval after the API implementation and production-readiness audit.
 Membership and cycle endpoints are intentionally read-only in this API version. Membership requests, approvals, removals, cycle setup, rotation confirmation and activation continue to use the existing application workflows; this API does not introduce alternate state-changing endpoints for them. Historical-import workflows are also not exposed.
 
 The API test suite covers verified-user access, group visibility, contribution submission and owner review, payout recording, recipient confirmation/dispute, owner dispute resolution, and member-level record visibility. These tests exercise the HTTP endpoints and their existing service-layer rules. A passing local test run is not a substitute for the repository CI checks.
+
+## Security and implementation review
+
+The following boundaries were reviewed against the current views, serializers,
+permissions and route configuration:
+
+- The API is mounted only under the versioned `/api/v1/` path. Every view
+  inherits authentication plus the verified-and-active account permission.
+- The configured authentication mechanism is Django session authentication.
+  CSRF middleware remains enabled; no API key, token or Basic authentication
+  scheme is configured.
+- Group lookups are scoped to the authenticated owner or a user with approved
+  membership. A user outside that boundary receives a not-found response for
+  group-scoped resources, avoiding disclosure of whether another group's
+  records exist.
+- Owners can inspect group membership records. A non-owner can only retrieve
+  their own approved membership record.
+- Approved group members can read cycle and round summaries, including
+  participant IDs and names. This is group-scoped roster information; it is
+  not exposed to unrelated users. The membership-list endpoint remains more
+  restrictive for non-owners.
+- Contribution and payout lists are scoped to the owner or the relevant
+  participant/recipient. Evidence storage paths and URLs are excluded from
+  response serializers.
+- Contribution and payout state changes are delegated to the existing
+  `groups.services` functions. The API does not bypass those service
+  validations or add a second state-transition implementation.
+- Group serialization now prefetches the requesting user's membership row,
+  avoiding an extra membership query for every group in a group-list response.
+
+## Known limitations before any external exposure
+
+- Collection endpoints currently return unpaginated results. If groups or
+  transaction history grow substantially, pagination and query-volume testing
+  must be added before external integrations or public exposure.
+- Membership management, cycle setup/activation, rotation management and
+  historical migration are not writable through this API. They remain in the
+  existing application workflows.
+- Session authentication is suitable for the current internal web-app boundary,
+  not a substitute for a designed external-client authentication and
+  authorization model.
+- The cycle detail and round responses expose participant names to approved
+  group members. Any future external-client scopes or broader data sharing
+  require a separate privacy review.
+- No public rate-limit policy, API key lifecycle, external onboarding,
+  public schema hosting or public API availability is provided.
+
+## API audit verification record
+
+The project owner ran the following checks locally on commit
+`8b78ed28c5bde7d5d67ee2520140e9589fe84e54`:
+
+| Command | Recorded result |
+|---|---:|
+| `python manage.py check` | Passed |
+| `python manage.py test api` | 32 tests passed |
+| `python manage.py test` | 605 tests passed |
+
+The subsequent audit changes include a group-list query optimization and an
+additional cycle-participant visibility test. Re-run the commands above on the
+latest branch head before merging so the recorded results cover the final
+commit. These are local results; no GitHub Actions run or CI status was
+available during this review.
