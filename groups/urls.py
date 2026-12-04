@@ -39,6 +39,7 @@ urlpatterns = [
     path("<int:group_id>/contributions/<int:submission_id>/evidence/",views.download_contribution_evidence,name="download_contribution_evidence",),
     path("<int:group_id>/payouts/<int:round_id>/record/",views.record_round_payout,name="record_round_payout",),
     path("<int:group_id>/payouts/<int:payout_id>/confirm/",views.confirm_round_payout,name="confirm_round_payout",),
+    path("<int:group_id>/payouts/<int:payout_id>/resolve-dispute/",views.resolve_round_payout_dispute,name="resolve_round_payout_dispute",),
     path("<int:group_id>/payouts/<int:payout_id>/dispute/",views.dispute_round_payout,name="dispute_round_payout",),
     path("<int:group_id>/payouts/<int:payout_id>/evidence/",views.download_payout_evidence,name="download_payout_evidence",),
     path("<int:group_id>/cycles/<int:cycle_id>/existing-ajo/participants/",views.manage_existing_ajo_participants,name="manage_existing_ajo_participants",),
