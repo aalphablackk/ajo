@@ -85,6 +85,16 @@ AUTH_RATE_LIMIT_WINDOW_SECONDS = config(
     default=900,
     cast=int,
 )
+PASSWORD_RESET_RATE_LIMIT_MAX_ATTEMPTS = config(
+    "PASSWORD_RESET_RATE_LIMIT_MAX_ATTEMPTS",
+    default=5,
+    cast=int,
+)
+PASSWORD_RESET_RATE_LIMIT_WINDOW_SECONDS = config(
+    "PASSWORD_RESET_RATE_LIMIT_WINDOW_SECONDS",
+    default=3600,
+    cast=int,
+)
 
 
 
