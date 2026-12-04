@@ -36,6 +36,10 @@ class GroupSerializer(serializers.ModelSerializer):
         read_only_fields = fields
 
     def get_my_membership_status(self, obj):
+        memberships = getattr(obj, "api_requester_memberships", None)
+        if memberships is not None:
+            return memberships[0].status if memberships else None
+
         user = self.context["request"].user
         membership = obj.memberships.filter(user=user).only("status").first()
         return membership.status if membership else None
