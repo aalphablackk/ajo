@@ -4346,7 +4346,7 @@ class ContributionServiceTests(GroupTestBase):
 
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.context["report_role"], "owner")
-        self.assertEqual(response.context["expected_active_contribution_total"], Decimal("20000.00"))
+        self.assertEqual(response.context["expected_open_contribution_total"], Decimal("20000.00"))
         self.assertEqual(response.context["verified_contribution_total"], Decimal("3000.00"))
         self.assertEqual(response.context["pending_contribution_total"], Decimal("2000.00"))
         self.assertEqual(response.context["outstanding_contribution_total"], Decimal("15000.00"))
