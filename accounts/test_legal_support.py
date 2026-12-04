@@ -5,6 +5,11 @@ from .models import User, SupportTicket, SupportMessage
 
 
 class LegalPageTests(TestCase):
+    def test_support_landing_is_public(self):
+        response = self.client.get(reverse("accounts:support_tickets"))
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Sign in")
+
     def test_privacy_and_terms_are_public(self):
         for name in ("accounts:privacy_policy", "accounts:terms_of_service"):
             response = self.client.get(reverse(name))
