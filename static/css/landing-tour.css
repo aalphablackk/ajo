@@ -1,0 +1,67 @@
+
+/* AjoCircle guided landing-page tour */
+.tour-hero {
+    background:
+        radial-gradient(ellipse at 82% 25%, rgba(7, 131, 78, .12), transparent 34%),
+        linear-gradient(120deg, #fbfdfb 0%, #fff 58%, #f1f8f3 100%);
+}
+.tour-overview-card {
+    position: relative;
+    max-width: 510px;
+    margin: 0 auto;
+    padding: clamp(22px, 4vw, 34px);
+    border: 1px solid #e0ebe3;
+    border-radius: 24px;
+    background: rgba(255,255,255,.96);
+    box-shadow: 0 22px 60px rgba(17, 54, 32, .10);
+}
+.tour-overview-top { display:flex; align-items:center; justify-content:space-between; gap:12px; }
+.tour-status,.tour-step-owner,.tour-guide-intro-number,.tour-role-kicker {
+    color:#087448; font-size:.66rem; font-weight:800; letter-spacing:.09em; text-transform:uppercase;
+}
+.tour-status { padding:6px 9px; border-radius:30px; background:#edf7f0; letter-spacing:0; text-transform:none; }
+.tour-progress { height:7px; margin:22px 0 17px; overflow:hidden; border-radius:10px; background:#edf2ee; }
+.tour-progress span { display:block; width:100%; height:100%; border-radius:inherit; background:linear-gradient(90deg,#087b49,#c39b42); }
+.tour-overview-step { display:flex; align-items:flex-start; gap:14px; padding:15px 0; border-bottom:1px solid #edf1ee; }
+.tour-overview-step > span { display:grid; width:34px; height:34px; flex:0 0 34px; place-items:center; border-radius:11px; color:#087448; background:#eaf5ee; font-size:.75rem; font-weight:850; }
+.tour-overview-step strong,.tour-overview-step small { display:block; }
+.tour-overview-step strong { color:#1b2c22; font-size:.9rem; }
+.tour-overview-step small { margin-top:3px; color:#78877e; font-size:.77rem; line-height:1.5; }
+.tour-overview-note { margin-top:20px; padding:15px 17px; border-left:3px solid #c39b42; border-radius:0 10px 10px 0; background:#faf8f1; }
+.tour-overview-note strong { font-size:.78rem; }
+.tour-overview-note p { margin:4px 0 0; color:#68766d; font-size:.77rem; line-height:1.55; }
+.tour-benefits { padding-top:24px; padding-bottom:24px; }
+.tour-guide-section { padding-top:88px; padding-bottom:88px; background:#f8fbf9; }
+.tour-guide-intro { display:flex; max-width:820px; align-items:flex-start; gap:15px; margin:0 auto 28px; padding:18px 20px; border:1px solid #dcebe1; border-radius:14px; background:#fff; }
+.tour-guide-intro-number { flex:0 0 auto; padding-top:3px; }
+.tour-guide-intro p { margin:0; color:#68776e; font-size:.86rem; line-height:1.65; }
+.tour-guide-intro strong { color:#203329; }
+.tour-journey-grid .journey-step { position:relative; min-height:220px; padding-top:22px; }
+.tour-journey-grid .journey-step-number { display:inline-flex; margin-bottom:18px; }
+.tour-step-owner { display:block; margin-bottom:8px; color:#8b7650; font-size:.59rem; }
+.tour-journey-grid .journey-step h3 { font-size:1.02rem; }
+.tour-journey-grid .journey-step p { font-size:.82rem; line-height:1.65; }
+.tour-finish { margin-top:24px; }
+.tour-roles-section { padding-top:82px; padding-bottom:82px; }
+.tour-role-card { height:100%; padding:28px; border:1px solid #e3ebe5; border-radius:18px; background:#fff; box-shadow:0 8px 24px rgba(20,48,32,.04); }
+.tour-role-card h3 { margin:9px 0 16px; font-size:1.25rem; font-weight:800; letter-spacing:-.03em; }
+.tour-role-card ul { display:grid; gap:11px; margin:0; padding-left:1.1rem; color:#64736a; font-size:.86rem; line-height:1.55; }
+.tour-transparency-section { padding-top:82px; padding-bottom:82px; background:#f7faf8; }
+.tour-disclosure-card { padding:28px; border:1px solid #e2ebe4; border-radius:18px; background:#fff; }
+.tour-disclosure-card h3 { margin:0 0 7px; font-size:.95rem; font-weight:800; }
+.tour-disclosure-card p { margin:0; color:#68776e; font-size:.86rem; line-height:1.7; }
+.tour-disclosure-card hr { margin:20px 0; border-color:#e7eee9; opacity:1; }
+.tour-existing-section { padding-top:20px; padding-bottom:82px; }
+.tour-existing-card { display:flex; align-items:center; justify-content:space-between; gap:28px; padding:30px; border:1px solid #e4e9dc; border-radius:18px; background:linear-gradient(120deg,#fbfaf5,#fff); }
+.tour-existing-card h2 { max-width:620px; margin:8px 0; font-size:clamp(1.3rem,2.5vw,1.8rem); font-weight:800; letter-spacing:-.04em; }
+.tour-existing-card p { max-width:680px; margin:0; color:#68776e; font-size:.86rem; line-height:1.7; }
+@media (max-width: 767.98px) {
+    .tour-overview-card { margin-top:8px; border-radius:18px; }
+    .tour-guide-section,.tour-roles-section,.tour-transparency-section { padding-top:58px; padding-bottom:58px; }
+    .tour-guide-intro { flex-direction:column; gap:6px; }
+    .tour-journey-grid .journey-step { min-height:0; }
+    .tour-existing-card { align-items:flex-start; flex-direction:column; padding:23px; }
+}
+@media (prefers-reduced-motion: reduce) {
+    .tour-hero *, .tour-guide-section * { scroll-behavior:auto !important; transition:none !important; }
+}
