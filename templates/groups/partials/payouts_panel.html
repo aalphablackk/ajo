@@ -47,6 +47,10 @@
                                 <span class="badge bg-success">Confirmed</span>
                             {% elif item.payout_status == "disputed" %}
                                 <span class="badge bg-danger">Disputed</span>
+                            {% elif item.payout_status == "failed" %}
+                                <span class="badge bg-warning text-dark">Transfer failed</span>
+                            {% elif item.payout_status == "reversed" %}
+                                <span class="badge bg-warning text-dark">Transfer reversed</span>
                             {% elif item.payout_status == "awaiting_confirmation" %}
                                 <span class="badge bg-info text-dark">Awaiting recipient confirmation</span>
                             {% elif item.payout_status == "ready" %}
@@ -146,7 +150,7 @@
 
                     <!-- Owner payout recording action -->
                     {% if is_owner %}
-                        {% if item.payout_status == "ready" or item.payout_status == "disputed" %}
+                        {% if item.payout_status == "ready" or item.payout_status == "failed" or item.payout_status == "reversed" %}
                             {% if item.round.status == "active" or item.round.status == "completed" %}
 
                                 <div class="mt-4">
@@ -156,7 +160,7 @@
                                             data-bs-target="#recordPayout{{ item.round.id }}"
                                             aria-expanded="false"
                                             aria-controls="recordPayout{{ item.round.id }}">
-                                        {% if item.payout_status == "disputed" %}
+                                        {% if item.payout_status == "failed" or item.payout_status == "reversed" %}
                                             Record replacement payout
                                         {% else %}
                                             Record payout
@@ -168,7 +172,7 @@
                                         <div class="border rounded p-3">
 
                                             <h4 class="h6 mb-3">
-                                                {% if item.payout_status == "disputed" %}
+                                                {% if item.payout_status == "failed" or item.payout_status == "reversed" %}
                                                     Record replacement bank transfer
                                                 {% else %}
                                                     Record bank transfer
@@ -280,6 +284,10 @@
                                             <span class="badge bg-success">Confirmed</span>
                                         {% elif payout_attempt.status == "disputed" %}
                                             <span class="badge bg-danger">Disputed</span>
+                                        {% elif payout_attempt.status == "failed" %}
+                                            <span class="badge bg-warning text-dark">Failed</span>
+                                        {% elif payout_attempt.status == "reversed" %}
+                                            <span class="badge bg-warning text-dark">Reversed</span>
                                         {% else %}
                                             <span class="badge bg-info text-dark">Awaiting confirmation</span>
                                         {% endif %}
@@ -360,6 +368,10 @@
                                                             <span class="text-success fw-semibold">Receipt confirmed</span>
                                                         {% elif event.action == "disputed" %}
                                                             <span class="text-danger fw-semibold">Payout disputed</span>
+                                                        {% elif event.action == "failed" %}
+                                                            <span class="text-warning fw-semibold">Transfer marked as failed</span>
+                                                        {% elif event.action == "reversed" %}
+                                                            <span class="text-warning fw-semibold">Transfer marked as reversed</span>
                                                         {% endif %}
                                                         <span class="text-muted">
                                                             by {{ event.performed_by.full_name|default:event.performed_by.email }}
@@ -383,6 +395,29 @@
                             {% endif %}
 
                         {% endfor %}
+                    {% endif %}
+
+                    {% if is_owner and item.payout and item.payout.status == "disputed" %}
+                        <div class="border rounded p-3 mt-3">
+                            <h5 class="h6 mb-2">Resolve payout dispute</h5>
+                            <p class="small text-muted">Review the recipient's report. Mark the transfer as failed or reversed before recording a replacement.</p>
+                            <form method="post" action="{% url 'groups:resolve_round_payout_dispute' group.id item.payout.id %}">
+                                {% csrf_token %}
+                                <div class="mb-3">
+                                    <label class="form-label">What happened?</label>
+                                    <select name="outcome" class="form-select" required>
+                                        <option value="">Choose an outcome</option>
+                                        <option value="failed">Transfer failed</option>
+                                        <option value="reversed">Transfer was reversed</option>
+                                    </select>
+                                </div>
+                                <div class="mb-3">
+                                    <label class="form-label">Resolution note</label>
+                                    <textarea name="resolution_note" class="form-control" rows="3" minlength="5" maxlength="1000" required></textarea>
+                                </div>
+                                <button type="submit" class="btn btn-warning btn-sm">Save resolution</button>
+                            </form>
+                        </div>
                     {% endif %}
 
                     <!-- Recipient actions for the latest payout -->

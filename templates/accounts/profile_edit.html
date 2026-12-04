@@ -1,7 +1,7 @@
 {% extends "base.html" %}
-{% load static %}
+{% load static crispy_forms_tags %}
 
-{% block title %}Edit profile | Digital Ajo{% endblock %}
+{% block title %}Edit profile | AjoCircle{% endblock %}
 
 {% block content %}
 <section class="workspace-page profile-edit-page">
@@ -10,7 +10,6 @@
         <span>/</span>
         <span>My profile</span>
     </div>
-
     <div class="page-heading-row">
         <div>
             <span class="section-eyebrow">ACCOUNT SETTINGS</span>
@@ -19,7 +18,6 @@
         </div>
         <a href="{% url 'accounts:dashboard' %}" class="btn btn-light">Back to dashboard</a>
     </div>
-
     <div class="profile-edit-layout">
         <aside class="profile-preview-card">
             <div class="profile-preview-image" id="profilePreview">
@@ -30,46 +28,32 @@
                     <img src="" alt="Profile photo preview" id="profilePreviewImage" hidden>
                 {% endif %}
             </div>
-            <h2>{{ request.user.full_name }}</h2>
-            <p>{{ request.user.email }}</p>
-            <span class="status-pill status-success">Your account</span>
-            <p class="small text-muted mt-3 mb-0">Your photo can appear beside your name in group member lists.</p>
+            <div class="profile-preview-details">
+                <h2>{{ request.user.full_name }}</h2>
+                <p class="profile-preview-email">{{ request.user.email }}</p>
+                {% if request.user.email_verified %}
+                    <span class="status-pill status-success">Email verified</span>
+                {% else %}
+                    <span class="status-pill status-warning">Email not verified</span>
+                    <form method="post" action="{% url 'accounts:resend_email_verification' %}" class="mt-2">
+                        {% csrf_token %}
+                        <button type="submit" class="btn btn-outline-brand btn-sm">Resend verification email</button>
+                    </form>
+                {% endif %}
+            </div>
+            <p class="profile-preview-help small text-muted mb-0">Your photo can appear beside your name in group member lists.</p>
         </aside>
-
         <section class="app-card profile-edit-form-card">
             <div class="form-card-heading">
                 <span class="section-eyebrow">YOUR DETAILS</span>
                 <h2 class="h5 fw-bold">Personal information</h2>
                 <p>Use details your group members can recognise and contact.</p>
             </div>
-
             <form method="post" enctype="multipart/form-data" novalidate>
                 {% csrf_token %}
-                {% if form.non_field_errors %}
-                    <div class="alert alert-danger">{{ form.non_field_errors }}</div>
-                {% endif %}
-
-                <div class="mb-3">
-                    <label class="form-label" for="{{ form.full_name.id_for_label }}">Full name</label>
-                    {{ form.full_name }}
-                    {% for error in form.full_name.errors %}<div class="field-error">{{ error }}</div>{% endfor %}
-                </div>
-
-                <div class="mb-3">
-                    <label class="form-label" for="{{ form.phone_number.id_for_label }}">Phone number</label>
-                    {{ form.phone_number }}
-                    <div class="form-text">This number must not be used by another account.</div>
-                    {% for error in form.phone_number.errors %}<div class="field-error">{{ error }}</div>{% endfor %}
-                </div>
-
-                <div class="mb-4">
-                    <label class="form-label" for="{{ form.profile_picture.id_for_label }}">Profile photo</label>
-                    {{ form.profile_picture }}
-                    <div class="form-text">JPG, PNG or WebP. Maximum size: 5 MB.</div>
-                    {% for error in form.profile_picture.errors %}<div class="field-error">{{ error }}</div>{% endfor %}
-                </div>
-
-                <div class="d-flex flex-wrap gap-2">
+                {{ form.non_field_errors }}
+                {{ form|crispy }}
+                <div class="d-flex flex-wrap gap-2 mt-4">
                     <button type="submit" class="btn btn-brand">Save profile</button>
                     <a href="{% url 'accounts:dashboard' %}" class="btn btn-light">Cancel</a>
                 </div>
@@ -85,19 +69,15 @@ document.addEventListener("DOMContentLoaded", () => {
     const input = document.getElementById("id_profile_picture");
     const image = document.getElementById("profilePreviewImage");
     const initial = document.getElementById("profilePreviewInitial");
-
     if (!input || !image) return;
-
     input.addEventListener("change", () => {
         const file = input.files && input.files[0];
         if (!file) return;
-
         if (!file.type.startsWith("image/")) {
             input.value = "";
             window.showAppModal("Choose an image", "Please select an image file for your profile photo.", "warning");
             return;
         }
-
         image.src = URL.createObjectURL(file);
         image.hidden = false;
         if (initial) initial.hidden = true;

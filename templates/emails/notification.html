@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"></head>
+<body style="margin:0;padding:32px 12px;background:#f3f6f4;font-family:Arial,sans-serif;color:#172b25;">
+  <table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="max-width:600px;margin:0 auto;background:#ffffff;border:1px solid #e1e9e4;border-radius:14px;">
+    <tr><td style="padding:26px 30px;background:#123d31;color:#ffffff;border-radius:14px 14px 0 0;">
+      <img src="{{ logo_url }}" width="48" height="48" alt="AjoCircle" style="display:block;width:48px;height:48px;object-fit:contain;border:0;margin:0 0 12px;">
+      <div style="font-size:23px;font-weight:700;letter-spacing:.2px;">AjoCircle</div>
+      <div style="font-size:12px;margin-top:5px;color:#e7c46b;">COMMUNITY SAVINGS, MADE CLEARER</div>
+    </td></tr>
+    <tr><td style="padding:30px;">
+      <p style="margin:0 0 14px;">Hello {{ recipient.full_name }},</p>
+      <h1 style="font-size:20px;line-height:1.35;margin:0 0 12px;color:#123d31;">{{ notification.title }}</h1>
+      <p style="font-size:15px;line-height:1.7;margin:0 0 18px;">{{ notification.message }}</p>
+      <p style="font-size:13px;color:#66756e;margin:0 0 22px;">Group: <strong>{{ group.name }}</strong></p>
+      <a href="{{ notification_url }}" style="display:inline-block;background:#176b4b;color:#ffffff;text-decoration:none;font-weight:700;padding:12px 20px;border-radius:8px;">View notification</a>
+    </td></tr>
+    <tr><td style="padding:18px 30px;border-top:1px solid #edf1ee;color:#718078;font-size:12px;line-height:1.6;">
+      You received this message because you have an AjoCircle account.<br>
+      AjoCircle · Save together. Grow together.
+    </td></tr>
+  </table>
+</body>
+</html>

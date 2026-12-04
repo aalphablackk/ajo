@@ -1,0 +1,11 @@
+Hello {{ user.full_name }},
+
+Welcome to AjoCircle.
+
+Please verify that this email address belongs to you by opening the link below:
+{{ verification_url }}
+
+If you did not create an AjoCircle account, you can ignore this email.
+
+AjoCircle
+Community savings, made clearer.

@@ -1,7 +1,17 @@
 
-from django.test import TestCase
+from django.test import TestCase, override_settings
 from django.urls import reverse
 from django.contrib.auth import get_user_model
+from django.core import mail
+from django.utils.encoding import force_bytes
+from django.utils.http import urlsafe_base64_encode
+from django.core.cache import cache
+from django.db import IntegrityError
+from unittest.mock import patch
+
+from accounts.email_verification import email_verification_token
+
+from groups.models import AjoGroup, GroupMembership, GroupNotification
 
 from .forms import RegistrationForm
 
@@ -65,6 +75,22 @@ class RegistrationTests(TestCase):
             User.objects.filter(email="james@example.com").exists()
         )
 
+    @override_settings(
+        EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend",
+        DEFAULT_FROM_EMAIL="AjoCircle <no-reply@example.com>",
+        SITE_URL="https://ajocircle.example",
+    )
+    def test_registration_sends_email_verification_link(self):
+        with self.captureOnCommitCallbacks(execute=True):
+            response = self.client.post(self.register_url, self.user_data)
+
+        self.assertRedirects(response, reverse("accounts:login"))
+        user = User.objects.get(email="james@example.com")
+        self.assertFalse(user.email_verified)
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertEqual(mail.outbox[0].to, [user.email])
+        self.assertIn("/accounts/verify-email/", mail.outbox[0].body)
+
     def test_password_is_hashed(self):
         self.client.post(self.register_url, self.user_data)
 
@@ -91,6 +117,38 @@ class RegistrationTests(TestCase):
         self.assertEqual(User.objects.filter(
             email="james@example.com"
         ).count(), 1)
+
+    def test_registration_handles_duplicate_email_integrity_race(self):
+        User.objects.create_user(
+            email="james@example.com",
+            full_name="Existing Member",
+            password="StrongPassword!2026",
+            phone_number="08099999999",
+        )
+
+        # Simulate the database unique constraint winning a race after
+        # form validation has already completed.
+        with patch.object(
+            RegistrationForm,
+            "clean_email",
+            return_value="james@example.com",
+        ), patch.object(
+            RegistrationForm,
+            "validate_unique",
+            return_value=None,
+        ), patch.object(
+            RegistrationForm,
+            "save",
+            side_effect=IntegrityError("duplicate email"),
+        ):
+            response = self.client.post(self.register_url, self.user_data)
+
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("email", response.context["form"].errors)
+        self.assertEqual(
+            User.objects.filter(email="james@example.com").count(),
+            1,
+        )
 
     def test_duplicate_phone_number_is_rejected(self):
         User.objects.create_user(
@@ -151,6 +209,9 @@ class LoginTests(TestCase):
             password="StrongPassword!2026"
         )
 
+        self.user.email_verified = True
+        self.user.save(update_fields=["email_verified"])
+
         self.login_url = reverse("accounts:login")
         self.dashboard_url = reverse("accounts:dashboard")
         self.logout_url = reverse("accounts:logout")
@@ -166,6 +227,41 @@ class LoginTests(TestCase):
 
         self.assertRedirects(response, self.dashboard_url)
 
+    @patch("accounts.views.send_email_verification", return_value=True)
+    def test_unverified_user_cannot_login_and_is_sent_verification(self, send_verification):
+        self.user.email_verified = False
+        self.user.save(update_fields=["email_verified"])
+
+        response = self.client.post(
+            self.login_url,
+            {
+                "username": self.user.email,
+                "password": "StrongPassword!2026",
+            },
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertNotIn("_auth_user_id", self.client.session)
+        self.assertContains(response, "Verify your email address before signing in.")
+        send_verification.assert_called_once_with(self.user)
+
+    @patch("accounts.views.send_email_verification", return_value=False)
+    def test_failed_verification_delivery_does_not_authenticate_user(self, send_verification):
+        self.user.email_verified = False
+        self.user.save(update_fields=["email_verified"])
+
+        response = self.client.post(
+            self.login_url,
+            {
+                "username": self.user.email,
+                "password": "StrongPassword!2026",
+            },
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertNotIn("_auth_user_id", self.client.session)
+        self.assertContains(response, "could not send the verification email")
+
     def test_invalid_login_is_rejected(self):
         response = self.client.post(
             self.login_url,
@@ -176,6 +272,37 @@ class LoginTests(TestCase):
         )
 
         self.assertEqual(response.status_code, 200)
+
+    def test_login_is_rate_limited_after_configured_failed_attempts(self):
+        from django.core.cache import cache
+
+        cache.clear()
+        with override_settings(
+            AUTH_RATE_LIMIT_MAX_ATTEMPTS=2,
+            AUTH_RATE_LIMIT_WINDOW_SECONDS=900,
+        ):
+            for _ in range(2):
+                response = self.client.post(
+                    self.login_url,
+                    {
+                        "username": "james@example.com",
+                        "password": "WrongPassword!2026",
+                    },
+                )
+                self.assertEqual(response.status_code, 200)
+
+            response = self.client.post(
+                self.login_url,
+                {
+                    "username": "james@example.com",
+                    "password": "StrongPassword!2026",
+                },
+            )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Too many unsuccessful sign-in attempts")
+        self.assertNotIn("_auth_user_id", self.client.session)
+        cache.clear()
 
     def test_dashboard_requires_login(self):
         response = self.client.get(self.dashboard_url)
@@ -265,4 +392,318 @@ class ProfileEditTests(TestCase):
 
         self.assertEqual(response.status_code, 200)
         self.assertIn("phone_number", response.context["form"].errors)
+
+
+
+@override_settings(
+    EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend",
+    DEFAULT_FROM_EMAIL="AjoCircle <no-reply@example.com>",
+)
+class PasswordRecoveryTests(TestCase):
+
+    def setUp(self):
+        self.user = User.objects.create_user(
+            email="recover@example.com",
+            full_name="Recovery User",
+            password="OldStrongPassword!2026",
+        )
+
+    def test_password_reset_page_loads(self):
+        response = self.client.get(reverse("accounts:password_reset"))
+        self.assertEqual(response.status_code, 200)
+
+    def test_password_reset_sends_email_for_registered_account(self):
+        response = self.client.post(
+            reverse("accounts:password_reset"),
+            {"email": self.user.email},
+        )
+        self.assertRedirects(
+            response,
+            reverse("accounts:password_reset_done"),
+        )
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertEqual(mail.outbox[0].to, [self.user.email])
+        self.assertIn("password-reset", mail.outbox[0].body)
+
+    def test_password_reset_does_not_reveal_unknown_email(self):
+        response = self.client.post(
+            reverse("accounts:password_reset"),
+            {"email": "unknown@example.com"},
+        )
+        self.assertRedirects(
+            response,
+            reverse("accounts:password_reset_done"),
+        )
+        self.assertEqual(len(mail.outbox), 0)
+
+    def test_password_reset_is_rate_limited_per_ip(self):
+        from django.core.cache import cache
+
+        cache.clear()
+        with override_settings(
+            PASSWORD_RESET_RATE_LIMIT_MAX_ATTEMPTS=1,
+            PASSWORD_RESET_RATE_LIMIT_WINDOW_SECONDS=3600,
+        ):
+            for _ in range(2):
+                response = self.client.post(
+                    reverse("accounts:password_reset"),
+                    {"email": self.user.email},
+                )
+                self.assertRedirects(
+                    response,
+                    reverse("accounts:password_reset_done"),
+                )
+
+        self.assertEqual(len(mail.outbox), 1)
+        cache.clear()
+
+    def test_valid_reset_token_changes_password(self):
+        self.client.post(
+            reverse("accounts:password_reset"),
+            {"email": self.user.email},
+        )
+        reset_link = next(
+            line for line in mail.outbox[0].body.splitlines()
+            if "/password-reset/" in line
+        )
+        response = self.client.get(reset_link)
+        self.assertEqual(response.status_code, 302)
+        response = self.client.post(
+            response.url,
+            {
+                "new_password1": "NewStrongPassword!2026",
+                "new_password2": "NewStrongPassword!2026",
+            },
+        )
+        self.assertEqual(response.status_code, 302)
+        self.user.refresh_from_db()
+        self.assertTrue(self.user.check_password("NewStrongPassword!2026"))
+
+    def test_password_change_requires_login(self):
+        response = self.client.get(reverse("accounts:password_change"))
+        self.assertEqual(response.status_code, 302)
+
+    def test_authenticated_user_can_change_password(self):
+        self.client.force_login(self.user)
+        response = self.client.post(
+            reverse("accounts:password_change"),
+            {
+                "old_password": "OldStrongPassword!2026",
+                "new_password1": "NewStrongPassword!2026",
+                "new_password2": "NewStrongPassword!2026",
+            },
+        )
+        self.assertRedirects(
+            response,
+            reverse("accounts:password_change_done"),
+        )
+        self.user.refresh_from_db()
+        self.assertTrue(self.user.check_password("NewStrongPassword!2026"))
+
+
+@override_settings(
+    EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend",
+    DEFAULT_FROM_EMAIL="AjoCircle <no-reply@example.com>",
+    SITE_URL="https://ajocircle.example",
+)
+class EmailVerificationTests(TestCase):
+
+    def setUp(self):
+        self.user = User.objects.create_user(
+            email="verify@example.com",
+            full_name="Verify User",
+            password="StrongPassword!2026",
+        )
+
+    def verification_url(self):
+        uidb64 = urlsafe_base64_encode(force_bytes(self.user.pk))
+        token = email_verification_token.make_token(self.user)
+        return reverse(
+            "accounts:verify_email",
+            kwargs={"uidb64": uidb64, "token": token},
+        )
+
+    def test_valid_verification_token_marks_email_verified(self):
+        response = self.client.get(self.verification_url())
+
+        self.assertRedirects(response, reverse("accounts:login"))
+        self.user.refresh_from_db()
+        self.assertTrue(self.user.email_verified)
+
+    def test_invalid_verification_token_does_not_verify_email(self):
+        uidb64 = urlsafe_base64_encode(force_bytes(self.user.pk))
+        response = self.client.get(
+            reverse(
+                "accounts:verify_email",
+                kwargs={"uidb64": uidb64, "token": "invalid-token"},
+            )
+        )
+
+        self.assertRedirects(response, reverse("accounts:login"))
+        self.user.refresh_from_db()
+        self.assertFalse(self.user.email_verified)
+
+    def test_unverified_user_can_resend_verification_email(self):
+        self.client.force_login(self.user)
+
+        with self.captureOnCommitCallbacks(execute=True):
+            response = self.client.post(
+                reverse("accounts:resend_email_verification")
+            )
+
+        self.assertRedirects(response, reverse("accounts:profile_edit"))
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertIn("/accounts/verify-email/", mail.outbox[0].body)
+
+    def test_resend_verification_requires_login(self):
+        response = self.client.post(
+            reverse("accounts:resend_email_verification")
+        )
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(len(mail.outbox), 0)
+
+    def test_verification_resend_is_throttled(self):
+        from django.core.cache import cache
+
+        cache.clear()
+        self.client.force_login(self.user)
+        with self.captureOnCommitCallbacks(execute=True):
+            self.client.post(reverse("accounts:resend_email_verification"))
+            self.client.post(reverse("accounts:resend_email_verification"))
+
+        self.assertEqual(len(mail.outbox), 1)
+        cache.clear()
+
+
+class ErrorPageTests(TestCase):
+    @override_settings(DEBUG=False)
+    def test_unknown_url_uses_branded_404_page(self):
+        response = self.client.get("/this-page-does-not-exist/")
+
+        self.assertEqual(response.status_code, 404)
+        self.assertTemplateUsed(response, "404.html")
+        self.assertContains(response, "We can't find that page", status_code=404)
+
+
+
+class DashboardGroupAttentionBadgeTests(TestCase):
+    def setUp(self):
+        self.user = User.objects.create_user(
+            email="dashboard-attention@example.com",
+            full_name="Dashboard Attention User",
+            password="StrongPassword!2026",
+        )
+        self.other_user = User.objects.create_user(
+            email="other-dashboard@example.com",
+            full_name="Other Dashboard User",
+            password="StrongPassword!2026",
+        )
+        self.group = AjoGroup.objects.create(
+            owner=self.user,
+            name="Dashboard Attention Ajo",
+            contribution_amount="5000.00",
+            frequency=AjoGroup.Frequency.MONTHLY,
+            max_members=5,
+            payout_method=AjoGroup.PayoutMethod.MANUAL,
+            status=AjoGroup.Status.OPEN,
+        )
+        GroupMembership.objects.create(
+            group=self.group,
+            user=self.user,
+            role=GroupMembership.Role.OWNER,
+            status=GroupMembership.Status.APPROVED,
+        )
+        self.client.force_login(self.user)
+
+    def test_dashboard_shows_unread_notification_count_for_group(self):
+        GroupNotification.objects.create(
+            group=self.group,
+            recipient=self.user,
+            notification_type=GroupNotification.NotificationType.CYCLE_ACTIVATED,
+            title="Cycle activated",
+            message="Your cycle is now active.",
+        )
+
+        response = self.client.get(reverse("accounts:dashboard"))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(
+            response.context["recent_groups"][0].unread_notification_count,
+            1,
+        )
+        self.assertContains(response, "1 needs attention")
+
+    def test_dashboard_does_not_count_another_users_notifications(self):
+        GroupNotification.objects.create(
+            group=self.group,
+            recipient=self.other_user,
+            notification_type=GroupNotification.NotificationType.CYCLE_ACTIVATED,
+            title="Cycle activated",
+            message="This notification belongs to another user.",
+        )
+
+        response = self.client.get(reverse("accounts:dashboard"))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(
+            response.context["recent_groups"][0].unread_notification_count,
+            0,
+        )
+        self.assertNotContains(response, "needs attention")
+
+    def test_dashboard_lists_each_owned_group_with_pending_requests(self):
+        second_group = AjoGroup.objects.create(
+            owner=self.user,
+            name="Second Attention Ajo",
+            contribution_amount="7000.00",
+            frequency=AjoGroup.Frequency.MONTHLY,
+            max_members=8,
+            payout_method=AjoGroup.PayoutMethod.MANUAL,
+            status=AjoGroup.Status.OPEN,
+        )
+        for index in range(2):
+            applicant = User.objects.create_user(
+                email=f"applicant-{index}@example.com",
+                full_name=f"Applicant {index}",
+                password="StrongPassword!2026",
+            )
+            GroupMembership.objects.create(
+                group=second_group,
+                user=applicant,
+                role=GroupMembership.Role.MEMBER,
+                status=GroupMembership.Status.PENDING,
+            )
+
+        response = self.client.get(reverse("accounts:dashboard"))
+
+        self.assertEqual(response.status_code, 200)
+        attention_groups = list(response.context["groups_needing_attention"])
+        self.assertEqual(len(attention_groups), 1)
+        self.assertEqual(attention_groups[0].id, second_group.id)
+        self.assertEqual(attention_groups[0].pending_request_count, 2)
+        self.assertContains(response, "Second Attention Ajo")
+        self.assertContains(response, "2 pending requests")
+
+    def test_dashboard_lists_groups_with_unread_notifications(self):
+        GroupNotification.objects.create(
+            group=self.group,
+            recipient=self.user,
+            notification_type=GroupNotification.NotificationType.CYCLE_ACTIVATED,
+            title="Cycle activated",
+            message="Your cycle is now active.",
+        )
+
+        response = self.client.get(reverse("accounts:dashboard"))
+
+        self.assertEqual(response.status_code, 200)
+        attention_groups = list(response.context["groups_needing_attention"])
+        self.assertEqual(len(attention_groups), 1)
+        self.assertEqual(attention_groups[0].id, self.group.id)
+        self.assertEqual(attention_groups[0].unread_notification_count, 1)
+
+    def test_dashboard_excludes_groups_without_actions(self):
+        response = self.client.get(reverse("accounts:dashboard"))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(list(response.context["groups_needing_attention"]), [])
 

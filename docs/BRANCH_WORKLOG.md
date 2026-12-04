@@ -1,0 +1,298 @@
+# AjoCircle — Branch Work Log
+
+**Branch:** `feature/contribution-workflow-hardening`  
+**Base:** `master`  
+**Pull request:** [PR #2 — Harden AjoCircle notifications, accounts, reports and security](https://github.com/aalphablackk/ajo/pull/2)  
+**Purpose:** Record the work delivered on this branch, the checks previously run, and what remains before the branch is accepted and merged.
+
+> This document distinguishes implemented source changes from work that still needs local, browser, email-provider, or production verification. A feature being present in code does not by itself mean its end-to-end behaviour has been fully accepted.
+
+---
+
+## 1. Account access and identity
+
+- Added email verification using purpose-specific, time-limited/signed verification tokens.
+- Added authenticated resend-verification flow with a resend throttle.
+- Added password reset request, reset confirmation, completion and authenticated password-change flows.
+- Kept password-reset responses generic so the endpoint does not disclose whether an email address has an account.
+- Added per-IP throttling for login failures and password-reset requests.
+- Handled a registration uniqueness race so a database duplicate-email/phone constraint is translated into a field-level form error rather than an unhandled server error.
+- Added regression coverage for the duplicate-registration race and account recovery/verification behaviour.
+- Added branded account recovery and verification templates, including plain-text email alternatives.
+
+## 2. Group membership and access controls
+
+- Restricted member payout/cycle views to cycles in which the current member participates.
+- Enforced owner-only group deletion through POST.
+- Kept leave/delete actions conditional on the group's cycle and historical-record state.
+- Added membership and group workflow notifications for relevant events.
+- Added group form rendering support using Django Crispy Forms with the Bootstrap 5 template pack.
+
+## 3. Contributions and payouts
+
+- Added payout lifecycle notification types and messages for recorded, confirmed, disputed, failed and reversed transfers.
+- Added owner resolution for disputed payout attempts: the owner must resolve an attempt as failed or reversed, with an explanation, before a replacement transfer can be recorded.
+- Preserved the original payout attempt and its review/resolution history instead of overwriting it.
+- Rejected duplicate transfer references within a group.
+- Added/updated service and view tests around payout state transitions and replacement attempts.
+- Added migration `0027_payout_notification_types.py` for payout notification types.
+- Added migration `0028_payout_resolution_statuses.py` for payout resolution fields (`resolved_at` and `resolution_note`).
+
+## 4. Notifications and email delivery
+
+- Added authenticated unread-notification status polling.
+- Marked contribution-related notifications as read when the member opens the relevant group's Contributions tab, scoped to that user, group and notification types.
+- Added an optional two-tone notification sound preference.
+- Added branded HTML and plain-text notification email templates.
+- Added transaction-safe email dispatch using `transaction.on_commit`.
+- Added environment-driven SMTP configuration and sender settings.
+- Added absolute public logo URL handling for verification and notification email rendering.
+- Email delivery remains dependent on valid deployment SMTP settings and the recipient's email client/privacy settings.
+
+## 5. Financial reports
+
+- Added role-specific printable financial reports.
+- Added AjoCircle report letterhead/branding and simplified member/owner report views.
+- Report data includes role-appropriate contribution, payout and group financial information.
+- Report access and report rendering still require final end-to-end authorization and browser/print verification.
+
+## 6. Security and deployment configuration
+
+- Added production-oriented security settings, including secure cookies, HTTPS/HSTS, referrer/content-type/frame protections and fail-fast configuration checks.
+- Added environment-driven configuration examples in `.env.example`.
+- Added shared database-cache support for production throttling.
+- Production setup must use explicit allowed hosts, a public HTTPS `SITE_URL`, valid SMTP credentials/sender settings and the configured shared cache backend.
+- Create the production cache table with `python manage.py createcachetable` when using the database cache.
+- Never commit the real `.env`, credentials, signing keys or private deployment values.
+
+## 7. User interface, branding and responsive behaviour
+
+- Rebranded shared navigation/footer and application surfaces from the earlier Digital Ajo naming to AjoCircle.
+- Added the shared AjoCircle SVG brand mark and favicon.
+- Added a PNG logo asset for email/report contexts where raster images are more reliable than SVG.
+- Updated login and registration brand marks to use the shared identity.
+- Added a branded standalone 404 page and registered the custom handler.
+- Added shared duplicate-submit protection for normal POST forms, with disabled submit controls and a branded processing indicator; AJAX forms retain their own loading behaviour.
+- Refined the responsive override layer after the initial broad overrides affected tablet/desktop layouts. The remaining responsive override is deliberately narrow, while general breakpoints remain in the main app stylesheet.
+- Improved the mobile profile summary layout so avatar, name, email and verification state remain readable.
+- Email clients may block remote images; PNG improves format compatibility but cannot override image privacy settings.
+
+## 8. Dashboard and My Groups attention indicators
+
+- My Groups already annotates each membership with the unread notification count for that signed-in user and displays a per-group **needs attention** badge when the count is non-zero.
+- Added the same per-group unread-notification count to the Dashboard's recent-group queryset.
+- Added a warning-style **needs attention** badge to each Dashboard group card when that group has unread notifications for the current user.
+- The count is scoped to the current user and group; notifications addressed to another member must not make this user's group card appear to need attention.
+- Added dashboard regression tests for the positive case and for excluding another user's notifications.
+
+**Scope note:** At this stage, the badge represents unread in-app notifications. It is not yet a complete task engine for every possible outstanding action (for example, all owner-side contribution reviews or setup requirements) unless those actions already generate an unread notification for that user. Broader role-specific action aggregation can be a separate enhancement.
+
+## 9. Static files and test-run correction
+
+- Fixed the custom 404 page so it does not depend on the shared public base layout during error rendering.
+- Changed verification/notification email logo URL construction to avoid triggering a manifest lookup during email rendering in tests.
+- Configured regular static-file storage for Django test runs, while retaining compressed manifest storage outside test runs.
+- Replaced affected SVG template references with direct static paths for the current `STATIC_URL=/static/` configuration.
+- These changes addressed a test failure where missing static manifest entries masked expected 404 responses and prevented notification emails from reaching the test outbox.
+- Portability follow-up: if `STATIC_URL` changes from `/static/`, review the direct static paths and prefer Django's static-prefix/template mechanisms.
+
+## 10. Dependencies and database notes
+
+- Added `django-crispy-forms` and `crispy-bootstrap5` to `requirements.txt`.
+- Apply migrations normally after pulling; do not manually create or alter the payout-resolution columns.
+- If a local database has not applied migration `0028_payout_resolution_statuses.py`, report queries selecting the new payout-resolution fields can fail until migrations are applied.
+
+---
+
+## Verification history
+
+The following results were reported from the developer's local environment during work on this branch:
+
+| Check | Reported result | Scope / qualification |
+|---|---:|---|
+| `python manage.py check` | Passed | Reported on an earlier branch state |
+| `python manage.py makemigrations --check --dry-run` | Passed; no model changes detected | Reported on an earlier branch state |
+| `python manage.py test accounts.tests` | 32 passed | Reported on an earlier branch state |
+| `python manage.py test groups.tests` | 483 passed | Reported on an earlier branch state |
+| Full Django test suite | 517 passed | Most recent full-suite result reported before the Dashboard attention-badge code/tests were added |
+| `git diff --check` | Clean | Reported before the latest Dashboard badge additions |
+
+**Latest verification (4 Dec 2026, commit 2ffc478):** the developer pulled the latest branch and reported python manage.py test passing **522/522 tests** in 108.188 seconds. The focused dashboard suite passed 5/5; accounts.tests passed 39/39; python manage.py check passed; python manage.py makemigrations --check --dry-run reported no changes; git diff --check was clean; and git status --short was empty. The earlier 517-test result is superseded.
+
+## Remaining work before merge
+
+1. Pull the latest `feature/contribution-workflow-hardening` branch and inspect the Dashboard and My Groups badges.
+2. Run the new Dashboard attention tests and the relevant My Groups notification test.
+3. Run `python manage.py check`, `python manage.py makemigrations --check --dry-run`, and the complete test suite.
+4. Run `git diff --check`.
+5. Complete manual browser checks at phone, tablet, laptop and desktop widths, including navigation, forms, loading states, dashboard cards and group workflows.
+6. Verify email verification, password reset and group notification delivery against a real test SMTP provider; verify logo rendering in representative email clients.
+7. Verify production HTTPS, allowed hosts, proxy trust, shared cache and cache-table setup.
+8. Review the findings in docs/PRODUCT_AUDIT.md; distinguish intentional manual workflows from missing product capabilities.
+9. Complete browser/device QA, real SMTP delivery verification, and production infrastructure checks listed in the product audit.
+10. Resolve any merge-blocking findings, update the audit/work log, and only then request final PR review/merge.
+
+## Suggested local verification commands
+
+```bash
+python manage.py test accounts.tests.DashboardGroupAttentionBadgeTests
+python manage.py test accounts.tests
+python manage.py test groups.tests
+python manage.py check
+python manage.py makemigrations --check --dry-run
+python manage.py test
+git diff --check
+git status
+```
+
+If the project uses a different test runner or settings module locally, use the repository's configured equivalent and record the exact command/output.
+
+---
+
+**Current status:** Implementation/documentation update pushed to the working branch. Dashboard attention badge is implemented in source with regression tests added, but the new tests and latest full suite still require local execution. PR #2 remains a draft and should not be merged until the outstanding verification and audit items above are complete.
+
+
+## 11. Final branch close-out — 4 December 2026
+
+### Dashboard attention list
+- Added a dedicated **Groups needing attention** section to the dashboard.
+- The section lists each group where the signed-in user owns the group and there are pending member requests, or where the user has unread group notifications.
+- Each group card displays separate counts for pending requests and unread updates and links directly to that group's workspace.
+- The query includes groups outside the four recent groups displayed in the normal dashboard list.
+- Added three regression tests for per-group pending request counts, unread notification inclusion, and exclusion of groups with no outstanding actions. The two existing notification-isolation tests remain in the same test class.
+- The group list is based on outstanding pending requests and unread notifications; it is not yet a comprehensive workflow-task engine for every possible owner/member action.
+
+### Migration alignment
+- Added groups/migrations/0029_alter_ajoround_record_source.py to record the AjoCircle display-label change for AjoRound.record_source.
+- The migration changes the field choices metadata label from the earlier Digital Ajo wording to AjoCircle wording; it does not change stored choice values.
+- The migration was applied locally and is committed to this branch.
+
+### Commits delivered in the final branch sequence
+- 1110a00 — fix(groups): align AjoRound record source migration
+- 27208f8 — feat(dashboard): list groups needing attention
+- 6c06841 — feat(dashboard): show actionable group attention list
+- 2ffc478 — test(dashboard): cover group attention list
+
+### Final reported local verification at 2ffc478
+| Command | Result |
+|---|---|
+| python manage.py test accounts.tests.DashboardGroupAttentionBadgeTests | 5/5 passed |
+| python manage.py test accounts.tests | 39/39 passed |
+| python manage.py check | No issues |
+| python manage.py makemigrations --check --dry-run | No changes detected |
+| git diff --check | Clean |
+| python manage.py test | **522/522 passed** in 108.188 seconds |
+| git status --short | Empty / clean working tree |
+| git log -1 --oneline | 2ffc478 test(dashboard): cover group attention list |
+
+The full suite is a local developer-reported run, not a substitute for CI or production validation. The PR remains open and draft at the time of this documentation update.
+
+
+## 12. Gmail SMTP alignment and scheduled contribution reminders — 4 December 2026
+
+### Email configuration and deliverability
+- Added Gmail SMTP-specific configuration validation in `config/settings.py`.
+- When `EMAIL_HOST=smtp.gmail.com`, the application now requires an authenticated `EMAIL_HOST_USER` and `EMAIL_HOST_PASSWORD`, and checks that the parsed `DEFAULT_FROM_EMAIL` address matches the authenticated Gmail account.
+- Added `SERVER_EMAIL=DEFAULT_FROM_EMAIL`.
+- Updated `.env.example` with Gmail/Google Workspace SMTP settings: `smtp.gmail.com`, port 587, STARTTLS, authenticated Gmail address, Google App Password and matching branded From address.
+- The example explicitly warns not to use a normal Google password and not to commit credentials.
+- Existing HTML and plain-text notification email templates remain in use. The application cannot control Gmail spam classification or guarantee inbox placement.
+- A consumer `@gmail.com` address is not a domain the application owner can configure DNS for. SPF/DKIM/DMARC changes require a domain the owner controls; if a custom domain is later used with Workspace, publish the exact DNS records supplied by Google.
+
+### Contribution reminder rules
+- Added `ContributionReminder` records with a database uniqueness constraint on round, participant and reminder stage. This prevents duplicate reminder notifications if the scheduled command runs more than once.
+- Added the `contribution_reminder` notification type.
+- Added `groups/reminders.py` to calculate and create reminders for active, platform-managed rounds with contributions open and a scheduled date.
+- All active cycle participants with approved group membership are considered; the round's payout recipient is not treated as the only person expected to contribute.
+- A participant is skipped once their pending plus verified submissions reach the cycle's per-member contribution amount. Rejected submissions do not count.
+- Daily cycles receive one reminder on the scheduled date.
+- Weekly, biweekly and monthly cycles receive reminders two days before the scheduled date, on the scheduled date, and once three days afterwards.
+- Historical rounds, inactive cycles, closed contribution rounds, inactive participants and participants with sufficient submitted contributions are excluded.
+- The command is `python manage.py send_contribution_reminders`; it uses Django's local date in `Africa/Lagos`.
+- Production must schedule this command daily at 8:00 PM Africa/Lagos. The application repository contains the command but does not itself provision a server scheduler.
+- Manual date override is supported with `--date YYYY-MM-DD` for repeatable tests and controlled operational checks.
+
+### Added verification coverage
+- Added `groups/test_reminders.py` for daily and non-daily reminder date calculation, missing dates, reminder creation, repeat-run idempotency, overdue reminders, historical-round exclusion and inactive-cycle exclusion.
+- Added migration `0030_contribution_reminders.py` for the new reminder model, uniqueness/index constraints and notification type.
+- **Verification pending:** these new tests, migration checks, full suite, Gmail SMTP authentication and actual production scheduler execution must be run before merge. No test pass is claimed by this worklog entry yet.
+
+### Operational setup
+For Gmail SMTP, configure deployment secrets using the same Gmail address for `EMAIL_HOST_USER` and the email address inside `DEFAULT_FROM_EMAIL`. Generate a Google App Password after enabling 2-Step Verification. Never store the App Password in Git.
+
+Schedule the command once per day at 20:00 in the `Africa/Lagos` timezone. On Linux cron, use a host configured to that timezone or set the cron environment explicitly, and invoke the project's virtual-environment Python from the project directory. On Windows, use Task Scheduler with a daily 8:00 PM trigger and the project virtual-environment Python as the program, with `manage.py send_contribution_reminders` as its arguments.
+
+
+## 13. Email verification enforcement and delivery diagnostics — 4 December 2026
+
+### Account access
+- Public registration now clearly tells users that email verification is required before sign-in.
+- Login rejects valid credentials for an account whose email is not verified and does not establish an authenticated session.
+- A fresh verification message is attempted on an unverified login, with a per-user 60-second resend throttle.
+- If SMTP delivery fails, the user sees an explicit delivery-failure message and the throttle is cleared so a retry is possible.
+- Already verified users continue through the normal login flow.
+- Added login-page rendering for verification and delivery status messages.
+- Added regression tests for unverified-login rejection, resend attempt and failed-delivery rejection.
+
+### Email delivery notes
+- Verification email sending now returns a success/failure result and logs the exception with the account ID; it does not silently report success to the login flow.
+- Group notification email delivery still intentionally does not roll back in-app notifications when SMTP is unavailable. Delivery failures are logged. A persistent email outbox/retry worker is not included in this branch and remains a follow-up reliability improvement.
+- Development defaults to Django's console email backend. To receive actual messages locally, configure the .env file with the Gmail SMTP values below. Production must use SMTP and a public HTTPS SITE_URL.
+
+### Local Gmail configuration
+Set these values in the local, untracked .env file (do not commit the App Password):
+```dotenv
+EMAIL_BACKEND=django.core.mail.backends.smtp.EmailBackend
+EMAIL_HOST=smtp.gmail.com
+EMAIL_PORT=587
+EMAIL_HOST_USER=your-full-gmail-address@gmail.com
+EMAIL_HOST_PASSWORD=your-16-character-google-app-password
+EMAIL_USE_TLS=True
+EMAIL_USE_SSL=False
+EMAIL_TIMEOUT=20
+DEFAULT_FROM_EMAIL=AjoCircle <your-full-gmail-address@gmail.com>
+SITE_URL=http://127.0.0.1:8000
+```
+Use the same Gmail address in EMAIL_HOST_USER and DEFAULT_FROM_EMAIL; use a Google App Password, not the normal Gmail password. SITE_URL must be the public HTTPS application URL in production so verification links work outside the developer's machine.
+
+### Verification status
+- Source changes and regression tests have been committed to the feature branch.
+- Not yet locally verified: focused account/reminder tests, full suite, migration checks, live Gmail SMTP delivery, reminder scheduler execution and browser QA. Do not merge until the local checks below are completed and SMTP has been tested with a real recipient.
+
+
+## 14. Final verification and branch close-out — 4 December 2026
+
+This section supersedes the earlier "verification pending" statements in sections 12 and 13 for the local automated checks and the Gmail sign-in verification-email test.
+
+### Developer-reported local verification at `f129032ec2ed1d84045738850dda9bca82c8138c`
+
+| Command / check | Result |
+|---|---|
+| `git pull --ff-only origin feature/contribution-workflow-hardening` | Fast-forwarded local branch from `4cc060d` to `f129032` |
+| `python manage.py makemigrations --check --dry-run` | Passed — no changes detected |
+| `python manage.py test groups.test_reminders` | **9/9 passed** |
+| `python manage.py test` | **533/533 passed** in 246.588 seconds |
+| `python manage.py check` | Passed — no issues |
+| `git diff --check` | Clean |
+| `git status` | Clean working tree; branch up to date with origin |
+| Gmail sign-in verification email | Developer confirmed the email arrived in the test inbox |
+
+The full-suite run includes the contribution-reminder tests. The migration-choice label mismatch and the reminder test's incorrect frequency enum reference were corrected in commits `f129032` and `7abead5` respectively.
+
+### What the live email test proves—and does not prove
+
+- The user confirmed receipt of a sign-in email through the configured Gmail SMTP path.
+- This verifies the tested sign-in verification-email path for that account and environment.
+- It does not independently prove delivery of every notification template, reminder email, password-reset email, or delivery to all recipient providers.
+- SMTP acceptance and one successful inbox receipt do not guarantee inbox placement for all recipients. Group notification email failures are logged; a persistent email outbox/retry worker is not part of this branch.
+
+### Operational checks intentionally left for deployment / real users
+
+- Configure the production scheduler to run `python manage.py send_contribution_reminders` daily at 8:00 PM `Africa/Lagos`, then verify an actual scheduled run and its logs.
+- Confirm reminder delivery with real active groups, participants, outstanding contributions and verified recipient addresses. The automated tests cover date selection and idempotency; they cannot replace live user activity.
+- Complete browser/device QA and production infrastructure checks listed in `docs/PRODUCT_AUDIT.md`, especially persistent private media storage, HTTPS/proxy/cache/static configuration, backups/restore, and privacy/terms/support disclosures.
+- No CI workflow run was returned for the audited head commit by the GitHub Actions pull-request-run lookup. Treat CI as not independently verified; the 533-test result above is the developer's local run.
+
+### Final branch disposition
+
+The feature branch is clean locally, has no migration drift, and passes the reported full Django suite. The PR is mergeable against `master` and has no base-branch commits to catch up at the time of final audit. The remaining items above are production/release-readiness work and should be tracked separately rather than misrepresented as completed by this branch.

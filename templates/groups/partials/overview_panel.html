@@ -518,13 +518,13 @@
 
     </div>
 </section>
-{% if is_owner %}
+{% if is_owner and can_delete_group %}
     <section class="workspace-section border border-danger">
         <div class="app-card  p-3 p-md-4">
             <span class="section-eyebrow text-danger">GROUP MANAGEMENT</span>
             <h3 class="h5 fw-bold">Delete group</h3>
             <p class="text-muted">
-                You can delete this group only if it has no active cycle or protected records.
+                This group has no started cycle, rounds or historical import records, so it can be deleted.
             </p>
 
             <button type="button"

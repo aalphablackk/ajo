@@ -14,6 +14,7 @@ from .forms import (
     ContributionSubmissionForm,
     ContributionRejectionForm,
     PayoutRecordForm,
+    PayoutDisputeResolutionForm,
     ExistingAjoParticipantsForm,
     HistoricalImportSetupForm,
     HistoricalPayoutForm,
@@ -64,12 +65,17 @@ from .services import (
     record_payout,
     confirm_payout,
     dispute_payout,
+    resolve_payout_dispute,
 )
 from django.db.models import Count, Q, Sum, Max, Exists, OuterRef
 import random
+import logging
 from django.core.exceptions import ValidationError
 from .services import activate_new_cycle, update_group_payment_details, create_group_notification,notify_cycle_participants, submit_contribution
 from django.http import JsonResponse, Http404, FileResponse
+from .reports import build_group_report
+
+logger = logging.getLogger(__name__)
 
 
 @login_required
@@ -242,6 +248,28 @@ def my_groups(request):
                     ],
                 )
             ),
+            can_delete_group=(
+                ~Exists(
+                    AjoCycle.objects.filter(
+                        group_id=OuterRef("group_id"),
+                        status__in=[
+                            AjoCycle.Status.ACTIVE,
+                            AjoCycle.Status.PAUSED,
+                            AjoCycle.Status.COMPLETED,
+                        ],
+                    )
+                )
+                & ~Exists(
+                    AjoRound.objects.filter(
+                        cycle__group_id=OuterRef("group_id"),
+                    )
+                )
+                & ~Exists(
+                    HistoricalImportBatch.objects.filter(
+                        cycle__group_id=OuterRef("group_id"),
+                    )
+                )
+            ),
         )
         .order_by(
             "-unread_notification_count",
@@ -367,6 +395,26 @@ def group_workspace(request, group_id):
     if active_tab not in allowed_tabs:
         active_tab = "overview"
 
+    # Opening the Contributions tab means the user has seen the current
+    # contribution activity for this group. Clear only contribution-related
+    # notifications for this recipient and group; leave all other alerts alone.
+    if active_tab == "contributions":
+        contribution_notification_types = [
+            GroupNotification.NotificationType.CONTRIBUTION_SUBMITTED,
+            GroupNotification.NotificationType.CONTRIBUTION_VERIFIED,
+            GroupNotification.NotificationType.CONTRIBUTION_REJECTED,
+            GroupNotification.NotificationType.PAYMENT_DETAILS_UPDATED,
+        ]
+        GroupNotification.objects.filter(
+            group=group,
+            recipient=request.user,
+            is_read=False,
+            notification_type__in=contribution_notification_types,
+        ).update(
+            is_read=True,
+            read_at=timezone.now(),
+        )
+
     unread_group_notifications = GroupNotification.objects.filter(
         group=group, recipient=request.user, is_read=False,
     )
@@ -382,9 +430,16 @@ def group_workspace(request, group_id):
     }
     cycle_attention_types.discard(GroupNotification.NotificationType.ROUND_ACTIVATED)
     cycle_attention_count = sum(1 for item in unread_types if item in cycle_attention_types)
+    payout_attention_types = {
+        GroupNotification.NotificationType.ROUND_ACTIVATED,
+        GroupNotification.NotificationType.PAYOUT_RECORDED,
+        GroupNotification.NotificationType.PAYOUT_CONFIRMED,
+        GroupNotification.NotificationType.PAYOUT_DISPUTED,
+        GroupNotification.NotificationType.PAYOUT_FAILED,
+        GroupNotification.NotificationType.PAYOUT_REVERSED,
+    }
     payout_attention_count = sum(
-        1 for item in unread_types
-        if item == GroupNotification.NotificationType.ROUND_ACTIVATED
+        1 for item in unread_types if item in payout_attention_types
     )
     contribution_attention_types = {
         GroupNotification.NotificationType.CONTRIBUTION_SUBMITTED,
@@ -650,12 +705,19 @@ def group_workspace(request, group_id):
 
     if active_tab == "payouts":
 
-        payout_rounds = (
-            AjoRound.objects
-            .filter(
-                cycle__group=group,
-                record_source=AjoRound.RecordSource.PLATFORM,
+        payout_rounds = AjoRound.objects.filter(
+            cycle__group=group,
+            record_source=AjoRound.RecordSource.PLATFORM,
+        )
+
+        if not is_owner:
+            payout_rounds = payout_rounds.filter(
+                cycle__participants__membership=membership,
+                cycle__participants__status=CycleParticipant.Status.ACTIVE,
             )
+
+        payout_rounds = (
+            payout_rounds
             .select_related(
                 "cycle",
                 "participant__membership__user",
@@ -934,8 +996,22 @@ def group_workspace(request, group_id):
                 } if payment_details else None
             )
 
+    can_delete_group = (
+        is_owner
+        and not group.cycles.filter(
+            status__in=[
+                AjoCycle.Status.ACTIVE,
+                AjoCycle.Status.PAUSED,
+                AjoCycle.Status.COMPLETED,
+            ]
+        ).exists()
+        and not AjoRound.objects.filter(cycle__group=group).exists()
+        and not HistoricalImportBatch.objects.filter(cycle__group=group).exists()
+    )
+
     context = {
         "group": group,
+        "can_delete_group": can_delete_group,
         "membership": membership,
         "is_owner": is_owner,
         "approved_members": approved_members,
@@ -973,7 +1049,6 @@ def group_workspace(request, group_id):
             not is_owner
             and not group.cycles.filter(
                 status__in=[
-                    AjoCycle.Status.READY,
                     AjoCycle.Status.ACTIVE,
                     AjoCycle.Status.PAUSED,
                 ]
@@ -1031,11 +1106,7 @@ def cycle_overview(request, group_id):
         )
         .order_by("cycle_number")
     )
-    latest_cycle = (
-        group.cycles
-        .order_by("-cycle_number")
-        .first()
-    )
+    latest_cycle = cycles.order_by("-cycle_number").first()
     payment_details = GroupPaymentDetails.objects.filter(group=group).first()
     approved_member_count = group.memberships.filter(
         status=GroupMembership.Status.APPROVED,
@@ -1255,6 +1326,7 @@ def reopen_group(request, group_id):
     return redirect("groups:group_workspace", group_id=group.id)
 
 
+@login_required
 @require_POST
 def delete_group(request, group_id):
     group_url = reverse("groups:group_workspace", args=[group_id])
@@ -1322,15 +1394,11 @@ def delete_group(request, group_id):
         )
         return redirect("groups:my_groups")
 
-    except ProtectedError as exc:
-        print("\n=== GROUP DELETION BLOCKED ===")
-        for obj in exc.protected_objects:
-            print(
-                f"Model: {obj._meta.label} | "
-                f"ID: {obj.pk} | "
-                f"Object: {obj}"
-            )
-        print("=== END ===\n")
+    except ProtectedError:
+        logger.warning(
+            "Group deletion blocked by protected records (group_id=%s)",
+            group_id,
+        )
 
         messages.error(
             request,
@@ -3199,6 +3267,19 @@ def end_cycle_round(request, group_id, cycle_id):
 
 
 @login_required
+def group_financial_report(request, group_id):
+    group = get_object_or_404(AjoGroup, pk=group_id)
+    membership = get_object_or_404(
+        GroupMembership.objects.select_related("group", "user"),
+        group=group,
+        user=request.user,
+        status=GroupMembership.Status.APPROVED,
+    )
+    context = build_group_report(group=group, membership=membership)
+    return render(request, "groups/group_report.html", context)
+
+
+@login_required
 def notification_list(request):
     notifications = (
         GroupNotification.objects
@@ -3254,11 +3335,25 @@ def mark_notification_read(request, notification_id):
         GroupNotification.NotificationType.CONTRIBUTION_SUBMITTED: "contributions",
         GroupNotification.NotificationType.CONTRIBUTION_VERIFIED: "contributions",
         GroupNotification.NotificationType.CONTRIBUTION_REJECTED: "contributions",
+        GroupNotification.NotificationType.PAYOUT_RECORDED: "payouts",
+        GroupNotification.NotificationType.PAYOUT_CONFIRMED: "payouts",
+        GroupNotification.NotificationType.PAYOUT_DISPUTED: "payouts",
+        GroupNotification.NotificationType.PAYOUT_FAILED: "payouts",
+        GroupNotification.NotificationType.PAYOUT_REVERSED: "payouts",
     }
     tab = destination_tabs.get(notification.notification_type, "overview")
     return redirect(
         f"{reverse('groups:group_workspace', args=[notification.group_id])}?tab={tab}"
     )
+
+@login_required
+def notification_status(request):
+    unread_count = GroupNotification.objects.filter(
+        recipient=request.user,
+        is_read=False,
+    ).count()
+    return JsonResponse({"unread_count": unread_count})
+
 
 @login_required
 @require_POST
@@ -3748,6 +3843,50 @@ def confirm_round_payout(request, group_id, payout_id):
 
     return redirect(
         f"{reverse('groups:group_workspace', args=[group_id])}?tab=payouts"
+    )
+
+
+@login_required
+@require_POST
+def resolve_round_payout_dispute(request, group_id, payout_id):
+    group = get_object_or_404(
+        AjoGroup,
+        pk=group_id,
+        owner=request.user,
+    )
+    payout = get_object_or_404(
+        Payout,
+        pk=payout_id,
+        ajo_round__cycle__group=group,
+    )
+    form = PayoutDisputeResolutionForm(request.POST)
+
+    if not form.is_valid():
+        messages.error(
+            request,
+            "Please choose an outcome and provide a clear resolution note.",
+        )
+        return redirect(
+            f"{reverse('groups:group_workspace', args=[group.id])}?tab=payouts"
+        )
+
+    try:
+        resolve_payout_dispute(
+            payout_id=payout.id,
+            actor=request.user,
+            outcome=form.cleaned_data["outcome"],
+            resolution_note=form.cleaned_data["resolution_note"],
+        )
+    except ValidationError as error:
+        messages.error(request, " ".join(error.messages))
+    else:
+        messages.success(
+            request,
+            "The payout dispute has been resolved. You can now record a replacement transfer if required.",
+        )
+
+    return redirect(
+        f"{reverse('groups:group_workspace', args=[group.id])}?tab=payouts"
     )
 
 

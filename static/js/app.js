@@ -27,6 +27,124 @@ window.showAppModal = function (title, message, variant = "info") {
 };
 
 document.addEventListener("DOMContentLoaded", () => {
+    // Prevent accidental duplicate POSTs. Keep the clicked submit control
+    // disabled and show progress until the browser receives the response.
+    // Forms that manage their own AJAX state opt out and handle it locally.
+    document.querySelectorAll('form[method="post" i]:not([data-no-loading])').forEach((form) => {
+        if (form.id === "paymentDetailsForm") return;
+
+        form.addEventListener("submit", (event) => {
+            if (form.dataset.submitting === "true") {
+                event.preventDefault();
+                event.stopImmediatePropagation();
+                return;
+            }
+
+            form.dataset.submitting = "true";
+            const submitControls = form.querySelectorAll(
+                'button[type="submit"], input[type="submit"], button:not([type])'
+            );
+
+            submitControls.forEach((control) => {
+                if (control.disabled) return;
+                control.dataset.wasEnabled = "true";
+                control.disabled = true;
+                control.setAttribute("aria-busy", "true");
+
+                if (control.tagName === "BUTTON") {
+                    const label = control.dataset.loadingText || "Processing...";
+                    control.dataset.originalHtml = control.innerHTML;
+                    control.innerHTML = '<span class="app-button-loader" aria-hidden="true"></span><span>' + label + '</span>';
+                } else {
+                    control.dataset.originalValue = control.value;
+                    control.value = control.dataset.loadingText || "Processing...";
+                }
+            });
+        });
+    });
+
+
+    // Optional notification chime. The user enables it explicitly so the
+    // browser can unlock audio playback after a real interaction.
+    const soundToggle = document.getElementById("notificationSoundToggle");
+    const soundStorageKey = "ajoCircleNotificationSoundEnabled";
+    let soundEnabled = false;
+    try {
+        soundEnabled = window.localStorage.getItem(soundStorageKey) === "true";
+    } catch (error) {
+        soundEnabled = false;
+    }
+
+    const updateSoundToggle = () => {
+        if (!soundToggle) return;
+        soundToggle.textContent = soundEnabled
+            ? "Notification sound: On"
+            : "Enable notification sound";
+        soundToggle.setAttribute("aria-pressed", soundEnabled ? "true" : "false");
+    };
+
+    const playNotificationChime = () => {
+        const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+        if (!AudioContextClass) return;
+        try {
+            const audioContext = new AudioContextClass();
+            const now = audioContext.currentTime;
+            [660, 880].forEach((frequency, index) => {
+                const oscillator = audioContext.createOscillator();
+                const gain = audioContext.createGain();
+                oscillator.type = "sine";
+                oscillator.frequency.setValueAtTime(frequency, now + index * 0.14);
+                gain.gain.setValueAtTime(0.0001, now + index * 0.14);
+                gain.gain.exponentialRampToValueAtTime(0.12, now + index * 0.14 + 0.025);
+                gain.gain.exponentialRampToValueAtTime(0.0001, now + index * 0.14 + 0.18);
+                oscillator.connect(gain);
+                gain.connect(audioContext.destination);
+                oscillator.start(now + index * 0.14);
+                oscillator.stop(now + index * 0.14 + 0.2);
+            });
+            window.setTimeout(() => audioContext.close(), 700);
+        } catch (error) {
+            console.warn("Notification sound could not be played:", error);
+        }
+    };
+
+    updateSoundToggle();
+    if (soundToggle) {
+        soundToggle.addEventListener("click", () => {
+            soundEnabled = !soundEnabled;
+            try {
+                window.localStorage.setItem(soundStorageKey, soundEnabled ? "true" : "false");
+            } catch (error) {
+                // Sound preference remains available for this page session.
+            }
+            updateSoundToggle();
+            if (soundEnabled) playNotificationChime();
+        });
+    }
+
+    let previousUnreadCount = Number(document.body.dataset.unreadNotificationCount || 0);
+    const checkForNewNotifications = async () => {
+        try {
+            const statusUrl = document.body.dataset.notificationStatusUrl || "/groups/notifications/status/";
+            const response = await fetch(statusUrl, {
+                headers: { "Accept": "application/json" },
+                credentials: "same-origin",
+            });
+            if (!response.ok) return;
+            const data = await response.json();
+            const currentUnreadCount = Number(data.unread_count || 0);
+            if (soundEnabled && currentUnreadCount > previousUnreadCount) {
+                playNotificationChime();
+            }
+            previousUnreadCount = currentUnreadCount;
+        } catch (error) {
+            // A notification poll failure must never interrupt the page.
+        }
+    };
+
+    if (document.body.dataset.unreadNotificationCount !== undefined) {
+        window.setInterval(checkForNewNotifications, 30000);
+    }
     // Show Django messages in the shared modal instead of inline alert banners.
     const serverMessages = Array.from(
         document.querySelectorAll(".app-server-message")

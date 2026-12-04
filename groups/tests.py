@@ -1,6 +1,6 @@
 from decimal import Decimal
 from unittest.mock import patch
-from django.test import TestCase
+from django.test import TestCase, override_settings
 from django.contrib.auth import get_user_model
 from django.urls import reverse
 from django.utils import timezone
@@ -39,6 +39,7 @@ from .services import (
     advance_round,
     confirm_payout,
     dispute_payout,
+    resolve_payout_dispute,
     record_historical_payout,
     request_historical_record_review,
     submit_historical_record_review,
@@ -49,6 +50,8 @@ from .services import (
 )
 from .scheduling import calculate_payout_dates
 from django.core.exceptions import ValidationError
+from django.core import mail
+from .services import create_group_notification
 from .services import create_historical_import_batch
 from .services import create_historical_rounds
 from .services import create_historical_contribution
@@ -1819,6 +1822,16 @@ class GroupDeletionTests(GroupTestBase):
         response = self.client.get(self.delete_url())
 
         self.assertEqual(response.status_code, 405)
+        self.assertTrue(
+            AjoGroup.objects.filter(pk=self.group.pk).exists()
+        )
+
+    def test_anonymous_user_cannot_delete_group(self):
+        self.client.logout()
+
+        response = self.client.post(self.delete_url())
+
+        self.assertEqual(response.status_code, 302)
         self.assertTrue(
             AjoGroup.objects.filter(pk=self.group.pk).exists()
         )
@@ -3763,6 +3776,18 @@ class NotificationCentreTests(GroupTestBase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.context["unread_count"], 2)
 
+    def test_notification_status_returns_only_current_users_unread_count(self):
+        self.create_notification(self.owner)
+        self.create_notification(self.owner)
+        self.create_notification(self.member)
+
+        response = self.client.get(
+            reverse("groups:notification_status")
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json(), {"unread_count": 2})
+
 class NotificationServiceTests(GroupTestBase):
 
     def test_notify_group_members_notifies_approved_members_only(self):
@@ -3824,6 +3849,77 @@ class NotificationServiceTests(GroupTestBase):
         )
 
         self.assertEqual(notifications, [])
+
+    @override_settings(
+        EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend",
+        DEFAULT_FROM_EMAIL="AjoCircle <no-reply@example.com>",
+    )
+    def test_unverified_recipient_does_not_receive_financial_notification_email(self):
+        with self.captureOnCommitCallbacks(execute=True):
+            create_group_notification(
+                group=self.group,
+                recipient=self.member,
+                actor=self.owner,
+                notification_type=GroupNotification.NotificationType.CONTRIBUTION_SUBMITTED,
+                title="Contribution submitted",
+                message="A contribution is waiting for your review.",
+            )
+
+        self.assertEqual(len(mail.outbox), 0)
+
+    @override_settings(
+        EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend",
+        DEFAULT_FROM_EMAIL="AjoCircle <no-reply@example.com>",
+        SITE_URL="https://ajocircle.example",
+    )
+    def test_single_notification_sends_custom_branded_email_to_recipient(self):
+        self.member.email_verified = True
+        self.member.save(update_fields=["email_verified"])
+        with self.captureOnCommitCallbacks(execute=True):
+            notification = create_group_notification(
+                group=self.group,
+                recipient=self.member,
+                actor=self.owner,
+                notification_type=GroupNotification.NotificationType.CONTRIBUTION_SUBMITTED,
+                title="Contribution submitted",
+                message="A contribution is waiting for your review.",
+            )
+
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertEqual(mail.outbox[0].to, [self.member.email])
+        self.assertEqual(
+            mail.outbox[0].from_email,
+            "AjoCircle <no-reply@example.com>",
+        )
+        self.assertIn("AjoCircle", mail.outbox[0].subject)
+        self.assertIn("A contribution is waiting", mail.outbox[0].body)
+        self.assertIn("https://ajocircle.example/groups/notifications/", mail.outbox[0].body)
+        self.assertIsNotNone(notification.pk)
+
+    @override_settings(
+        EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend",
+        DEFAULT_FROM_EMAIL="AjoCircle <no-reply@example.com>",
+    )
+    def test_group_notifications_email_only_approved_members(self):
+        self.member_membership.status = GroupMembership.Status.APPROVED
+        self.member_membership.save(update_fields=["status"])
+        User.objects.filter(pk__in=[self.owner.pk, self.member.pk]).update(email_verified=True)
+
+        with self.captureOnCommitCallbacks(execute=True):
+            notifications = notify_group_members(
+                group=self.group,
+                actor=self.owner,
+                notification_type=GroupNotification.NotificationType.CYCLE_ACTIVATED,
+                title="Cycle activated",
+                message="Your Ajo cycle is now active.",
+            )
+
+        self.assertEqual(len(notifications), 2)
+        self.assertEqual(len(mail.outbox), 2)
+        self.assertEqual(
+            {message.to[0] for message in mail.outbox},
+            {self.owner.email, self.member.email},
+        )
 
 
 class WorkflowMembershipNotificationTests(GroupTestBase):
@@ -4204,6 +4300,91 @@ class ContributionServiceTests(GroupTestBase):
             payment_reference=reference,
             evidence=evidence,
         )
+
+    def test_member_report_shows_verified_pending_and_outstanding_amounts(self):
+        verified_submission = self.submit(
+            amount="3000.00",
+            reference="REPORT-VERIFIED-001",
+        )
+        verify_contribution_submission(
+            submission_id=verified_submission.id,
+            actor=self.owner,
+        )
+        self.submit(
+            amount="2000.00",
+            reference="REPORT-PENDING-001",
+        )
+        self.client.force_login(self.member)
+
+        response = self.client.get(
+            reverse("groups:group_report", args=[self.group.id])
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context["report_role"], "member")
+        self.assertEqual(response.context["verified_contribution_total"], Decimal("3000.00"))
+        self.assertEqual(response.context["pending_contribution_total"], Decimal("2000.00"))
+        self.assertEqual(response.context["outstanding_contribution_total"], Decimal("5000.00"))
+
+    def test_owner_report_shows_group_wide_expected_and_received_totals(self):
+        verified_submission = self.submit(
+            amount="3000.00",
+            reference="OWNER-REPORT-VERIFIED-001",
+        )
+        verify_contribution_submission(
+            submission_id=verified_submission.id,
+            actor=self.owner,
+        )
+        self.submit(
+            amount="2000.00",
+            reference="OWNER-REPORT-PENDING-001",
+        )
+        self.client.force_login(self.owner)
+
+        response = self.client.get(
+            reverse("groups:group_report", args=[self.group.id])
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context["report_role"], "owner")
+        self.assertEqual(response.context["expected_open_contribution_total"], Decimal("20000.00"))
+        self.assertEqual(response.context["verified_contribution_total"], Decimal("3000.00"))
+        self.assertEqual(response.context["pending_contribution_total"], Decimal("2000.00"))
+        self.assertEqual(response.context["outstanding_contribution_total"], Decimal("15000.00"))
+
+    def test_member_report_includes_completed_rounds_still_open_for_contributions(self):
+        AjoRound.objects.create(
+            cycle=self.cycle,
+            round_number=2,
+            participant=self.owner_participant,
+            status=AjoRound.Status.COMPLETED,
+            contributions_open=True,
+        )
+        self.client.force_login(self.member)
+
+        response = self.client.get(
+            reverse("groups:group_report", args=[self.group.id])
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(
+            response.context["expected_open_contribution_total"],
+            Decimal("20000.00"),
+        )
+        self.assertEqual(
+            response.context["outstanding_contribution_total"],
+            Decimal("20000.00"),
+        )
+        self.assertEqual(len(response.context["open_round_rows"]), 2)
+
+    def test_unrelated_user_cannot_open_group_report(self):
+        self.client.force_login(self.other_user)
+
+        response = self.client.get(
+            reverse("groups:group_report", args=[self.group.id])
+        )
+
+        self.assertEqual(response.status_code, 404)
     def test_valid_pdf_evidence_passes_form_validation(self):
         evidence = SimpleUploadedFile(
             "receipt.pdf",
@@ -4970,6 +5151,80 @@ class PayoutFundingServiceTests(ContributionServiceTests):
             ).exists()
         )
 
+    def test_member_cycle_overview_does_not_expose_unjoined_latest_cycle(self):
+        other_membership = GroupMembership.objects.create(
+            group=self.group,
+            user=self.other_user,
+            role=GroupMembership.Role.MEMBER,
+            status=GroupMembership.Status.APPROVED,
+        )
+        other_cycle = AjoCycle.objects.create(
+            group=self.group,
+            cycle_number=2,
+            contribution_amount=Decimal("10000.00"),
+            frequency=AjoGroup.Frequency.MONTHLY,
+            payout_method=AjoGroup.PayoutMethod.MANUAL,
+            status=AjoCycle.Status.ACTIVE,
+        )
+        CycleParticipant.objects.create(
+            cycle=other_cycle,
+            membership=other_membership,
+            status=CycleParticipant.Status.ACTIVE,
+            payout_position=1,
+        )
+        self.client.force_login(self.member)
+
+        response = self.client.get(
+            reverse("groups:cycle_overview", args=[self.group.id])
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context["latest_cycle"].id, self.cycle.id)
+        visible_cycle_ids = {cycle.id for cycle in response.context["cycles"]}
+        self.assertNotIn(other_cycle.id, visible_cycle_ids)
+
+    def test_member_payout_tab_does_not_expose_unrelated_cycles(self):
+        other_membership = GroupMembership.objects.create(
+            group=self.group,
+            user=self.other_user,
+            role=GroupMembership.Role.MEMBER,
+            status=GroupMembership.Status.APPROVED,
+        )
+        other_cycle = AjoCycle.objects.create(
+            group=self.group,
+            cycle_number=2,
+            contribution_amount=Decimal("10000.00"),
+            frequency=AjoGroup.Frequency.MONTHLY,
+            payout_method=AjoGroup.PayoutMethod.MANUAL,
+            status=AjoCycle.Status.ACTIVE,
+        )
+        other_participant = CycleParticipant.objects.create(
+            cycle=other_cycle,
+            membership=other_membership,
+            status=CycleParticipant.Status.ACTIVE,
+            payout_position=1,
+        )
+        other_round = AjoRound.objects.create(
+            cycle=other_cycle,
+            round_number=1,
+            participant=other_participant,
+            status=AjoRound.Status.ACTIVE,
+        )
+        self.client.force_login(self.member)
+
+        response = self.client.get(
+            reverse("groups:group_workspace", args=[self.group.id]),
+            {"tab": "payouts"},
+        )
+
+        self.assertEqual(response.status_code, 200)
+        visible_round_ids = {
+            item["round"].id
+            for item in response.context["payout_summaries"]
+        }
+        self.assertIn(self.ajo_round.id, visible_round_ids)
+        self.assertNotIn(other_round.id, visible_round_ids)
+
     def test_owner_can_record_full_payout_after_all_contributions_are_verified(self):
         owner_submission = submit_contribution(
             round_id=self.ajo_round.id,
@@ -5090,6 +5345,87 @@ class PayoutFundingServiceTests(ContributionServiceTests):
             payout_date=timezone.localdate(),
         )
 
+    def test_payout_transfer_reference_cannot_be_reused_after_dispute(self):
+        first_payout = self.create_fully_funded_payout()
+
+        dispute_payout(
+            payout_id=first_payout.id,
+            actor=self.member,
+            reason="The transfer has not reflected in my account.",
+        )
+        resolve_payout_dispute(
+            payout_id=first_payout.id,
+            actor=self.owner,
+            outcome=Payout.Status.FAILED,
+            resolution_note="The bank confirmed that the transfer failed.",
+        )
+
+        with self.assertRaises(ValidationError):
+            record_payout(
+                round_id=self.ajo_round.id,
+                actor=self.owner,
+                amount=Decimal("20000.00"),
+                transfer_reference=first_payout.transfer_reference,
+                payout_date=timezone.localdate(),
+            )
+
+    def test_disputed_payout_must_be_resolved_before_replacement(self):
+        first_payout = self.create_fully_funded_payout()
+        dispute_payout(
+            payout_id=first_payout.id,
+            actor=self.member,
+            reason="The transfer has not reflected in my account.",
+        )
+
+        with self.assertRaises(ValidationError):
+            record_payout(
+                round_id=self.ajo_round.id,
+                actor=self.owner,
+                amount=Decimal("20000.00"),
+                transfer_reference="PAYOUT-REPLACEMENT-BEFORE-RESOLUTION",
+                payout_date=timezone.localdate(),
+            )
+
+    def test_only_owner_can_resolve_payout_dispute(self):
+        payout = self.create_fully_funded_payout()
+        dispute_payout(
+            payout_id=payout.id,
+            actor=self.member,
+            reason="The transfer has not reflected in my account.",
+        )
+
+        with self.assertRaises(ValidationError):
+            resolve_payout_dispute(
+                payout_id=payout.id,
+                actor=self.member,
+                outcome=Payout.Status.FAILED,
+                resolution_note="This should not be permitted.",
+            )
+
+    def test_owner_can_mark_disputed_transfer_as_failed(self):
+        payout = self.create_fully_funded_payout()
+        dispute_payout(
+            payout_id=payout.id,
+            actor=self.member,
+            reason="The transfer has not reflected in my account.",
+        )
+
+        resolved = resolve_payout_dispute(
+            payout_id=payout.id,
+            actor=self.owner,
+            outcome=Payout.Status.FAILED,
+            resolution_note="The bank confirmed that the transfer failed.",
+        )
+
+        self.assertEqual(resolved.status, Payout.Status.FAILED)
+        self.assertIsNotNone(resolved.resolved_at)
+        self.assertTrue(
+            PayoutReviewEvent.objects.filter(
+                payout=payout,
+                action=PayoutReviewEvent.Action.FAILED,
+            ).exists()
+        )
+
     def test_owner_can_record_replacement_after_payout_is_disputed(self):
         first_payout = self.create_fully_funded_payout()
 
@@ -5097,6 +5433,12 @@ class PayoutFundingServiceTests(ContributionServiceTests):
             payout_id=first_payout.id,
             actor=self.member,
             reason="The transfer has not reflected in my account.",
+        )
+        resolve_payout_dispute(
+            payout_id=first_payout.id,
+            actor=self.owner,
+            outcome=Payout.Status.FAILED,
+            resolution_note="The bank confirmed that the transfer failed.",
         )
 
         replacement = record_payout(
@@ -5117,7 +5459,11 @@ class PayoutFundingServiceTests(ContributionServiceTests):
 
         self.assertEqual(
             first_payout.status,
-            Payout.Status.DISPUTED,
+            Payout.Status.FAILED,
+        )
+        self.assertEqual(
+            first_payout.resolution_note,
+            "The bank confirmed that the transfer failed.",
         )
 
         self.assertEqual(
@@ -5138,6 +5484,12 @@ class PayoutFundingServiceTests(ContributionServiceTests):
             payout_id=first_payout.id,
             actor=self.member,
             reason=dispute_reason,
+        )
+        resolve_payout_dispute(
+            payout_id=first_payout.id,
+            actor=self.owner,
+            outcome=Payout.Status.REVERSED,
+            resolution_note="The bank reversed the original transfer.",
         )
 
         original_reference = first_payout.transfer_reference
@@ -5163,7 +5515,7 @@ class PayoutFundingServiceTests(ContributionServiceTests):
 
         self.assertEqual(
             first_payout.status,
-            Payout.Status.DISPUTED,
+            Payout.Status.REVERSED,
         )
 
         self.assertTrue(
@@ -5172,6 +5524,13 @@ class PayoutFundingServiceTests(ContributionServiceTests):
                 action=PayoutReviewEvent.Action.DISPUTED,
                 performed_by=self.member,
                 reason=dispute_reason,
+            ).exists()
+        )
+        self.assertTrue(
+            PayoutReviewEvent.objects.filter(
+                payout=first_payout,
+                action=PayoutReviewEvent.Action.REVERSED,
+                performed_by=self.owner,
             ).exists()
         )
 
@@ -5936,6 +6295,47 @@ class PayoutEndpointTests(GroupTestBase):
             Payout.Status.AWAITING_CONFIRMATION,
         )
 
+    def test_owner_can_resolve_disputed_payout_through_endpoint(self):
+        self.client.force_login(self.member)
+        self.client.post(
+            self.payout_url("dispute_round_payout"),
+            {"reason": "The transfer has not reflected in my account."},
+        )
+        self.client.force_login(self.owner)
+
+        response = self.client.post(
+            self.payout_url("resolve_round_payout_dispute"),
+            {
+                "outcome": Payout.Status.FAILED,
+                "resolution_note": "The bank confirmed that the transfer failed.",
+            },
+        )
+
+        self.assertEqual(response.status_code, 302)
+        self.payout.refresh_from_db()
+        self.assertEqual(self.payout.status, Payout.Status.FAILED)
+        self.assertIsNotNone(self.payout.resolved_at)
+
+    def test_non_owner_cannot_resolve_disputed_payout_through_endpoint(self):
+        self.client.force_login(self.member)
+        self.client.post(
+            self.payout_url("dispute_round_payout"),
+            {"reason": "The transfer has not reflected in my account."},
+        )
+        self.client.force_login(self.other_user)
+
+        response = self.client.post(
+            self.payout_url("resolve_round_payout_dispute"),
+            {
+                "outcome": Payout.Status.REVERSED,
+                "resolution_note": "This user must not resolve it.",
+            },
+        )
+
+        self.assertEqual(response.status_code, 404)
+        self.payout.refresh_from_db()
+        self.assertEqual(self.payout.status, Payout.Status.DISPUTED)
+
     def test_confirm_endpoint_requires_post(self):
         self.client.force_login(self.member)
 
@@ -6508,6 +6908,68 @@ class MyGroupsAttentionAndNotificationTests(GroupTestBase):
             reverse("groups:leave_group", args=[self.group.id]),
         )
 
+    def test_owner_sees_delete_action_for_unstarted_group_without_rounds(self):
+        self.client.force_login(self.owner)
+
+        response = self.client.get(reverse("groups:my_groups"))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Delete group")
+        self.assertContains(
+            response,
+            reverse("groups:delete_group", args=[self.group.id]),
+        )
+
+    def test_owner_does_not_see_delete_action_when_cycle_is_active(self):
+        self.cycle.status = AjoCycle.Status.ACTIVE
+        self.cycle.save(update_fields=["status"])
+        self.client.force_login(self.owner)
+
+        response = self.client.get(reverse("groups:my_groups"))
+
+        self.assertNotContains(response, "Delete group")
+
+    def test_owner_does_not_see_delete_action_when_rounds_exist(self):
+        participant = CycleParticipant.objects.get(
+            cycle=self.cycle,
+            membership=self.owner_membership,
+        )
+        AjoRound.objects.create(
+            cycle=self.cycle,
+            round_number=1,
+            participant=participant,
+            status=AjoRound.Status.UPCOMING,
+        )
+        self.client.force_login(self.owner)
+
+        response = self.client.get(reverse("groups:my_groups"))
+
+        self.assertNotContains(response, "Delete group")
+
+    def test_workspace_hides_delete_action_when_cycle_is_active(self):
+        self.cycle.status = AjoCycle.Status.ACTIVE
+        self.cycle.save(update_fields=["status"])
+        self.client.force_login(self.owner)
+
+        response = self.client.get(
+            reverse("groups:group_workspace", args=[self.group.id]),
+            {"tab": "overview"},
+        )
+
+        self.assertFalse(response.context["can_delete_group"])
+        self.assertNotContains(response, "Delete group")
+
+    def test_workspace_shows_delete_action_for_unstarted_group(self):
+        self.client.force_login(self.owner)
+
+        response = self.client.get(
+            reverse("groups:group_workspace", args=[self.group.id]),
+            {"tab": "overview"},
+        )
+
+        self.assertTrue(response.context["can_delete_group"])
+        self.assertContains(response, "Delete group")
+
     def test_leave_action_is_available_before_cycle_activation(self):
         self.cycle.status = AjoCycle.Status.READY
         self.cycle.save(update_fields=["status"])
@@ -6516,6 +6978,19 @@ class MyGroupsAttentionAndNotificationTests(GroupTestBase):
         response = self.client.get(reverse("groups:my_groups"))
 
         self.assertContains(response, "Leave group")
+
+    def test_workspace_leave_eligibility_matches_my_groups_before_activation(self):
+        self.cycle.status = AjoCycle.Status.READY
+        self.cycle.save(update_fields=["status"])
+        self.client.force_login(self.member)
+
+        response = self.client.get(
+            reverse("groups:group_workspace", args=[self.group.id]),
+            {"tab": "overview"},
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(response.context["can_leave_group"])
 
     def test_leave_action_is_not_offered_when_cycle_is_active(self):
         self.cycle.status = AjoCycle.Status.ACTIVE
@@ -6529,6 +7004,54 @@ class MyGroupsAttentionAndNotificationTests(GroupTestBase):
             response,
             "Leaving is unavailable while a cycle is active or paused.",
         )
+
+    def test_opening_contributions_tab_marks_only_group_contribution_alerts_read(self):
+        contribution_alert = GroupNotification.objects.create(
+            group=self.group,
+            recipient=self.owner,
+            notification_type=GroupNotification.NotificationType.CONTRIBUTION_SUBMITTED,
+            title="New contribution",
+            message="A member submitted a contribution.",
+        )
+        unrelated_alert = GroupNotification.objects.create(
+            group=self.group,
+            recipient=self.owner,
+            notification_type=GroupNotification.NotificationType.CYCLE_ACTIVATED,
+            title="Cycle activated",
+            message="The cycle is now active.",
+        )
+        other_group = AjoGroup.objects.create(
+            owner=self.owner,
+            name="Another Group",
+            contribution_amount=Decimal("5000.00"),
+            frequency=AjoGroup.Frequency.MONTHLY,
+            max_members=5,
+            payout_method=AjoGroup.PayoutMethod.MANUAL,
+            status=AjoGroup.Status.OPEN,
+        )
+        other_group_alert = GroupNotification.objects.create(
+            group=other_group,
+            recipient=self.owner,
+            notification_type=GroupNotification.NotificationType.CONTRIBUTION_SUBMITTED,
+            title="Another contribution",
+            message="A contribution was submitted elsewhere.",
+        )
+        self.client.force_login(self.owner)
+
+        response = self.client.get(
+            reverse("groups:group_workspace", args=[self.group.id]),
+            {"tab": "contributions"},
+        )
+
+        self.assertEqual(response.status_code, 200)
+        contribution_alert.refresh_from_db()
+        unrelated_alert.refresh_from_db()
+        other_group_alert.refresh_from_db()
+        self.assertTrue(contribution_alert.is_read)
+        self.assertIsNotNone(contribution_alert.read_at)
+        self.assertFalse(unrelated_alert.is_read)
+        self.assertFalse(other_group_alert.is_read)
+
 
     def test_notification_redirects_to_relevant_workspace_tab(self):
         notification = GroupNotification.objects.create(
@@ -6551,6 +7074,52 @@ class MyGroupsAttentionAndNotificationTests(GroupTestBase):
         self.assertRedirects(response, expected)
         notification.refresh_from_db()
         self.assertTrue(notification.is_read)
+
+    def test_payout_notifications_open_the_payout_tab(self):
+        notification = GroupNotification.objects.create(
+            group=self.group,
+            recipient=self.member,
+            notification_type=GroupNotification.NotificationType.PAYOUT_RECORDED,
+            title="Payout recorded",
+            message="The owner recorded your payout.",
+        )
+        self.client.force_login(self.member)
+
+        response = self.client.post(
+            reverse("groups:mark_notification_read", args=[notification.id])
+        )
+
+        self.assertRedirects(
+            response,
+            f"{reverse('groups:group_workspace', args=[self.group.id])}?tab=payouts",
+        )
+        notification.refresh_from_db()
+        self.assertTrue(notification.is_read)
+
+    def test_failed_and_reversed_payout_notifications_open_payout_tab(self):
+        for notification_type in [
+            GroupNotification.NotificationType.PAYOUT_FAILED,
+            GroupNotification.NotificationType.PAYOUT_REVERSED,
+        ]:
+            notification = GroupNotification.objects.create(
+                group=self.group,
+                recipient=self.member,
+                notification_type=notification_type,
+                title="Payout status updated",
+                message="The payout status has been updated.",
+            )
+            self.client.force_login(self.member)
+
+            response = self.client.post(
+                reverse("groups:mark_notification_read", args=[notification.id])
+            )
+
+            self.assertRedirects(
+                response,
+                f"{reverse('groups:group_workspace', args=[self.group.id])}?tab=payouts",
+            )
+            notification.refresh_from_db()
+            self.assertTrue(notification.is_read)
 
     def test_rejected_membership_notification_returns_to_my_groups(self):
         notification = GroupNotification.objects.create(

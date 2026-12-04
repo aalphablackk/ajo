@@ -1,7 +1,7 @@
 
 {% extends "public_base.html" %}
-{% load crispy_forms_tags %}
-{% block title %}Sign in | Digital Ajo{% endblock %}
+{% load crispy_forms_tags static %}
+{% block title %}Sign in | AjoCircle{% endblock %}
 
 {% block content %}
 
@@ -37,12 +37,26 @@
 
             <div class="auth-card">
 
+                {% if messages %}
+                    <div class="mb-3" aria-live="polite">
+                        {% for message in messages %}
+                            <div class="alert alert-{{ message.tags|default:'info' }} mb-2" role="alert">{{ message }}</div>
+                        {% endfor %}
+                    </div>
+                {% endif %}
+
                 <div class="auth-card-heading">
-                    <div class="auth-icon">A</div>
+                    <div class="auth-icon"><img src="/static/images/ajocircle-logo.svg" alt="AjoCircle logo"></div>
 
                     <h2>Sign in to your account</h2>
 
                     <p>Enter your account details to continue.</p>
+                </div>
+
+                <div class="text-end mb-2">
+                    <a href="{% url 'accounts:password_reset' %}" class="small">
+                        Forgot your password?
+                    </a>
                 </div>
 
                 <form method="POST" novalidate>

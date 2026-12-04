@@ -10,8 +10,10 @@ For the full list of settings and their values, see
 https://docs.djangoproject.com/en/6.1/ref/settings/
 """
 import sys
+from email.utils import parseaddr
 from pathlib import Path
 from decouple import config, Csv
+from django.core.exceptions import ImproperlyConfigured
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -39,10 +41,78 @@ if ENVIRONMENT == "development":
     pass
 
 elif ENVIRONMENT == "production":
-    # Production security configuration
-    SECURE_SSL_REDIRECT = True
+    # Production security configuration. HSTS subdomains/preload stay opt-in
+    # until every relevant hostname is confirmed to use HTTPS.
+    SECURE_SSL_REDIRECT = config("SECURE_SSL_REDIRECT", default=True, cast=bool)
     SESSION_COOKIE_SECURE = True
     CSRF_COOKIE_SECURE = True
+    SESSION_COOKIE_HTTPONLY = True
+    SESSION_COOKIE_SAMESITE = "Lax"
+    CSRF_COOKIE_SAMESITE = "Lax"
+    SECURE_HSTS_SECONDS = config("SECURE_HSTS_SECONDS", default=31536000, cast=int)
+    SECURE_HSTS_INCLUDE_SUBDOMAINS = config(
+        "SECURE_HSTS_INCLUDE_SUBDOMAINS", default=False, cast=bool
+    )
+    SECURE_HSTS_PRELOAD = config("SECURE_HSTS_PRELOAD", default=False, cast=bool)
+    SECURE_REFERRER_POLICY = "same-origin"
+    SECURE_CONTENT_TYPE_NOSNIFF = True
+    X_FRAME_OPTIONS = "DENY"
+
+if ENVIRONMENT == "production":
+    if DEBUG:
+        raise ImproperlyConfigured("DEBUG must be False when ENVIRONMENT is production.")
+    if not ALLOWED_HOSTS or "*" in ALLOWED_HOSTS:
+        raise ImproperlyConfigured(
+            "Set explicit production hostnames in ALLOWED_HOSTS; wildcards are not allowed."
+        )
+    if ALLOWED_HOSTS == ["localhost", "127.0.0.1"]:
+        raise ImproperlyConfigured(
+            "Set ALLOWED_HOSTS to the real production hostnames before deployment."
+        )
+
+if config("TRUST_PROXY_SSL_HEADER", default=False, cast=bool):
+    # Enable only when the deployment proxy strips and sets this header itself.
+    SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+
+CSRF_TRUSTED_ORIGINS = config(
+    "CSRF_TRUSTED_ORIGINS",
+    default="",
+    cast=Csv(),
+)
+
+AUTH_RATE_LIMIT_MAX_ATTEMPTS = config(
+    "AUTH_RATE_LIMIT_MAX_ATTEMPTS",
+    default=10,
+    cast=int,
+)
+AUTH_RATE_LIMIT_WINDOW_SECONDS = config(
+    "AUTH_RATE_LIMIT_WINDOW_SECONDS",
+    default=900,
+    cast=int,
+)
+PASSWORD_RESET_RATE_LIMIT_MAX_ATTEMPTS = config(
+    "PASSWORD_RESET_RATE_LIMIT_MAX_ATTEMPTS",
+    default=5,
+    cast=int,
+)
+PASSWORD_RESET_RATE_LIMIT_WINDOW_SECONDS = config(
+    "PASSWORD_RESET_RATE_LIMIT_WINDOW_SECONDS",
+    default=3600,
+    cast=int,
+)
+
+if ENVIRONMENT == "production":
+    CACHE_BACKEND = config("CACHE_BACKEND", default="database")
+    if CACHE_BACKEND != "database":
+        raise ImproperlyConfigured(
+            "Production must use the shared database cache for authentication throttling."
+        )
+    CACHES = {
+        "default": {
+            "BACKEND": "django.core.cache.backends.db.DatabaseCache",
+            "LOCATION": "django_cache",
+        }
+    }
 
 
 
@@ -181,12 +251,20 @@ MEDIA_ROOT = BASE_DIR / 'media'
 
 PRIVATE_MEDIA_ROOT = BASE_DIR / "private_media"
 
+# Use regular static storage during Django tests because tests do not
+# normally run collectstatic or generate the production manifest.
+STATICFILES_BACKEND = (
+    'django.contrib.staticfiles.storage.StaticFilesStorage'
+    if 'test' in sys.argv
+    else 'whitenoise.storage.CompressedManifestStaticFilesStorage'
+)
+
 STORAGES = {
     'default': {
         'BACKEND': 'django.core.files.storage.FileSystemStorage',
     },
     'staticfiles': {
-        'BACKEND': 'whitenoise.storage.CompressedManifestStaticFilesStorage',
+        'BACKEND': STATICFILES_BACKEND,
     },
 }
 # Email
@@ -198,7 +276,53 @@ STORAGES = {
 #     },
 # }
 
-EMAIL_BACKEND = 'django.core.mail.backends.console.EmailBackend'
+EMAIL_BACKEND = config(
+    "EMAIL_BACKEND",
+    default=(
+        "django.core.mail.backends.smtp.EmailBackend"
+        if ENVIRONMENT == "production"
+        else "django.core.mail.backends.console.EmailBackend"
+    ),
+)
+EMAIL_HOST = config("EMAIL_HOST", default="")
+EMAIL_PORT = config("EMAIL_PORT", default=587, cast=int)
+EMAIL_HOST_USER = config("EMAIL_HOST_USER", default="")
+EMAIL_HOST_PASSWORD = config("EMAIL_HOST_PASSWORD", default="")
+EMAIL_USE_TLS = config("EMAIL_USE_TLS", default=True, cast=bool)
+EMAIL_USE_SSL = config("EMAIL_USE_SSL", default=False, cast=bool)
+EMAIL_TIMEOUT = config("EMAIL_TIMEOUT", default=20, cast=int)
+DEFAULT_FROM_EMAIL = config(
+    "DEFAULT_FROM_EMAIL",
+    default="AjoCircle <noreply@localhost>",
+)
+SITE_URL = config("SITE_URL", default="http://localhost:8000")
+
+if EMAIL_USE_TLS and EMAIL_USE_SSL:
+    raise ImproperlyConfigured("EMAIL_USE_TLS and EMAIL_USE_SSL cannot both be enabled.")
+
+# Gmail SMTP requires an authenticated Google account and an App Password
+# when 2-Step Verification is enabled. The visible From address must match
+# the authenticated Gmail account to avoid sender-identity misalignment.
+if EMAIL_HOST.lower() == "smtp.gmail.com":
+    if not EMAIL_HOST_USER or not EMAIL_HOST_PASSWORD:
+        raise ImproperlyConfigured(
+            "Gmail SMTP requires EMAIL_HOST_USER and an App Password in EMAIL_HOST_PASSWORD."
+        )
+    sender_address = parseaddr(DEFAULT_FROM_EMAIL)[1].lower()
+    if sender_address != EMAIL_HOST_USER.strip().lower():
+        raise ImproperlyConfigured(
+            "For Gmail SMTP, DEFAULT_FROM_EMAIL must use the authenticated EMAIL_HOST_USER address."
+        )
+
+SERVER_EMAIL = DEFAULT_FROM_EMAIL
+
+if ENVIRONMENT == "production":
+    if EMAIL_BACKEND.endswith("smtp.EmailBackend") and not EMAIL_HOST:
+        raise ImproperlyConfigured("EMAIL_HOST is required for production SMTP delivery.")
+    if "localhost" in DEFAULT_FROM_EMAIL.lower():
+        raise ImproperlyConfigured("Set DEFAULT_FROM_EMAIL to your verified production sender address.")
+    if not SITE_URL.startswith("https://"):
+        raise ImproperlyConfigured("SITE_URL must use HTTPS in production.")
 
 AUTH_USER_MODEL = 'accounts.User'
 
