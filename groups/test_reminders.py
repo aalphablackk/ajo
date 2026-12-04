@@ -1,4 +1,5 @@
 from datetime import date, timedelta
+from decimal import Decimal
 
 from django.core.management import call_command
 from django.test import TestCase
@@ -7,6 +8,8 @@ from .models import (
     AjoCycle,
     AjoRound,
     ContributionReminder,
+    ContributionSubmission,
+    GroupPaymentDetailsHistory,
     CycleParticipant,
     GroupMembership,
     GroupNotification,
@@ -123,6 +126,40 @@ class ContributionReminderCommandTests(GroupTestBase):
                 reminder_type=ContributionReminder.ReminderType.UPCOMING,
             ).count(),
             2,
+        )
+
+    def test_participant_with_full_pending_submission_is_not_reminded(self):
+        payment_history = GroupPaymentDetailsHistory.objects.create(
+            group=self.group,
+            version=1,
+            new_bank_name="Test Bank",
+            new_account_name="Group Owner",
+            new_account_number="1234567890",
+            changed_by=self.owner,
+            reason="Reminder test fixture",
+        )
+        ContributionSubmission.objects.create(
+            ajo_round=self.ajo_round,
+            participant=self.member_participant,
+            payment_details_history=payment_history,
+            amount=Decimal("10000.00"),
+            payment_reference="REMINDER-PAID-MEMBER",
+            status=ContributionSubmission.Status.PENDING,
+        )
+
+        self.run_reminders(date(2026, 12, 8))
+
+        member_reminder_exists = ContributionReminder.objects.filter(
+            ajo_round=self.ajo_round,
+            participant=self.member_participant,
+            reminder_type=ContributionReminder.ReminderType.UPCOMING,
+        ).exists()
+        self.assertFalse(member_reminder_exists)
+        self.assertEqual(
+            GroupNotification.objects.filter(
+                notification_type=GroupNotification.NotificationType.CONTRIBUTION_REMINDER
+            ).count(),
+            1,
         )
 
     def test_repeated_command_run_does_not_duplicate_reminders(self):
