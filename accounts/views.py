@@ -220,6 +220,11 @@ def profile_edit_view(request):
 
 @login_required
 def dashboard_view(request):
+    attention_filter = Q(
+        group__notifications__recipient=request.user,
+        group__notifications__is_read=False,
+    )
+
     memberships = (
         GroupMembership.objects
         .filter(
@@ -227,6 +232,13 @@ def dashboard_view(request):
             status=GroupMembership.Status.APPROVED,
         )
         .select_related("group")
+        .annotate(
+            unread_notification_count=Count(
+                "group__notifications",
+                filter=attention_filter,
+                distinct=True,
+            ),
+        )
         .order_by("-joined_at")
     )
 
