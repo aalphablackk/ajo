@@ -56,6 +56,7 @@ from .services import create_historical_import_batch
 from .services import create_historical_rounds
 from .services import create_historical_contribution
 from django.http import HttpResponse
+from accounts.models import AjoOwnerAccessRequest
 from django.core.files.uploadedfile import SimpleUploadedFile
 from .forms import ContributionSubmissionForm, PayoutRecordForm
 from django.test.utils import CaptureQueriesContext
@@ -5881,6 +5882,14 @@ class GroupCreationParticipationTests(TestCase):
             email="creator@example.com",
             full_name="Group Creator",
             password="StrongPassword123!",
+        )
+        AjoOwnerAccessRequest.objects.create(
+            user=self.owner,
+            full_name=self.owner.full_name,
+            email=self.owner.email,
+            phone_number="08012345678",
+            reason="Approved owner access for group creation tests.",
+            status=AjoOwnerAccessRequest.Status.APPROVED,
         )
         self.client.force_login(self.owner)
 
