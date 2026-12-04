@@ -95,7 +95,20 @@ The developer ran the following checks locally on 4 December 2026 after pulling 
 
 The full test run also reported no Django system-check issues. These are developer-reported local results; no GitHub Actions run has been recorded for this branch.
 
-## 8. Browser and operational acceptance still required
+## 8. Owner-access email design
+
+The owner-access workflow now uses branded HTML emails with plain-text alternatives for all four messages:
+
+- Applicant request receipt.
+- Platform superuser review notification.
+- Applicant approval decision.
+- Applicant rejection decision, including the review note when one is present.
+
+The templates use the AjoCircle forest-green, navy and warm-gold identity, a responsive table-based layout for email-client compatibility, clear status labels, and action links. The notification service renders both HTML and text versions and sends them as a multipart email. The text versions remain usable when an email client blocks HTML.
+
+Automated tests were added for the multipart content and decision-specific content. These new tests still need to be run locally after pulling this commit.
+
+## 9. Browser and operational acceptance still required
 
 Before opening a merge request, verify these workflows in a local or staging browser using test accounts:
 
@@ -113,14 +126,14 @@ Before opening a merge request, verify these workflows in a local or staging bro
 
 Confirm actual Gmail/Google Workspace delivery for the applicant receipt, admin notification, approval and rejection messages. Check spam folders and links. The automated tests do not prove live provider delivery.
 
-## 9. Scope decisions and deferred work
+## 10. Scope decisions and deferred work
 
 - The dashboard intentionally stays lightweight: it shows group membership and high-level owner information, while contribution reviews, join requests, payout actions, cycle actions and notification details remain inside the relevant group workspace.
 - Dashboard-wide actionable task sections and strict query-count regression budgets are deferred until the most useful owner actions are confirmed. Do not describe these as completed in this branch.
 - A name match against the saved legal name is not bank-account ownership verification. Provider-based account-name enquiry remains future work.
 - No GitHub Actions run has been recorded for this branch. Local test results must not be described as CI results.
 
-## 10. Full-suite compatibility follow-up
+## 11. Full-suite compatibility follow-up
 
 The dashboard intentionally stays lightweight: it shows group membership and high-level owner information, while contribution reviews, join requests, payout actions, and notification details remain inside the relevant group workspace. Tests that expected dashboard-level unread-notification badges and a `groups_needing_attention` collection were stale relative to this approved design and have been replaced with checks that detailed notification content is not exposed on the dashboard.
 
