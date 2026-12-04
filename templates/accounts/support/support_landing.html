@@ -1,19 +1,29 @@
 {% extends "public_base.html" %}
 {% block title %}Help & Support | AjoCircle{% endblock %}
+{% block meta_description %}Get help with your AjoCircle account, savings group, contributions and payouts.{% endblock %}
+{% block extra_css %}
+<style>
+.help-page{background:#f5f8f6;padding:clamp(2.5rem,7vw,5.5rem) 0}.help-wrap{max-width:1050px;margin:auto}.help-hero{background:linear-gradient(125deg,#092d26,#116143);border-radius:26px;padding:clamp(2rem,6vw,4.5rem);color:#fff;position:relative;overflow:hidden}.help-hero:after{content:"";position:absolute;width:340px;height:340px;border:1px solid #ffffff24;border-radius:50%;right:-90px;top:-145px;box-shadow:0 0 0 45px #ffffff0a,0 0 0 90px #ffffff08}.help-eyebrow{font-size:.75rem;letter-spacing:.16em;text-transform:uppercase;font-weight:800;color:#e5c46b}.help-hero h1{font-size:clamp(2.4rem,6vw,4rem);letter-spacing:-.05em;font-weight:800;max-width:650px}.help-hero p{color:#d4e6dc;max-width:570px;font-size:1.08rem}.help-actions{display:flex;gap:.75rem;flex-wrap:wrap}.help-actions .btn{padding:.8rem 1.25rem;border-radius:10px;font-weight:700}.help-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:1rem;margin-top:1.5rem}.help-card{background:#fff;border:1px solid #e4ebe6;border-radius:18px;padding:1.4rem;height:100%}.help-icon{width:42px;height:42px;border-radius:12px;background:#eaf4ee;color:#08784b;display:grid;place-items:center;font-size:1.2rem;margin-bottom:1rem}.help-card h2{font-size:1rem;font-weight:750;color:#173e31}.help-card p{font-size:.92rem;line-height:1.65;color:#64736b;margin:0}.help-foot{color:#75837c;font-size:.86rem;text-align:center;margin-top:2rem}@media(max-width:700px){.help-grid{grid-template-columns:1fr}.help-hero{border-radius:18px}}
+</style>
+{% endblock %}
 {% block content %}
-<section class="py-5">
-  <div class="container" style="max-width: 820px;">
-    <p class="text-uppercase small fw-semibold text-success mb-2">AjoCircle help centre</p>
-    <h1 class="mb-3">How can we help?</h1>
-    <p class="lead text-muted">AjoCircle members can send a support request and follow every response in one place.</p>
-    <div class="bg-white border rounded-3 p-4 mt-4">
-      <h2 class="h5">Contact support</h2>
-      <p class="text-muted">Sign in to create a support ticket, view its status and reply to the support team. If you are new to AjoCircle, create an account first.</p>
-      <div class="d-flex flex-wrap gap-2">
-        <a class="btn btn-brand" href="{% url 'accounts:login' %}">Sign in</a>
-        <a class="btn btn-outline-secondary" href="{% url 'accounts:register' %}">Create account</a>
+<section class="help-page">
+  <div class="container help-wrap">
+    <div class="help-hero">
+      <div class="help-eyebrow mb-3">AjoCircle support centre</div>
+      <h1>We're here to help you keep things moving.</h1>
+      <p class="my-3">Questions about your account, group, contributions or payouts? Send our support team a message and keep the conversation in one place.</p>
+      <div class="help-actions mt-4">
+        <a class="btn btn-light" href="{% url 'accounts:login' %}">Sign in to get support <span aria-hidden="true">→</span></a>
+        <a class="btn btn-outline-light" href="{% url 'accounts:register' %}">Create an account</a>
       </div>
     </div>
+    <div class="help-grid">
+      <article class="help-card"><div class="help-icon">◎</div><h2>Account &amp; access</h2><p>Get help with signing in, your profile, verification or account access.</p></article>
+      <article class="help-card"><div class="help-icon">◷</div><h2>Groups &amp; contributions</h2><p>Ask about joining a group, contribution records, reminders or payout updates.</p></article>
+      <article class="help-card"><div class="help-icon">◇</div><h2>Privacy &amp; safety</h2><p>Raise a privacy request or report a concern about your information or account.</p></article>
+    </div>
+    <p class="help-foot">AjoCircle is operated by <strong>Alphix Solution Limited</strong>.</p>
   </div>
 </section>
 {% endblock %}
