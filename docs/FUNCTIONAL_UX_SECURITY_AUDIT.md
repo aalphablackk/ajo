@@ -106,3 +106,11 @@ The first hero section retains the existing community photograph from `static/im
 ## Known limitation
 
 No source review can establish that the application is "perfect" or guarantee that it has no defects. Completion requires local test execution, browser/device testing and staging/production checks. Items not tested must remain explicitly marked as unverified.
+
+
+## Audit update — API cycle visibility (P0)
+
+- Finding: the internal API cycle list, cycle detail and round list endpoints allowed any approved group member to read cycles and participant/recipient information for cycles they had not joined. The server-rendered group workspace already restricted members to cycles in which they were active participants, so the API had a broader disclosure boundary than the browser UI.
+- Fix: introduced a shared cycle-access lookup. Owners retain group-wide visibility; ordinary members can retrieve only cycles where their membership is approved and their cycle participation is active. The cycle list uses the same filter.
+- Regression coverage: added tests for member list filtering, denial of non-participating cycle detail and round access, and owner access to all group cycles.
+- Verification status: implementation and tests committed; local test execution and CI verification are pending.
