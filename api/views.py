@@ -1,5 +1,5 @@
 from django.core.exceptions import ValidationError as DjangoValidationError
-from django.db.models import Q
+from django.db.models import Prefetch, Q
 from django.shortcuts import get_object_or_404
 from rest_framework import status
 from rest_framework.exceptions import PermissionDenied, ValidationError
@@ -46,10 +46,23 @@ class CurrentUserView(InternalAPIView):
 
 
 def accessible_groups(user):
-    return AjoGroup.objects.filter(
-        Q(owner=user) |
-        Q(memberships__user=user, memberships__status=GroupMembership.Status.APPROVED)
-    ).distinct()
+    requester_membership = GroupMembership.objects.filter(user=user).only(
+        "id", "group_id", "status"
+    )
+    return (
+        AjoGroup.objects.filter(
+            Q(owner=user) |
+            Q(memberships__user=user, memberships__status=GroupMembership.Status.APPROVED)
+        )
+        .distinct()
+        .prefetch_related(
+            Prefetch(
+                "memberships",
+                queryset=requester_membership,
+                to_attr="api_requester_memberships",
+            )
+        )
+    )
 
 
 def require_group_access(group_id, user):
