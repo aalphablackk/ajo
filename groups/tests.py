@@ -3773,6 +3773,18 @@ class NotificationCentreTests(GroupTestBase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.context["unread_count"], 2)
 
+    def test_notification_status_returns_only_current_users_unread_count(self):
+        self.create_notification(self.owner)
+        self.create_notification(self.owner)
+        self.create_notification(self.member)
+
+        response = self.client.get(
+            reverse("groups:notification_status")
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json(), {"unread_count": 2})
+
 class NotificationServiceTests(GroupTestBase):
 
     def test_notify_group_members_notifies_approved_members_only(self):
