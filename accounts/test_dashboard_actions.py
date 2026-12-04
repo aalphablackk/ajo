@@ -143,6 +143,39 @@ class DashboardActionCentreTests(TestCase):
             any(item["key"] == "payout_disputes" for item in self._actions(self.owner))
         )
 
+    def test_later_confirmed_payout_closes_older_dispute_action(self):
+        disputed_attempt = Payout.objects.create(
+            ajo_round=self.ajo_round,
+            amount="40000.00",
+            transfer_reference="ACTION-PAYOUT-DISPUTED-OLD",
+            payout_date="2026-12-01",
+            recorded_by=self.owner,
+            status=Payout.Status.DISPUTED,
+            disputed_at="2026-12-01T15:10:00Z",
+            dispute_reason="Recipient reported not receiving the transfer.",
+        )
+
+        self.assertTrue(
+            any(item["key"] == "payout_disputes" for item in self._actions(self.owner))
+        )
+
+        confirmed_replacement = Payout.objects.create(
+            ajo_round=self.ajo_round,
+            amount="40000.00",
+            transfer_reference="ACTION-PAYOUT-CONFIRMED-NEW",
+            payout_date="2026-12-01",
+            recorded_by=self.owner,
+            status=Payout.Status.CONFIRMED,
+            confirmed_at="2026-12-01T18:33:00Z",
+        )
+
+        self.assertGreater(confirmed_replacement.recorded_at, disputed_attempt.recorded_at)
+        self.assertEqual(disputed_attempt.status, Payout.Status.DISPUTED)
+        self.assertTrue(Payout.objects.filter(pk=disputed_attempt.pk).exists())
+        self.assertFalse(
+            any(item["key"] == "payout_disputes" for item in self._actions(self.owner))
+        )
+
     def test_recipient_sees_only_their_awaiting_confirmation_payout(self):
         payout = Payout.objects.create(
             ajo_round=self.ajo_round,
