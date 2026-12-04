@@ -71,3 +71,13 @@ Implementation details, commits, focused test results, full-suite results and an
 - `b2ff4f2` — use model status choices in participant filters.
 - `13adeb3` — strengthen owner-only action visibility tests.
 - `276c8eb` — record implementation status in this work log.
+
+
+### Follow-up fix — superseded payout disputes
+
+- A payout attempt with status `DISPUTED` remains in the payout history for audit purposes.
+- The Action Centre now suppresses that dispute when a later payout attempt for the same Ajo round has status `CONFIRMED`.
+- The check is scoped to the same round and compares attempt creation timestamps, so an older confirmed payout does not hide a newer dispute.
+- No payout records are deleted or rewritten. No payout service, settlement rule, route, model or migration is changed.
+- Added a regression test proving that a later confirmed replacement removes the dashboard action while the original disputed attempt remains stored as disputed.
+- Local verification is pending; do not treat this change as tested until the user runs the commands below.
