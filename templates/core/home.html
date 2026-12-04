@@ -26,16 +26,33 @@
                 </div>
             </div>
             <div class="col-lg-6">
-                <div class="tour-overview-card">
-                    <div class="tour-overview-top">
-                        <span class="section-eyebrow">YOUR GROUP AT A GLANCE</span>
-                        <span class="tour-status">A simple process</span>
+                <div class="hero-visual tour-hero-visual">
+                    <div class="hero-photo-frame tour-hero-photo-frame">
+                        <img
+                            src="{% static 'images/landing/hero-community.jpg' %}"
+                            alt="Friends coming together to plan and organise their group savings"
+                            fetchpriority="high"
+                            decoding="async"
+                            onerror="this.style.display='none'; this.nextElementSibling.hidden=false;"
+                        >
+                        <div class="hero-photo-placeholder tour-hero-placeholder" hidden>
+                            <div class="hero-photo-placeholder-inner">
+                                <div class="hero-photo-placeholder-icon">A</div>
+                                <strong>Save together, stay organised</strong>
+                                <span>Group setup, contributions and payout records in one place.</span>
+                            </div>
+                        </div>
+                        <div class="hero-photo-overlay"></div>
                     </div>
-                    <div class="tour-progress"><span></span></div>
-                    <div class="tour-overview-step"><span>01</span><div><strong>Set up your group</strong><small>Agree on the amount, frequency and member limit.</small></div></div>
-                    <div class="tour-overview-step"><span>02</span><div><strong>Confirm members and turns</strong><small>Approve members and agree on the payout order.</small></div></div>
-                    <div class="tour-overview-step"><span>03</span><div><strong>Track each round</strong><small>Submit, review and record contributions and payouts.</small></div></div>
-                    <div class="tour-overview-note"><strong>Keep in mind</strong><p>AjoCircle organises records. Members transfer money directly using the group's agreed payment method.</p></div>
+                    <div class="hero-floating-card card-one tour-floating-card">
+                        <span class="hero-floating-icon">01</span>
+                        <span><strong>Plan your group</strong><small>Members, rules and payout turns</small></span>
+                    </div>
+                    <div class="hero-floating-card card-two tour-floating-card">
+                        <span class="hero-floating-icon">✓</span>
+                        <span><strong>Follow each round</strong><small>Clear contribution and payout records</small></span>
+                    </div>
+                    <div class="tour-image-caption"><span class="tour-image-caption-dot"></span> A clearer way to organise Ajo, together</div>
                 </div>
             </div>
         </div>
