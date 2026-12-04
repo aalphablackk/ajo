@@ -316,12 +316,16 @@ class PayoutApiWorkflowTests(ContributionApiWorkflowTests):
         self.assertEqual(confirm.status_code, 200, confirm.data)
         self.assertEqual(Payout.objects.get(pk=payout_id).status, Payout.Status.CONFIRMED)
 
-    def test_non_recipient_cannot_confirm_payout(self):
+    def test_group_owner_cannot_confirm_a_payout_designated_for_a_member(self):
         response = self.record_payout()
         payout_id = response.data["data"]["id"]
-        self.client.force_authenticate(user=self.outsider)
+        self.client.force_authenticate(user=self.owner)
         action = self.client.post(f"{self.payouts_url}{payout_id}/confirm/", {}, format="json")
-        self.assertEqual(action.status_code, 404)
+        self.assertEqual(action.status_code, 400)
+        self.assertEqual(
+            Payout.objects.get(pk=payout_id).status,
+            Payout.Status.AWAITING_CONFIRMATION,
+        )
 
     def test_designated_recipient_can_dispute_and_owner_can_resolve(self):
         response = self.record_payout()
