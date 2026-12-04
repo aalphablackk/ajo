@@ -76,9 +76,30 @@
             <h2>Follow the journey from your first group to the last turn.</h2>
             <p>Here is what happens, who takes action and what you can expect at each stage.</p>
         </div>
-        <div class="tour-guide-intro">
-            <span class="tour-guide-intro-number">START HERE</span>
-            <p><strong>New to AjoCircle?</strong> Start with your account, then create a group or accept an invitation from someone you know. You do not need to be a group owner to use the platform.</p>
+        <div class="tour-start-panel">
+            <div class="tour-start-heading">
+                <span class="tour-guide-intro-number">NEW TO AJOCIRCLE?</span>
+                <h3>There are two ways to get started.</h3>
+                <p>You can organise a group or join one that someone has invited you to. Both start with your AjoCircle account.</p>
+            </div>
+            <div class="tour-start-options">
+                <article class="tour-start-option">
+                    <span class="tour-start-option-icon" aria-hidden="true">01</span>
+                    <div>
+                        <h4>I'm starting a group</h4>
+                        <p>Create your group, set its contribution plan and invite the people you know.</p>
+                        <a href="{% url 'accounts:register' %}">Create an account <span aria-hidden="true">&rarr;</span></a>
+                    </div>
+                </article>
+                <article class="tour-start-option">
+                    <span class="tour-start-option-icon" aria-hidden="true">02</span>
+                    <div>
+                        <h4>I've been invited</h4>
+                        <p>Sign in or create an account with the invited email, then open your invitation to join.</p>
+                        <a href="{% url 'accounts:login' %}">Sign in to continue <span aria-hidden="true">&rarr;</span></a>
+                    </div>
+                </article>
+            </div>
         </div>
         <div class="journey-grid tour-journey-grid">
             <article class="journey-step"><span class="journey-step-number">01</span><span class="tour-step-owner">YOU</span><h3>Create your account</h3><p>Register with your name, email and phone number. Verify your email before signing in.</p></article>
