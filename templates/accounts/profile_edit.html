@@ -32,7 +32,15 @@
             </div>
             <h2>{{ request.user.full_name }}</h2>
             <p>{{ request.user.email }}</p>
-            <span class="status-pill status-success">Your account</span>
+            {% if request.user.email_verified %}
+                <span class="status-pill status-success">Email verified</span>
+            {% else %}
+                <span class="status-pill status-warning">Email not verified</span>
+                <form method="post" action="{% url 'accounts:resend_email_verification' %}" class="mt-2">
+                    {% csrf_token %}
+                    <button type="submit" class="btn btn-outline-brand btn-sm">Resend verification email</button>
+                </form>
+            {% endif %}
             <p class="small text-muted mt-3 mb-0">Your photo can appear beside your name in group member lists.</p>
         </aside>
 
