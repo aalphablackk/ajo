@@ -242,6 +242,28 @@ def my_groups(request):
                     ],
                 )
             ),
+            can_delete_group=(
+                ~Exists(
+                    AjoCycle.objects.filter(
+                        group_id=OuterRef("group_id"),
+                        status__in=[
+                            AjoCycle.Status.ACTIVE,
+                            AjoCycle.Status.PAUSED,
+                            AjoCycle.Status.COMPLETED,
+                        ],
+                    )
+                )
+                & ~Exists(
+                    AjoRound.objects.filter(
+                        cycle__group_id=OuterRef("group_id"),
+                    )
+                )
+                & ~Exists(
+                    HistoricalImportBatch.objects.filter(
+                        cycle__group_id=OuterRef("group_id"),
+                    )
+                )
+            ),
         )
         .order_by(
             "-unread_notification_count",
