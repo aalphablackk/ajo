@@ -178,6 +178,81 @@ class ContributionApiWorkflowTests(ApiTestDataMixin, APITestCase):
         )
         self.assertEqual(denied.status_code, 404)
 
+    def create_private_cycle_for_other_member(self):
+        other_member = self.create_user("other-cycle-member@example.com")
+        other_membership = GroupMembership.objects.create(
+            group=self.group,
+            user=other_member,
+            role=GroupMembership.Role.MEMBER,
+            status=GroupMembership.Status.APPROVED,
+        )
+        other_cycle = AjoCycle.objects.create(
+            group=self.group,
+            cycle_number=2,
+            onboarding_type=AjoCycle.OnboardingType.NEW,
+            contribution_amount=self.group.contribution_amount,
+            frequency=self.group.frequency,
+            payout_method=self.group.payout_method,
+            status=AjoCycle.Status.ACTIVE,
+        )
+        other_participant = CycleParticipant.objects.create(
+            cycle=other_cycle,
+            membership=other_membership,
+            status=CycleParticipant.Status.ACTIVE,
+        )
+        other_round = AjoRound.objects.create(
+            cycle=other_cycle,
+            round_number=1,
+            participant=other_participant,
+            status=AjoRound.Status.ACTIVE,
+        )
+        return other_cycle, other_round
+
+    def test_member_cycle_list_only_includes_cycles_they_join(self):
+        other_cycle, _ = self.create_private_cycle_for_other_member()
+        self.client.force_authenticate(user=self.member)
+        response = self.client.get(f"/api/v1/groups/{self.group.pk}/cycles/")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(
+            [item["id"] for item in response.data["data"]],
+            [self.cycle.pk],
+        )
+        self.assertNotIn(other_cycle.pk, [item["id"] for item in response.data["data"]])
+
+    def test_member_cannot_read_cycle_they_do_not_participate_in(self):
+        other_cycle, _ = self.create_private_cycle_for_other_member()
+        self.client.force_authenticate(user=self.member)
+        response = self.client.get(
+            f"/api/v1/groups/{self.group.pk}/cycles/{other_cycle.pk}/"
+        )
+        self.assertEqual(response.status_code, 404)
+
+    def test_member_cannot_read_rounds_for_cycle_they_do_not_join(self):
+        other_cycle, _ = self.create_private_cycle_for_other_member()
+        self.client.force_authenticate(user=self.member)
+        response = self.client.get(
+            f"/api/v1/groups/{self.group.pk}/cycles/{other_cycle.pk}/rounds/"
+        )
+        self.assertEqual(response.status_code, 404)
+
+    def test_owner_can_read_all_group_cycles_and_rounds(self):
+        other_cycle, other_round = self.create_private_cycle_for_other_member()
+        self.client.force_authenticate(user=self.owner)
+        cycle_response = self.client.get(f"/api/v1/groups/{self.group.pk}/cycles/")
+        self.assertEqual(cycle_response.status_code, 200)
+        self.assertEqual(
+            {item["id"] for item in cycle_response.data["data"]},
+            {self.cycle.pk, other_cycle.pk},
+        )
+        round_response = self.client.get(
+            f"/api/v1/groups/{self.group.pk}/cycles/{other_cycle.pk}/rounds/"
+        )
+        self.assertEqual(round_response.status_code, 200)
+        self.assertEqual(
+            [item["id"] for item in round_response.data["data"]],
+            [other_round.pk],
+        )
+
     def submit_as(self, user, reference):
         self.client.force_authenticate(user=user)
         return self.client.post(self.contributions_url, {
