@@ -5,9 +5,13 @@ read state. The existing views and services remain responsible for authorization
 and all state changes.
 """
 
-from django.db.models import Count, Exists, OuterRef
+from datetime import timedelta
+
+from django.db.models import Count, Exists, OuterRef, Sum
+from django.utils import timezone
 from django.urls import reverse
 
+from groups.reminders import reminder_stage_for_round
 from groups.models import (
     AjoCycle,
     ContributionSubmission,
@@ -44,6 +48,19 @@ def _append_group_actions(
             "group_name": row[group_name_field],
             "url": url_builder(row),
             "priority": priority,
+            "member_name": (
+                row.get("user__full_name")
+                or row.get("user__email")
+                or row.get("participant__membership__user__full_name")
+                or row.get("participant__membership__user__email")
+                or row.get("ajo_round__participant__membership__user__full_name")
+                or row.get("ajo_round__participant__membership__user__email")
+                or ""
+            ),
+            "cycle_number": row.get("ajo_round__cycle__cycle_number"),
+            "round_number": row.get("ajo_round__round_number"),
+            "detail": row.get("detail", ""),
+            "cta": row.get("cta", "Review"),
         })
 
 
@@ -61,7 +78,7 @@ def get_dashboard_actions(user):
             role=GroupMembership.Role.MEMBER,
             status=GroupMembership.Status.PENDING,
         )
-        .values("group_id", "group__name")
+        .values("group_id", "group__name", "pk", "user__full_name", "user__email")
         .annotate(action_count=Count("pk"))
         .order_by("group__name")
     )
@@ -75,7 +92,7 @@ def get_dashboard_actions(user):
         description="People are waiting for your approval to join.",
         url_builder=lambda row: (
             f"{reverse('groups:group_workspace', args=[row['group_id']])}"
-            "?tab=members"
+            f"?tab=members#membership-request-{row['pk']}"
         ),
         priority=10,
     )
@@ -89,6 +106,11 @@ def get_dashboard_actions(user):
         .values(
             "ajo_round__cycle__group_id",
             "ajo_round__cycle__group__name",
+            "pk",
+            "participant__membership__user__full_name",
+            "participant__membership__user__email",
+            "ajo_round__cycle__cycle_number",
+            "ajo_round__round_number",
         )
         .annotate(action_count=Count("pk"))
         .order_by("ajo_round__cycle__group__name")
@@ -103,7 +125,7 @@ def get_dashboard_actions(user):
         description="Review submitted payments before counting them as paid.",
         url_builder=lambda row: (
             f"{reverse('groups:group_workspace', args=[row['ajo_round__cycle__group_id']])}"
-            "?tab=contributions"
+            f"?tab=contributions#contribution-submission-{row['pk']}"
         ),
         priority=20,
     )
@@ -129,9 +151,14 @@ def get_dashboard_actions(user):
         .values(
             "ajo_round__cycle__group_id",
             "ajo_round__cycle__group__name",
+            "pk",
+            "ajo_round__participant__membership__user__full_name",
+            "ajo_round__participant__membership__user__email",
+            "ajo_round__cycle__cycle_number",
+            "ajo_round__round_number",
         )
         .annotate(action_count=Count("pk"))
-        .order_by("ajo_round__cycle__group__name")
+        .order_by("ajo_round__cycle__group__name", "pk")
     )
     _append_group_actions(
         actions,
@@ -143,7 +170,7 @@ def get_dashboard_actions(user):
         description="Resolve disputed transfers before recording a replacement.",
         url_builder=lambda row: (
             f"{reverse('groups:group_workspace', args=[row['ajo_round__cycle__group_id']])}"
-            "?tab=payouts"
+            f"?tab=payouts#payout-attempt-{row['pk']}"
         ),
         priority=30,
     )
@@ -159,6 +186,11 @@ def get_dashboard_actions(user):
         .values(
             "ajo_round__cycle__group_id",
             "ajo_round__cycle__group__name",
+            "pk",
+            "ajo_round__participant__membership__user__full_name",
+            "ajo_round__participant__membership__user__email",
+            "ajo_round__cycle__cycle_number",
+            "ajo_round__round_number",
         )
         .annotate(action_count=Count("pk"))
         .order_by("ajo_round__cycle__group__name")
@@ -173,7 +205,7 @@ def get_dashboard_actions(user):
         description="Confirm receipt or report a problem with the transfer.",
         url_builder=lambda row: (
             f"{reverse('groups:group_workspace', args=[row['ajo_round__cycle__group_id']])}"
-            "?tab=payouts"
+            f"?tab=payouts#payout-attempt-{row['pk']}"
         ),
         priority=40,
     )
@@ -260,6 +292,149 @@ def get_dashboard_actions(user):
         ),
         priority=60,
     )
+
+    # Overdue owner follow-ups use the same three-day overdue threshold as reminders.
+    # Daily cycles intentionally have no overdue reminder stage.
+    today = timezone.localdate()
+    overdue_rounds = (
+        AjoRound.objects
+        .select_related("cycle", "cycle__group")
+        .filter(
+            cycle__group__owner=user,
+            cycle__status=AjoCycle.Status.ACTIVE,
+            status__in=[AjoRound.Status.UPCOMING, AjoRound.Status.ACTIVE],
+            record_source=AjoRound.RecordSource.PLATFORM,
+            contributions_open=True,
+            scheduled_date__isnull=False,
+        )
+    )
+    for ajo_round in overdue_rounds:
+        overdue_threshold = ajo_round.scheduled_date + timedelta(days=3)
+        overdue_stage = reminder_stage_for_round(
+            frequency=ajo_round.cycle.frequency,
+            scheduled_date=ajo_round.scheduled_date,
+            today=overdue_threshold,
+        )
+        if overdue_stage != "overdue" or today < overdue_threshold:
+            continue
+
+        submitted_totals = {
+            row["participant_id"]: row["total"] or 0
+            for row in (
+                ContributionSubmission.objects
+                .filter(
+                    ajo_round=ajo_round,
+                    status__in=[
+                        ContributionSubmission.Status.PENDING,
+                        ContributionSubmission.Status.VERIFIED,
+                    ],
+                )
+                .values("participant_id")
+                .annotate(total=Sum("amount"))
+            )
+        }
+        participants = (
+            CycleParticipant.objects
+            .filter(
+                cycle=ajo_round.cycle,
+                status=CycleParticipant.Status.ACTIVE,
+                membership__status=GroupMembership.Status.APPROVED,
+            )
+            .select_related("membership__user")
+        )
+        for participant in participants:
+            outstanding = max(
+                ajo_round.cycle.contribution_amount
+                - submitted_totals.get(participant.pk, 0),
+                0,
+            )
+            if outstanding <= 0:
+                continue
+            member_name = (
+                participant.membership.user.full_name
+                or participant.membership.user.email
+            )
+            actions.append({
+                "key": "overdue_contributions",
+                "label": "Overdue contributions",
+                "description": (
+                    f"{member_name} still owes ₦{outstanding:,.2f} for "
+                    f"Cycle {ajo_round.cycle.cycle_number}, "
+                    f"Round {ajo_round.round_number}."
+                ),
+                "count": 1,
+                "group_id": ajo_round.cycle.group_id,
+                "group_name": ajo_round.cycle.group.name,
+                "member_name": member_name,
+                "cycle_number": ajo_round.cycle.cycle_number,
+                "round_number": ajo_round.round_number,
+                "detail": f"Outstanding: ₦{outstanding:,.2f}",
+                "cta": "Follow up",
+                "url": (
+                    f"{reverse('groups:group_workspace', args=[ajo_round.cycle.group_id])}"
+                    f"?tab=contributions#overdue-participant-{participant.pk}"
+                ),
+                "priority": 25,
+            })
+
+    # Preview the existing advance_round() preconditions without changing state.
+    active_cycles = (
+        AjoCycle.objects
+        .filter(group__owner=user, status=AjoCycle.Status.ACTIVE)
+        .select_related("group")
+    )
+    for cycle in active_cycles:
+        current_round = (
+            cycle.rounds
+            .filter(
+                status=AjoRound.Status.ACTIVE,
+                record_source=AjoRound.RecordSource.PLATFORM,
+            )
+            .order_by("round_number")
+            .first()
+        )
+        if not current_round:
+            continue
+        next_round = (
+            cycle.rounds
+            .filter(
+                round_number__gt=current_round.round_number,
+                status=AjoRound.Status.UPCOMING,
+                record_source=AjoRound.RecordSource.PLATFORM,
+            )
+            .order_by("round_number")
+            .first()
+        )
+        if next_round and next_round.scheduled_date and next_round.scheduled_date > today:
+            continue
+        recipient = (
+            current_round.participant.membership.user.full_name
+            or current_round.participant.membership.user.email
+        )
+        actions.append({
+            "key": "round_progression",
+            "label": "Round ready to advance",
+            "description": (
+                f"Cycle {cycle.cycle_number}, Round {current_round.round_number} "
+                f"for {recipient} is eligible for progression."
+            ),
+            "count": 1,
+            "group_id": cycle.group_id,
+            "group_name": cycle.group.name,
+            "member_name": recipient,
+            "cycle_number": cycle.cycle_number,
+            "round_number": current_round.round_number,
+            "detail": (
+                f"Next: Round {next_round.round_number}"
+                if next_round else "Final scheduled round"
+            ),
+            "cta": "View cycle",
+            "url": (
+                f"{reverse('groups:group_workspace', args=[cycle.group_id])}"
+                f"?tab=cycles#cycle-{cycle.pk}"
+            ),
+            "priority": 70,
+        })
 
     return sorted(
         actions,
