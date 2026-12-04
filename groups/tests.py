@@ -6713,6 +6713,27 @@ class MyGroupsAttentionAndNotificationTests(GroupTestBase):
         notification.refresh_from_db()
         self.assertTrue(notification.is_read)
 
+    def test_payout_notifications_open_the_payout_tab(self):
+        notification = GroupNotification.objects.create(
+            group=self.group,
+            recipient=self.member,
+            notification_type=GroupNotification.NotificationType.PAYOUT_RECORDED,
+            title="Payout recorded",
+            message="The owner recorded your payout.",
+        )
+        self.client.force_login(self.member)
+
+        response = self.client.post(
+            reverse("groups:mark_notification_read", args=[notification.id])
+        )
+
+        self.assertRedirects(
+            response,
+            f"{reverse('groups:group_workspace', args=[self.group.id])}?tab=payouts",
+        )
+        notification.refresh_from_db()
+        self.assertTrue(notification.is_read)
+
     def test_rejected_membership_notification_returns_to_my_groups(self):
         notification = GroupNotification.objects.create(
             group=self.group,
