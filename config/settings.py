@@ -159,6 +159,7 @@ TEMPLATES = [
                 'django.contrib.auth.context_processors.auth',
                 'django.contrib.messages.context_processors.messages',
                 "groups.context_processors.ajo_notifications",
+                "accounts.context_processors.ajo_owner_access",
             ],
         },
     },

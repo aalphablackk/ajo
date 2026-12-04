@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light"></head>
+<body style="margin:0;padding:28px 12px;background:#f3f6f4;font-family:Arial,Helvetica,sans-serif;color:#172b25;">
+  <table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="max-width:620px;margin:0 auto;background:#fff;border:1px solid #e1e9e4;border-radius:16px;overflow:hidden;">
+    <tr><td style="padding:28px 32px;background:#123d31;color:#fff;">
+      <img src="{{ logo_url }}" width="46" height="46" alt="AjoCircle" style="display:block;width:46px;height:46px;object-fit:contain;border:0;margin:0 0 12px;">
+      <div style="font-size:24px;font-weight:800;">AjoCircle</div><div style="font-size:11px;letter-spacing:1.4px;margin-top:6px;color:#e7c46b;">SAVE TOGETHER. GROW TOGETHER.</div>
+    </td></tr>
+    <tr><td style="padding:34px 32px;">
+      {% if is_approved %}
+        <div style="display:inline-block;padding:7px 11px;border-radius:20px;background:#e8f4ec;color:#176b4b;font-size:11px;font-weight:700;letter-spacing:.5px;">REQUEST APPROVED</div>
+        <h1 style="margin:18px 0 12px;font-size:25px;line-height:1.25;color:#123d31;">You're approved, {{ owner_request.full_name }}.</h1>
+        <p style="margin:0 0 18px;font-size:15px;line-height:1.75;color:#4e6259;">Your request to become an AjoCircle Owner has been approved. You can now create and manage your Ajo groups.</p>
+        <div style="margin:22px 0;padding:17px 18px;border:1px solid #dcebe0;border-radius:12px;background:#f4f8f5;">
+          <div style="font-size:14px;font-weight:700;color:#123d31;">You're ready to get started</div>
+          <p style="margin:7px 0 0;font-size:13px;line-height:1.7;color:#4e6259;">Keep your group information and payment details accurate, and make sure members can clearly understand your contribution rules.</p>
+        </div>
+        <a href="{{ dashboard_url }}" style="display:inline-block;padding:13px 22px;border-radius:9px;background:#176b4b;color:#fff;text-decoration:none;font-size:14px;font-weight:700;">Go to my dashboard</a>
+      {% else %}
+        <div style="display:inline-block;padding:7px 11px;border-radius:20px;background:#fff6df;color:#805c0a;font-size:11px;font-weight:700;letter-spacing:.5px;">REQUEST UPDATE</div>
+        <h1 style="margin:18px 0 12px;font-size:25px;line-height:1.25;color:#123d31;">An update on your request</h1>
+        <p style="margin:0 0 18px;font-size:15px;line-height:1.75;color:#4e6259;">Thank you for your interest in becoming an AjoCircle Owner. After reviewing your request, we are unable to approve it at this time.</p>
+        {% if owner_request.admin_note %}
+          <div style="margin:22px 0;padding:17px 18px;border:1px solid #eee5ce;border-radius:12px;background:#fffbf1;">
+            <div style="font-size:12px;font-weight:700;color:#805c0a;text-transform:uppercase;letter-spacing:.6px;">Review note</div>
+            <p style="margin:8px 0 0;font-size:14px;line-height:1.7;color:#4e6259;white-space:pre-line;">{{ owner_request.admin_note }}</p>
+          </div>
+        {% endif %}
+        <p style="margin:0 0 22px;font-size:14px;line-height:1.7;color:#4e6259;">You may review the information you submitted and send a new request from your dashboard if you have additional information. If you need clarification, please contact AjoCircle support.</p>
+        <a href="{{ dashboard_url }}" style="display:inline-block;padding:13px 22px;border-radius:9px;background:#176b4b;color:#fff;text-decoration:none;font-size:14px;font-weight:700;">Return to my dashboard</a>
+      {% endif %}
+    </td></tr>
+    <tr><td style="padding:18px 32px;border-top:1px solid #edf1ee;font-size:12px;line-height:1.7;color:#718078;">AjoCircle · Community savings, made clearer.<br>This is an automated account update. Please do not reply to this email.</td></tr>
+  </table>
+</body>
+</html>

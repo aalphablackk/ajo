@@ -56,6 +56,7 @@ from .services import create_historical_import_batch
 from .services import create_historical_rounds
 from .services import create_historical_contribution
 from django.http import HttpResponse
+from accounts.models import AjoOwnerAccessRequest
 from django.core.files.uploadedfile import SimpleUploadedFile
 from .forms import ContributionSubmissionForm, PayoutRecordForm
 from django.test.utils import CaptureQueriesContext
@@ -3570,6 +3571,34 @@ class GroupPaymentDetailsServiceTests(GroupTestBase):
             ).exists()
         )
 
+    def test_account_name_must_match_group_owner_full_name(self):
+        invalid_details = {
+            **self.valid_details,
+            "account_name": "Someone Else",
+        }
+
+        with self.assertRaises(ValidationError):
+            update_group_payment_details(
+                group_id=self.group.id,
+                actor=self.owner,
+                **invalid_details,
+            )
+
+        self.assertFalse(
+            GroupPaymentDetails.objects.filter(group=self.group).exists()
+        )
+
+    def test_account_name_match_is_case_and_spacing_insensitive(self):
+        details = update_group_payment_details(
+            group_id=self.group.id,
+            actor=self.owner,
+            **{
+                **self.valid_details,
+                "account_name": "  group   owner ",
+            },
+        )
+        self.assertEqual(details.account_name, "group owner")
+
     def test_non_owner_cannot_change_payment_details(self):
         with self.assertRaises(ValidationError):
             update_group_payment_details(
@@ -3593,7 +3622,7 @@ class GroupPaymentDetailsServiceTests(GroupTestBase):
 
         updated_details = {
             "bank_name": "GTBank",
-            "account_name": "Updated Group Owner",
+            "account_name": "Group Owner",
             "account_number": "9876543210",
             "reason": "The group changed its contribution account",
         }
@@ -4273,7 +4302,7 @@ class ContributionServiceTests(GroupTestBase):
             group_id=self.group.id,
             actor=self.owner,
             bank_name="Test Bank",
-            account_name="Test Ajo Group",
+            account_name=self.owner.full_name,
             account_number="1234567890",
             reason="Initial payment account setup",
         )
@@ -5015,7 +5044,7 @@ class ContributionServiceTests(GroupTestBase):
             group_id=foreign_group.id,
             actor=self.other_user,
             bank_name="Foreign Test Bank",
-            account_name="Other Ajo Group",
+            account_name=self.other_user.full_name,
             account_number="9876543210",
             reason="Initial payment account setup",
         )
@@ -5853,6 +5882,14 @@ class GroupCreationParticipationTests(TestCase):
             email="creator@example.com",
             full_name="Group Creator",
             password="StrongPassword123!",
+        )
+        AjoOwnerAccessRequest.objects.create(
+            user=self.owner,
+            full_name=self.owner.full_name,
+            email=self.owner.email,
+            phone_number="08012345678",
+            reason="Approved owner access for group creation tests.",
+            status=AjoOwnerAccessRequest.Status.APPROVED,
         )
         self.client.force_login(self.owner)
 

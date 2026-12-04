@@ -11,6 +11,7 @@ urlpatterns = [
     path("login/", views.login_view, name="login"),
     path("logout/", views.logout_view, name="logout"),
     path("dashboard/", views.dashboard_view, name="dashboard"),
+    path("owner-access/request/", views.owner_access_request_view, name="owner_access_request"),
     path("profile/edit/", views.profile_edit_view, name="profile_edit"),
     path("verify-email/<uidb64>/<token>/", views.verify_email, name="verify_email"),
     path("email-verification/resend/", views.resend_email_verification, name="resend_email_verification"),

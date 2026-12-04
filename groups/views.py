@@ -1,4 +1,5 @@
 from django.shortcuts import render, redirect, get_object_or_404
+from accounts.models import AjoOwnerAccessRequest
 from django.contrib.auth.decorators import login_required
 from django.contrib import messages
 from django.db import transaction
@@ -150,6 +151,19 @@ def leave_group(request, group_id):
 
 @login_required
 def create_group(request):
+    has_owner_access = (
+        request.user.is_superuser
+        or AjoOwnerAccessRequest.objects.filter(
+            user=request.user,
+            status=AjoOwnerAccessRequest.Status.APPROVED,
+        ).exists()
+    )
+    if not has_owner_access:
+        messages.info(
+            request,
+            "You need approved owner access before you can create an Ajo group.",
+        )
+        return redirect("accounts:owner_access_request")
 
     if request.method == "POST":
         form = AjoGroupCreationForm(request.POST)

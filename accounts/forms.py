@@ -3,7 +3,22 @@ from django import forms
 from django.contrib.auth.forms import ReadOnlyPasswordHashField
 from django.contrib.auth.password_validation import validate_password
 
-from .models import User, normalize_phone_number
+from .models import AjoOwnerAccessRequest, User, normalize_phone_number
+
+
+def clean_legal_full_name(value):
+    """Require a real-looking first and last name; preserve culturally valid punctuation."""
+    value = " ".join((value or "").split())
+    parts = value.split(" ")
+    if len(parts) < 2 or any(
+        not any(character.isalpha() for character in part)
+        or any(not (character.isalpha() or character in {"'", "’", "-", "."}) for character in part)
+        for part in parts
+    ):
+        raise forms.ValidationError(
+            "Enter your correct full name as it appears on your bank account, including at least your first and last name."
+        )
+    return value
 
 
 # Admin user creation form
@@ -20,6 +35,9 @@ class UserCreationForm(forms.ModelForm):
     class Meta:
         model = User
         fields = ("email", "full_name", "phone_number")
+
+    def clean_full_name(self):
+        return clean_legal_full_name(self.cleaned_data.get("full_name"))
 
     def clean_phone_number(self):
         phone_number = self.cleaned_data.get("phone_number")
@@ -84,6 +102,12 @@ class UserChangeForm(forms.ModelForm):
 
 # Public registration form
 class RegistrationForm(forms.ModelForm):
+    full_name = forms.CharField(
+        label="Full legal name",
+        max_length=150,
+        help_text="Enter your correct first and last name as shown on your bank account.",
+    )
+
     phone_number = forms.CharField(
         label="Phone number",
         required=True,
@@ -108,6 +132,9 @@ class RegistrationForm(forms.ModelForm):
     class Meta:
         model = User
         fields = ("email", "full_name", "phone_number")
+
+    def clean_full_name(self):
+        return clean_legal_full_name(self.cleaned_data.get("full_name"))
 
     def clean_phone_number(self):
         phone_number = self.cleaned_data.get("phone_number")
@@ -191,6 +218,9 @@ class ProfileEditForm(forms.ModelForm):
             }),
         }
 
+    def clean_full_name(self):
+        return clean_legal_full_name(self.cleaned_data.get("full_name"))
+
     def clean_phone_number(self):
         value = self.cleaned_data.get("phone_number")
         try:
@@ -209,4 +239,38 @@ class ProfileEditForm(forms.ModelForm):
         if picture and picture.size > 5 * 1024 * 1024:
             raise forms.ValidationError("Choose an image smaller than 5 MB.")
         return picture
+
+
+class AjoOwnerAccessRequestForm(forms.ModelForm):
+    class Meta:
+        model = AjoOwnerAccessRequest
+        fields = ("full_name", "email", "phone_number", "reason", "experience")
+        widgets = {
+            "reason": forms.Textarea(attrs={"rows": 4}),
+            "experience": forms.Textarea(attrs={"rows": 3}),
+        }
+        help_texts = {
+            "reason": "Tell us why you want to create and manage an Ajo group.",
+            "experience": "Optional. Tell us about any group or savings experience.",
+        }
+
+    def __init__(self, *args, user=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.user = user
+        for field in self.fields.values():
+            field.widget.attrs.setdefault("class", "form-control")
+        if user and not self.is_bound:
+            self.fields["full_name"].initial = user.full_name
+            self.fields["email"].initial = user.email
+            self.fields["phone_number"].initial = user.phone_number or ""
+
+    def clean_email(self):
+        return self.cleaned_data["email"].strip().lower()
+
+    def clean_phone_number(self):
+        phone_number = self.cleaned_data["phone_number"]
+        try:
+            return normalize_phone_number(phone_number)
+        except ValueError as exc:
+            raise forms.ValidationError(str(exc))
 

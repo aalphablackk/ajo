@@ -1,7 +1,7 @@
 
 {% extends "base.html" %}
 
-{% block title %}My Groups | Digital Ajo{% endblock %}
+{% block title %}My Groups | AjoCircle{% endblock %}
 
 {% block content %}
 
@@ -12,13 +12,19 @@
             <span class="section-eyebrow">YOUR AJO SPACE</span>
             <h1 class="page-title">My Groups</h1>
             <p class="page-description">
-                See and manage all your Ajo groups here.
+                See the groups you belong to and open one to view its activity.
             </p>
         </div>
 
-        <a href="{% url 'groups:create_group' %}" class="btn btn-brand">
-            <span aria-hidden="true">+</span> Create a group
-        </a>
+        {% if has_ajo_owner_access %}
+            <a href="{% url 'groups:create_group' %}" class="btn btn-brand">
+                <span aria-hidden="true">+</span> Create a group
+            </a>
+        {% else %}
+            <a href="{% url 'accounts:owner_access_request' %}" class="btn btn-outline-brand">
+                Become an Ajo Owner
+            </a>
+        {% endif %}
     </div>
 
     <div class="group-directory-toolbar">
@@ -242,13 +248,18 @@
 
             <div class="group-directory-empty">
                 <div class="group-empty-icon">+</div>
-                <h2>Your Ajo space starts here</h2>
-                <p>
-                    Create a group or join one using an invitation link.
-                </p>
-                <a href="{% url 'groups:create_group' %}" class="btn btn-brand">
-                    Create your first group
-                </a>
+                <h2>You have not joined a group yet</h2>
+                {% if has_ajo_owner_access %}
+                    <p>Create a group or ask a group owner for an invitation link.</p>
+                    <a href="{% url 'groups:create_group' %}" class="btn btn-brand">
+                        Create a group
+                    </a>
+                {% else %}
+                    <p>Ask a group owner for an invitation link. You can also request permission to create your own group.</p>
+                    <a href="{% url 'accounts:owner_access_request' %}" class="btn btn-brand">
+                        Become an Ajo Owner
+                    </a>
+                {% endif %}
             </div>
 
         {% endfor %}
