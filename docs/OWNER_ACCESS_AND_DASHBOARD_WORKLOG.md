@@ -64,7 +64,12 @@
 - `accounts/admin.py`
 - `accounts/migrations/0003_ajo_owner_access_request.py`
 - `accounts/test_owner_access.py`
+- `accounts/tests.py`
+- `groups/forms.py`
+- `groups/services.py`
+- `groups/tests.py`
 - `groups/views.py`
+- `templates/accounts/register.html`
 - `config/settings.py`
 - `templates/accounts/dashboard.html`
 - `templates/accounts/owner_access_request.html`
