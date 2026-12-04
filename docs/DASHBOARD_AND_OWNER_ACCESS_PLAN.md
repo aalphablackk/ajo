@@ -2,7 +2,7 @@
 
 **Branch:** `feature/owner-approval-dashboard-workflow`  
 **Base:** `master`  
-**Status:** Planning and implementation baseline  
+**Status:** Core owner-access flow and dashboard simplification implemented; local verification pending  
 **Created:** 4 December 2026
 
 ## 1. Product objective
@@ -17,7 +17,7 @@ The dashboard should surface the next useful actions for the signed-in user's ro
 2. The account can join existing groups through their invitation/join flow, subject to the group's membership approval.
 3. The member can open **Become an Ajo Owner** from the dashboard or sidebar.
 4. The request form displays the account's current name, email and phone number and collects a short explanation of the proposed Ajo activity and relevant experience.
-5. A member can have only one pending owner-access request at a time. A rejected request may be resubmitted; request history is retained.
+5. A member can have only one pending owner-access request at a time. Submission locks the user's database row inside a transaction before checking for another pending request. A rejected request may be resubmitted; request history is retained. This is enforced by the service and transaction, not a conditional unique constraint, because the local MySQL database does not reliably support that constraint.
 6. The platform administrator receives an email with the applicant's details and a link to the protected review screen.
 7. Only a platform superuser can approve or reject a request. Approval records who reviewed it and when, and grants the applicant the group-creation capability. Rejection records the reviewer and time without granting the capability.
 8. Only approved owners (and platform superusers) can create groups. The permission is enforced on the server, not merely by hiding the UI.
@@ -36,7 +36,7 @@ The dashboard should surface the next useful actions for the signed-in user's ro
 
 Use the existing protected Django Admin as the first owner-request review surface rather than building a second administration system.
 
-- Email active platform superusers when a new request is committed.
+- Email active platform superusers when a new request is committed. The message includes the applicant's contact details, reason, experience, submission time and a protected admin review link.
 - The email should include applicant identity, phone, reason/experience, submission time, and a direct link to the admin request record.
 - Do not expose approval through a public or token-only email link. The administrator must authenticate to the admin panel and explicitly approve/reject.
 - Keep the request and decision history in the database.
@@ -92,7 +92,7 @@ Use the existing protected Django Admin as the first owner-request review surfac
 - A newly registered and email-verified user cannot create a group through either GET or POST until approved.
 - A normal member can still join existing groups and use member workflows.
 - A member can submit one pending request and sees its current status.
-- Duplicate pending requests are prevented at both form/service and database levels.
+- Duplicate pending requests are prevented by a transaction that locks the applicant's user row before checking for an existing pending request. There is no conditional unique database constraint because the project uses MySQL locally.
 - Active platform superusers receive a notification email after a request commits.
 - Only a platform superuser can approve/reject requests.
 - Approval grants group creation immediately; rejection does not.
