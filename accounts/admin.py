@@ -194,7 +194,6 @@ class SupportMessageInlineFormSet(BaseInlineFormSet):
         obj = super().save_new(form, commit=False)
         obj.author = self.request.user
         obj.is_staff_reply = True
-        obj.is_internal = False
         if commit:
             obj.save()
         return obj
@@ -218,7 +217,7 @@ class SupportMessageInline(admin.TabularInline):
 class SupportTicketAdmin(admin.ModelAdmin):
     list_display = ("reference_short", "subject", "requester", "category", "status", "priority", "assigned_to", "updated_at")
     list_filter = ("status", "priority", "category", "created_at")
-    search_fields = ("subject", "requester__email", "requester__full_name", "reference")
+    search_fields = ("subject", "requester__email", "requester__full_name")
     list_select_related = ("requester", "assigned_to")
     readonly_fields = ("reference", "requester", "subject", "category", "description", "created_at", "updated_at")
     fields = ("reference", "requester", "subject", "category", "description", "status", "priority", "assigned_to", "created_at", "updated_at")
