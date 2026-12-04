@@ -4301,7 +4301,7 @@ class ContributionServiceTests(GroupTestBase):
             group_id=self.group.id,
             actor=self.owner,
             bank_name="Test Bank",
-            account_name="Test Ajo Group",
+            account_name=self.owner.full_name,
             account_number="1234567890",
             reason="Initial payment account setup",
         )
