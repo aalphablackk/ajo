@@ -364,6 +364,27 @@ class PasswordRecoveryTests(TestCase):
         )
         self.assertEqual(len(mail.outbox), 0)
 
+    def test_password_reset_is_rate_limited_per_ip(self):
+        from django.core.cache import cache
+
+        cache.clear()
+        with override_settings(
+            PASSWORD_RESET_RATE_LIMIT_MAX_ATTEMPTS=1,
+            PASSWORD_RESET_RATE_LIMIT_WINDOW_SECONDS=3600,
+        ):
+            for _ in range(2):
+                response = self.client.post(
+                    reverse("accounts:password_reset"),
+                    {"email": self.user.email},
+                )
+                self.assertRedirects(
+                    response,
+                    reverse("accounts:password_reset_done"),
+                )
+
+        self.assertEqual(len(mail.outbox), 1)
+        cache.clear()
+
     def test_valid_reset_token_changes_password(self):
         self.client.post(
             reverse("accounts:password_reset"),
@@ -468,3 +489,15 @@ class EmailVerificationTests(TestCase):
         )
         self.assertEqual(response.status_code, 302)
         self.assertEqual(len(mail.outbox), 0)
+
+    def test_verification_resend_is_throttled(self):
+        from django.core.cache import cache
+
+        cache.clear()
+        self.client.force_login(self.user)
+        with self.captureOnCommitCallbacks(execute=True):
+            self.client.post(reverse("accounts:resend_email_verification"))
+            self.client.post(reverse("accounts:resend_email_verification"))
+
+        self.assertEqual(len(mail.outbox), 1)
+        cache.clear()
