@@ -985,8 +985,22 @@ def group_workspace(request, group_id):
                 } if payment_details else None
             )
 
+    can_delete_group = (
+        is_owner
+        and not group.cycles.filter(
+            status__in=[
+                AjoCycle.Status.ACTIVE,
+                AjoCycle.Status.PAUSED,
+                AjoCycle.Status.COMPLETED,
+            ]
+        ).exists()
+        and not AjoRound.objects.filter(cycle__group=group).exists()
+        and not HistoricalImportBatch.objects.filter(cycle__group=group).exists()
+    )
+
     context = {
         "group": group,
+        "can_delete_group": can_delete_group,
         "membership": membership,
         "is_owner": is_owner,
         "approved_members": approved_members,
