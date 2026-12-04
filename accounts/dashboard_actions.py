@@ -11,6 +11,7 @@ from django.urls import reverse
 from groups.models import (
     AjoCycle,
     ContributionSubmission,
+    CycleParticipant,
     GroupMembership,
     HistoricalImportBatch,
     HistoricalRecordReview,
@@ -140,7 +141,7 @@ def get_dashboard_actions(user):
         .filter(
             ajo_round__participant__membership__user=user,
             ajo_round__participant__membership__status=GroupMembership.Status.APPROVED,
-            ajo_round__participant__status="active",
+            ajo_round__participant__status=CycleParticipant.Status.ACTIVE,
             status=Payout.Status.AWAITING_CONFIRMATION,
         )
         .values(
@@ -170,7 +171,7 @@ def get_dashboard_actions(user):
         .filter(
             participant__membership__user=user,
             participant__membership__status=GroupMembership.Status.APPROVED,
-            participant__status="active",
+            participant__status=CycleParticipant.Status.ACTIVE,
             status=HistoricalRecordReview.Status.PENDING,
             batch__migration_mode=HistoricalImportBatch.MigrationMode.DETAILED,
             batch__status__in=[
