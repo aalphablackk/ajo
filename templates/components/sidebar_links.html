@@ -31,6 +31,14 @@
         </span>
     {% endif %}
 </a>
+    {% if not has_ajo_owner_access %}
+        <a class="sidebar-link {% if request.resolver_match.namespace == 'accounts' and request.resolver_match.url_name == 'owner_access_request' %}active{% endif %}"
+           href="{% url 'accounts:owner_access_request' %}">
+            <span class="sidebar-link-icon" aria-hidden="true">＋</span>
+            <span>Become an Ajo Owner</span>
+        </a>
+    {% endif %}
+
     <div class="sidebar-divider"></div>
 
     <p class="sidebar-section-label">ACCOUNT</p>
