@@ -124,7 +124,7 @@ This review is based on the current feature-branch source. It is a source-level 
 - Outstanding amounts subtract both pending and verified submissions, matching the reminder workflow's rule that a member with submitted proof should not be reminded as though they have not paid. Fully covered participants are excluded.
 - Added read-only round-progression prompts for active cycles with an active platform-managed round. Eligibility mirrors the existing `advance_round()` preconditions: an active cycle and active platform round are required; if a next upcoming platform round exists, its scheduled date must have arrived. When there is no next round, the existing service permits final-cycle completion.
 - The dashboard does not advance rounds, send reminders, mutate contribution records or change any workflow status. Existing service and view checks remain authoritative when the owner takes action.
-- Added record anchors to pending membership requests, pending contribution submissions and payout attempts. Cycle cards have stable cycle anchors for overdue follow-ups and round progression.
+- Added record anchors to pending membership requests, pending contribution submissions and payout attempts. Cycle cards have stable cycle anchors for round progression; overdue follow-ups open the contribution workspace.
 - Action cards now show the affected member, group, cycle/round context where available, relevant amount/context and a more descriptive CTA.
 - Historical review actions now include the assigned member's name.
 - No model changes or migrations were introduced.
