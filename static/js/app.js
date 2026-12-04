@@ -54,7 +54,7 @@ document.addEventListener("DOMContentLoaded", () => {
                 if (control.tagName === "BUTTON") {
                     const label = control.dataset.loadingText || "Processing...";
                     control.dataset.originalHtml = control.innerHTML;
-                    control.innerHTML = '<span class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>' + label;
+                    control.innerHTML = '<span class="app-button-loader" aria-hidden="true"></span><span>' + label + '</span>';
                 } else {
                     control.dataset.originalValue = control.value;
                     control.value = control.dataset.loadingText || "Processing...";
