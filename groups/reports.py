@@ -269,6 +269,12 @@ def build_group_report(*, group, membership):
         payouts_disputed_count = payouts.filter(
             status=Payout.Status.DISPUTED
         ).count()
+        payouts_failed_count = payouts.filter(
+            status=Payout.Status.FAILED
+        ).count()
+        payouts_reversed_count = payouts.filter(
+            status=Payout.Status.REVERSED
+        ).count()
         payouts_not_recorded_count = sum(
             1 for row in open_round_rows
             if row["verified"] >= row["expected"]
@@ -290,6 +296,12 @@ def build_group_report(*, group, membership):
         ).count()
         payouts_disputed_count = payouts.filter(
             status=Payout.Status.DISPUTED
+        ).count()
+        payouts_failed_count = payouts.filter(
+            status=Payout.Status.FAILED
+        ).count()
+        payouts_reversed_count = payouts.filter(
+            status=Payout.Status.REVERSED
         ).count()
         payouts_not_recorded_count = 0
 
@@ -365,6 +377,8 @@ def build_group_report(*, group, membership):
         "payouts_received_total": payouts_received_total,
         "payouts_awaiting_confirmation_count": payouts_awaiting_confirmation_count,
         "payouts_disputed_count": payouts_disputed_count,
+        "payouts_failed_count": payouts_failed_count,
+        "payouts_reversed_count": payouts_reversed_count,
         "payouts_not_recorded_count": payouts_not_recorded_count,
         "open_round_rows": open_round_rows,
         "member_rows": member_rows,
