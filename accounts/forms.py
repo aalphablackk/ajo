@@ -227,6 +227,8 @@ class AjoOwnerAccessRequestForm(forms.ModelForm):
     def __init__(self, *args, user=None, **kwargs):
         super().__init__(*args, **kwargs)
         self.user = user
+        for field in self.fields.values():
+            field.widget.attrs.setdefault("class", "form-control")
         if user and not self.is_bound:
             self.fields["full_name"].initial = user.full_name
             self.fields["email"].initial = user.email
