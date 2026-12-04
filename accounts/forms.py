@@ -210,3 +210,37 @@ class ProfileEditForm(forms.ModelForm):
             raise forms.ValidationError("Choose an image smaller than 5 MB.")
         return picture
 
+from .models import AjoOwnerAccessRequest
+
+
+class AjoOwnerAccessRequestForm(forms.ModelForm):
+    class Meta:
+        model = AjoOwnerAccessRequest
+        fields = ("full_name", "email", "phone_number", "reason", "experience")
+        widgets = {
+            "reason": forms.Textarea(attrs={"rows": 4}),
+            "experience": forms.Textarea(attrs={"rows": 3}),
+        }
+        help_texts = {
+            "reason": "Tell us why you want to create and manage an Ajo group.",
+            "experience": "Optional. Tell us about any group or savings experience.",
+        }
+
+    def __init__(self, *args, user=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.user = user
+        if user and not self.is_bound:
+            self.fields["full_name"].initial = user.full_name
+            self.fields["email"].initial = user.email
+            self.fields["phone_number"].initial = user.phone_number or ""
+
+    def clean_email(self):
+        return self.cleaned_data["email"].strip().lower()
+
+    def clean_phone_number(self):
+        phone_number = self.cleaned_data["phone_number"]
+        try:
+            return normalize_phone_number(phone_number)
+        except ValueError as exc:
+            raise forms.ValidationError(str(exc))
+
