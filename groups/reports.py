@@ -30,7 +30,11 @@ def _member_active_rounds(*, group, membership):
         .filter(
             membership=membership,
             cycle__group=group,
-            cycle__status=AjoCycle.Status.ACTIVE,
+            cycle__status__in=[
+                AjoCycle.Status.ACTIVE,
+                AjoCycle.Status.PAUSED,
+                AjoCycle.Status.COMPLETED,
+            ],
             status=CycleParticipant.Status.ACTIVE,
         )
         .select_related("cycle", "membership__user")
@@ -43,7 +47,12 @@ def _member_active_rounds(*, group, membership):
             AjoRound.objects
             .filter(
                 cycle=participant.cycle,
-                status=AjoRound.Status.ACTIVE,
+                status__in=[
+                    AjoRound.Status.ACTIVE,
+                    AjoRound.Status.COMPLETED,
+                ],
+                record_source=AjoRound.RecordSource.PLATFORM,
+                contributions_open=True,
             )
             .first()
         )
@@ -147,8 +156,8 @@ def build_group_report(*, group, membership):
         + _total(historical_payouts)
     )
 
-    active_round_rows = []
-    expected_active_contribution_total = ZERO
+    open_round_rows = []
+    expected_open_contribution_total = ZERO
     outstanding_contribution_total = ZERO
 
     if is_owner:
@@ -156,8 +165,17 @@ def build_group_report(*, group, membership):
             AjoRound.objects
             .filter(
                 cycle__group=group,
-                cycle__status=AjoCycle.Status.ACTIVE,
-                status=AjoRound.Status.ACTIVE,
+                cycle__status__in=[
+                    AjoCycle.Status.ACTIVE,
+                    AjoCycle.Status.PAUSED,
+                    AjoCycle.Status.COMPLETED,
+                ],
+                status__in=[
+                    AjoRound.Status.ACTIVE,
+                    AjoRound.Status.COMPLETED,
+                ],
+                record_source=AjoRound.RecordSource.PLATFORM,
+                contributions_open=True,
             )
             .select_related("cycle")
             .annotate(
@@ -184,9 +202,9 @@ def build_group_report(*, group, membership):
                 * active_round.active_participant_count
             )
             outstanding = max(expected - verified - pending, ZERO)
-            expected_active_contribution_total += expected
+            expected_open_contribution_total += expected
             outstanding_contribution_total += outstanding
-            active_round_rows.append({
+            open_round_rows.append({
                 "cycle": active_round.cycle,
                 "round": active_round,
                 "participants": active_round.active_participant_count,
@@ -253,12 +271,12 @@ def build_group_report(*, group, membership):
             payout_attempts__isnull=False,
         ).distinct().count()
     else:
-        active_round_rows, outstanding_contribution_total = _member_active_rounds(
+        open_round_rows, outstanding_contribution_total = _member_active_rounds(
             group=group,
             membership=membership,
         )
-        expected_active_contribution_total = sum(
-            (row["cycle"].contribution_amount for row in active_round_rows),
+        expected_open_contribution_total = sum(
+            (row["cycle"].contribution_amount for row in open_round_rows),
             ZERO,
         )
         member_rows = []
@@ -339,12 +357,12 @@ def build_group_report(*, group, membership):
         "pending_contribution_total": pending_contribution_total,
         "rejected_contribution_total": rejected_contribution_total,
         "outstanding_contribution_total": outstanding_contribution_total,
-        "expected_active_contribution_total": expected_active_contribution_total,
+        "expected_open_contribution_total": expected_open_contribution_total,
         "payouts_received_total": payouts_received_total,
         "payouts_awaiting_confirmation_count": payouts_awaiting_confirmation_count,
         "payouts_disputed_count": payouts_disputed_count,
         "payouts_not_recorded_count": payouts_not_recorded_count,
-        "active_round_rows": active_round_rows,
+        "open_round_rows": open_round_rows,
         "member_rows": member_rows,
         "cycles": cycles,
         "transactions": transactions[:20],
