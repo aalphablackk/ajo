@@ -3593,7 +3593,7 @@ class GroupPaymentDetailsServiceTests(GroupTestBase):
 
         updated_details = {
             "bank_name": "GTBank",
-            "account_name": "Updated Group Owner",
+            "account_name": "Group Owner",
             "account_number": "9876543210",
             "reason": "The group changed its contribution account",
         }
