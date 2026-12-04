@@ -1560,6 +1560,13 @@ def update_group_payment_details(
             "Bank name and account name are required."
         )
 
+    expected_account_name = " ".join(actor.full_name.split()).casefold()
+    submitted_account_name = " ".join(account_name.split()).casefold()
+    if submitted_account_name != expected_account_name:
+        raise ValidationError(
+            "The bank account name must match the group owner's AjoCircle full name."
+        )
+
     if not reason:
         raise ValidationError(
             "Provide a reason for changing payment details."
