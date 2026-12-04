@@ -70,6 +70,7 @@ import random
 from django.core.exceptions import ValidationError
 from .services import activate_new_cycle, update_group_payment_details, create_group_notification,notify_cycle_participants, submit_contribution
 from django.http import JsonResponse, Http404, FileResponse
+from .reports import build_group_report
 
 
 @login_required
@@ -3244,6 +3245,19 @@ def end_cycle_round(request, group_id, cycle_id):
         "groups:cycle_overview",
         group_id=group.id,
     )
+
+
+@login_required
+def group_financial_report(request, group_id):
+    group = get_object_or_404(AjoGroup, pk=group_id)
+    membership = get_object_or_404(
+        GroupMembership.objects.select_related("group", "user"),
+        group=group,
+        user=request.user,
+        status=GroupMembership.Status.APPROVED,
+    )
+    context = build_group_report(group=group, membership=membership)
+    return render(request, "groups/group_report.html", context)
 
 
 @login_required
