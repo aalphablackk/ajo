@@ -72,25 +72,26 @@
         <div class="report-metric"><span>Confirmed payouts</span><strong>₦{{ payouts_received_total|floatformat:2 }}</strong></div>
         <div class="report-metric"><span>Payouts awaiting confirmation</span><strong>{{ payouts_awaiting_confirmation_count }}</strong></div>
         <div class="report-metric"><span>Disputed payouts</span><strong>{{ payouts_disputed_count }}</strong></div>
-        <div class="report-metric"><span>Active rounds without a payout record</span><strong>{{ payouts_not_recorded_count }}</strong></div>
+        <div class="report-metric"><span>Fully funded open rounds without a payout record</span><strong>{{ payouts_not_recorded_count }}</strong></div>
       </div>
 
       <section class="report-section">
         <h2>Member payment status</h2>
         <div class="table-responsive">
           <table class="report-table">
-            <thead><tr><th>Member</th><th>Verified</th><th>Awaiting review</th><th>Outstanding</th><th>Active position</th></tr></thead>
+            <thead><tr><th>Member</th><th>Verified</th><th>Awaiting review</th><th>Rejected</th><th>Outstanding</th><th>Open-round position</th></tr></thead>
             <tbody>
               {% for row in member_rows %}
                 <tr>
                   <td>{{ row.membership.user.full_name }}</td>
                   <td>₦{{ row.verified|floatformat:2 }}</td>
                   <td>₦{{ row.pending|floatformat:2 }}</td>
+                  <td>₦{{ row.rejected|floatformat:2 }}</td>
                   <td>₦{{ row.outstanding|floatformat:2 }}</td>
                   <td>{% for active in row.active_rounds %}Cycle {{ active.cycle.cycle_number }} · {% if active.position %}Position {{ active.position }}{% else %}Not assigned{% endif %}{% empty %}No active cycle{% endfor %}</td>
                 </tr>
               {% empty %}
-                <tr><td colspan="5">There are no approved members in this group.</td></tr>
+                <tr><td colspan="6">There are no approved members in this group.</td></tr>
               {% endfor %}
             </tbody>
           </table>
