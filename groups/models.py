@@ -603,6 +603,8 @@ class HistoricalRecordReview(models.Model):
         PENDING = "pending", "Awaiting review"
         CONFIRMED = "confirmed", "Confirmed"
         DISPUTED = "disputed", "Disputed"
+        FAILED = "failed", "Failed"
+        REVERSED = "reversed", "Reversed"
 
     batch = models.ForeignKey(
         HistoricalImportBatch,
@@ -1233,6 +1235,9 @@ class Payout(models.Model):
 
     dispute_reason = models.TextField(blank=True)
 
+    resolved_at = models.DateTimeField(blank=True, null=True)
+    resolution_note = models.TextField(blank=True)
+
     class Meta:
         ordering = ["-recorded_at"]
 
@@ -1262,6 +1267,16 @@ class Payout(models.Model):
                     "A reason is required when disputing a payout."
                 )
 
+        if self.status in {self.Status.FAILED, self.Status.REVERSED}:
+            if not self.resolved_at:
+                errors["resolved_at"] = (
+                    "A failed or reversed payout must have a resolution date."
+                )
+            if len(self.resolution_note.strip()) < 5:
+                errors["resolution_note"] = (
+                    "A resolution note of at least 5 characters is required."
+                )
+
         if errors:
             raise ValidationError(errors)
 
@@ -1277,6 +1292,8 @@ class PayoutReviewEvent(models.Model):
     class Action(models.TextChoices):
         CONFIRMED = "confirmed", "Confirmed"
         DISPUTED = "disputed", "Disputed"
+        FAILED = "failed", "Marked as failed"
+        REVERSED = "reversed", "Marked as reversed"
 
     payout = models.ForeignKey(
         Payout,
