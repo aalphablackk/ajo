@@ -64,10 +64,11 @@
 
     {% if report_role == "owner" %}
       <div class="report-grid">
-        <div class="report-metric"><span>Expected for active rounds</span><strong>₦{{ expected_active_contribution_total|floatformat:2 }}</strong></div>
-        <div class="report-metric"><span>Verified contributions</span><strong>₦{{ verified_contribution_total|floatformat:2 }}</strong></div>
-        <div class="report-metric"><span>Awaiting review</span><strong>₦{{ pending_contribution_total|floatformat:2 }}</strong></div>
-        <div class="report-metric"><span>Still outstanding</span><strong>₦{{ outstanding_contribution_total|floatformat:2 }}</strong></div>
+        <div class="report-metric"><span>Expected for open contribution rounds</span><strong>₦{{ expected_active_contribution_total|floatformat:2 }}</strong></div>
+        <div class="report-metric"><span>Verified contributions (all cycles)</span><strong>₦{{ verified_contribution_total|floatformat:2 }}</strong></div>
+        <div class="report-metric"><span>Awaiting review (all cycles)</span><strong>₦{{ pending_contribution_total|floatformat:2 }}</strong></div>
+        <div class="report-metric"><span>Expected for open rounds</span><strong>₦{{ expected_open_contribution_total|floatformat:2 }}</strong></div>
+        <div class="report-metric"><span>Outstanding in open rounds</span><strong>₦{{ outstanding_contribution_total|floatformat:2 }}</strong></div>
         <div class="report-metric"><span>Confirmed payouts</span><strong>₦{{ payouts_received_total|floatformat:2 }}</strong></div>
         <div class="report-metric"><span>Payouts awaiting confirmation</span><strong>{{ payouts_awaiting_confirmation_count }}</strong></div>
         <div class="report-metric"><span>Disputed payouts</span><strong>{{ payouts_disputed_count }}</strong></div>
@@ -113,20 +114,20 @@
       </section>
     {% else %}
       <div class="report-grid">
-        <div class="report-metric"><span>Verified contributions</span><strong>₦{{ verified_contribution_total|floatformat:2 }}</strong></div>
-        <div class="report-metric"><span>Awaiting owner review</span><strong>₦{{ pending_contribution_total|floatformat:2 }}</strong></div>
-        <div class="report-metric"><span>Still outstanding</span><strong>₦{{ outstanding_contribution_total|floatformat:2 }}</strong></div>
+        <div class="report-metric"><span>Verified contributions (all cycles)</span><strong>₦{{ verified_contribution_total|floatformat:2 }}</strong></div>
+        <div class="report-metric"><span>Awaiting owner review (all cycles)</span><strong>₦{{ pending_contribution_total|floatformat:2 }}</strong></div>
+        <div class="report-metric"><span>Outstanding in open rounds</span><strong>₦{{ outstanding_contribution_total|floatformat:2 }}</strong></div>
         <div class="report-metric"><span>Confirmed payouts received</span><strong>₦{{ payouts_received_total|floatformat:2 }}</strong></div>
         <div class="report-metric"><span>Payouts awaiting your confirmation</span><strong>{{ payouts_awaiting_confirmation_count }}</strong></div>
         <div class="report-metric"><span>Disputed payouts</span><strong>{{ payouts_disputed_count }}</strong></div>
       </div>
       <section class="report-section">
-        <h2>Your current contribution position</h2>
+        <h2>Your open contribution rounds</h2>
         <div class="table-responsive">
           <table class="report-table">
             <thead><tr><th>Cycle / round</th><th>Verified</th><th>Pending</th><th>Outstanding</th><th>Your payout position</th></tr></thead>
             <tbody>
-              {% for active in active_round_rows %}
+              {% for active in open_round_rows %}
                 <tr>
                   <td>Cycle {{ active.cycle.cycle_number }} · Round {{ active.round.round_number }}</td>
                   <td>₦{{ active.verified|floatformat:2 }}</td>
@@ -135,7 +136,7 @@
                   <td>{% if active.position %}Position {{ active.position }}{% else %}Not assigned{% endif %}</td>
                 </tr>
               {% empty %}
-                <tr><td colspan="5">You do not have an active contribution round right now.</td></tr>
+                <tr><td colspan="5">You do not have an open contribution round right now.</td></tr>
               {% endfor %}
             </tbody>
           </table>
