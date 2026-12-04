@@ -39,10 +39,43 @@ if ENVIRONMENT == "development":
     pass
 
 elif ENVIRONMENT == "production":
-    # Production security configuration
-    SECURE_SSL_REDIRECT = True
+    # Production security configuration. HSTS subdomains/preload stay opt-in
+    # until every relevant hostname is confirmed to use HTTPS.
+    SECURE_SSL_REDIRECT = config("SECURE_SSL_REDIRECT", default=True, cast=bool)
     SESSION_COOKIE_SECURE = True
     CSRF_COOKIE_SECURE = True
+    SESSION_COOKIE_HTTPONLY = True
+    SESSION_COOKIE_SAMESITE = "Lax"
+    CSRF_COOKIE_SAMESITE = "Lax"
+    SECURE_HSTS_SECONDS = config("SECURE_HSTS_SECONDS", default=31536000, cast=int)
+    SECURE_HSTS_INCLUDE_SUBDOMAINS = config(
+        "SECURE_HSTS_INCLUDE_SUBDOMAINS", default=False, cast=bool
+    )
+    SECURE_HSTS_PRELOAD = config("SECURE_HSTS_PRELOAD", default=False, cast=bool)
+    SECURE_REFERRER_POLICY = "same-origin"
+    SECURE_CONTENT_TYPE_NOSNIFF = True
+    X_FRAME_OPTIONS = "DENY"
+
+if config("TRUST_PROXY_SSL_HEADER", default=False, cast=bool):
+    # Enable only when the deployment proxy strips and sets this header itself.
+    SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+
+CSRF_TRUSTED_ORIGINS = config(
+    "CSRF_TRUSTED_ORIGINS",
+    default="",
+    cast=Csv(),
+)
+
+AUTH_RATE_LIMIT_MAX_ATTEMPTS = config(
+    "AUTH_RATE_LIMIT_MAX_ATTEMPTS",
+    default=10,
+    cast=int,
+)
+AUTH_RATE_LIMIT_WINDOW_SECONDS = config(
+    "AUTH_RATE_LIMIT_WINDOW_SECONDS",
+    default=900,
+    cast=int,
+)
 
 
 
