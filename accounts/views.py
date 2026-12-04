@@ -220,15 +220,16 @@ def profile_edit_view(request):
 
 @login_required
 def dashboard_view(request):
+    user = request.user
     attention_filter = Q(
-        group__notifications__recipient=request.user,
+        group__notifications__recipient=user,
         group__notifications__is_read=False,
     )
 
     memberships = (
         GroupMembership.objects
         .filter(
-            user=request.user,
+            user=user,
             status=GroupMembership.Status.APPROVED,
         )
         .select_related("group")
@@ -242,17 +243,58 @@ def dashboard_view(request):
         .order_by("-joined_at")
     )
 
-    owned_groups = AjoGroup.objects.filter(owner=request.user)
+    owned_groups = AjoGroup.objects.filter(owner=user)
 
     pending_requests = GroupMembership.objects.filter(
-        group__owner=request.user,
+        group__owner=user,
+        role=GroupMembership.Role.MEMBER,
         status=GroupMembership.Status.PENDING,
     ).count()
+
+    # Build an actionable, group-by-group list. Pending requests are relevant
+    # to owners; unread notifications are relevant to their recipients.
+    groups_needing_attention = (
+        AjoGroup.objects
+        .filter(
+            Q(owner=user)
+            | Q(
+                memberships__user=user,
+                memberships__status=GroupMembership.Status.APPROVED,
+            )
+        )
+        .annotate(
+            pending_request_count=Count(
+                "memberships",
+                filter=Q(
+                    memberships__role=GroupMembership.Role.MEMBER,
+                    memberships__status=GroupMembership.Status.PENDING,
+                ),
+                distinct=True,
+            ),
+            unread_notification_count=Count(
+                "notifications",
+                filter=Q(
+                    notifications__recipient=user,
+                    notifications__is_read=False,
+                ),
+                distinct=True,
+            ),
+        )
+        .filter(
+            Q(pending_request_count__gt=0)
+            | Q(unread_notification_count__gt=0)
+        )
+        .order_by(
+            "-pending_request_count",
+            "-unread_notification_count",
+            "name",
+        )
+    )
 
     active_cycle_count = (
         CycleParticipant.objects
         .filter(
-            membership__user=request.user,
+            membership__user=user,
             membership__status=GroupMembership.Status.APPROVED,
             status=CycleParticipant.Status.ACTIVE,
             cycle__status=AjoCycle.Status.ACTIVE,
@@ -270,6 +312,7 @@ def dashboard_view(request):
         "pending_requests": pending_requests,
         "active_cycle_count": active_cycle_count,
         "recent_groups": recent_groups,
+        "groups_needing_attention": groups_needing_attention,
     }
 
     return render(request, "accounts/dashboard.html", context)
