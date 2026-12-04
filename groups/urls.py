@@ -7,6 +7,7 @@ urlpatterns = [
     path("create/", views.create_group, name="create_group"),
     path("my-groups/", views.my_groups, name="my_groups"),
     path("<int:group_id>/", views.group_workspace, name="group_workspace"),
+    path("<int:group_id>/report/", views.group_financial_report, name="group_report"),
     path("<int:group_id>/cycles/",views.cycle_overview,name="cycle_overview"),
     path("<int:group_id>/cycles/create/",views.create_cycle,name="create_cycle"),
     path("<int:group_id>/edit/",views.edit_group,name="edit_group"),
