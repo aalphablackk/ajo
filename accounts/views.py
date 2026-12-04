@@ -13,6 +13,7 @@ from django.utils.encoding import force_str
 from django.utils.http import urlsafe_base64_decode
 import hashlib
 
+from django.db import IntegrityError, transaction
 from django.db.models import Count, Q
 
 from groups.models import AjoGroup, GroupMembership, CycleParticipant, AjoCycle
@@ -30,15 +31,29 @@ def register_view(request):
         form = RegistrationForm(request.POST)
 
         if form.is_valid():
-            user = form.save()
-            queue_email_verification(user)
-
-            messages.success(
+            try:
+                # The database unique constraint remains the final authority.
+                # Catch a duplicate submitted in parallel with another request
+                # and turn it into a normal form error instead of a 500 page.
+                with transaction.atomic():
+                    user = form.save()
+            except IntegrityError:
+                email = form.cleaned_data.get("email", "").strip().lower()
+                if get_user_model().objects.filter(email__iexact=email).exists():
+                    form.add_error(
+                        "email",
+                        "An account with this email already exists. Sign in or reset your password instead.",
+                    )
+                else:
+                    raise
+            else:
+                queue_email_verification(user)
+                messages.success(
                 request,
-                "Your account has been created. Check your email for a verification link. You can sign in while verification is pending."
-            )
+                    "Your account has been created. Check your email for a verification link. You can sign in while verification is pending."
+                )
 
-            return redirect("accounts:login")
+                return redirect("accounts:login")
     else:
         form = RegistrationForm()
 
