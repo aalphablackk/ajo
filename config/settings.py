@@ -261,6 +261,17 @@ DEFAULT_FROM_EMAIL = config(
 )
 SITE_URL = config("SITE_URL", default="http://localhost:8000")
 
+if EMAIL_USE_TLS and EMAIL_USE_SSL:
+    raise ImproperlyConfigured("EMAIL_USE_TLS and EMAIL_USE_SSL cannot both be enabled.")
+
+if ENVIRONMENT == "production":
+    if EMAIL_BACKEND.endswith("smtp.EmailBackend") and not EMAIL_HOST:
+        raise ImproperlyConfigured("EMAIL_HOST is required for production SMTP delivery.")
+    if "localhost" in DEFAULT_FROM_EMAIL.lower():
+        raise ImproperlyConfigured("Set DEFAULT_FROM_EMAIL to your verified production sender address.")
+    if not SITE_URL.startswith("https://"):
+        raise ImproperlyConfigured("SITE_URL must use HTTPS in production.")
+
 AUTH_USER_MODEL = 'accounts.User'
 
 
