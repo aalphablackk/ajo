@@ -86,6 +86,10 @@ The homepage is being reshaped as a guided tour rather than a generic marketing 
 
 The landing page must be manually checked at phone, tablet and desktop widths, including all links, static assets, keyboard navigation and authenticated/anonymous states.
 
+### Landing-page implementation note
+
+The first hero section retains the existing community photograph from `static/images/landing/hero-community.jpg`, as used by the pre-phase homepage. The image is paired with the guided-tour introduction and responsive floating labels. Its dedicated stylesheet is `static/css/landing-tour.css`, linked by `templates/public_base.html`. Browser verification of the actual image load, responsive crop, contrast and layout remains outstanding.
+
 ## Acceptance gates before this branch is considered complete
 
 - [ ] All routes inventoried and classified by authentication, role and object scope.
