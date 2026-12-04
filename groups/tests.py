@@ -5270,6 +5270,24 @@ class PayoutFundingServiceTests(ContributionServiceTests):
             payout_date=timezone.localdate(),
         )
 
+    def test_payout_transfer_reference_cannot_be_reused_after_dispute(self):
+        first_payout = self.create_fully_funded_payout()
+
+        dispute_payout(
+            payout_id=first_payout.id,
+            actor=self.member,
+            reason="The transfer has not reflected in my account.",
+        )
+
+        with self.assertRaises(ValidationError):
+            record_payout(
+                round_id=self.ajo_round.id,
+                actor=self.owner,
+                amount=Decimal("20000.00"),
+                transfer_reference=first_payout.transfer_reference,
+                payout_date=timezone.localdate(),
+            )
+
     def test_owner_can_record_replacement_after_payout_is_disputed(self):
         first_payout = self.create_fully_funded_payout()
 
