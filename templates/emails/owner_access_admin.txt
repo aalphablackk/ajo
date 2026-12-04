@@ -15,7 +15,7 @@ REASON FOR REQUEST
 RELEVANT EXPERIENCE
 {{ owner_request.experience|default:"Not provided" }}
 
-Review the request securely (platform superuser sign-in required):
+Please review the application in the secure AjoCircle admin area. Sign in with your platform superuser account if prompted:
 {{ admin_url }}
 
 Do not forward this message as an approval link.
