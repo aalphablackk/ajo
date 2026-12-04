@@ -46,9 +46,13 @@ class OwnerAccessRequestTests(TestCase):
         self.assertRedirects(response, reverse("accounts:dashboard"))
         owner_request = AjoOwnerAccessRequest.objects.get(user=self.user)
         self.assertEqual(owner_request.status, AjoOwnerAccessRequest.Status.PENDING)
-        self.assertEqual(len(mail.outbox), 1)
-        self.assertEqual(mail.outbox[0].to, [self.admin.email])
-        self.assertIn("new owner access request", mail.outbox[0].subject.lower())
+        self.assertEqual(len(mail.outbox), 2)
+        admin_email = next(message for message in mail.outbox if self.admin.email in message.to)
+        applicant_email = next(message for message in mail.outbox if self.user.email in message.to)
+        self.assertIn("review needed", admin_email.subject.lower())
+        self.assertIn("secure ajocircle admin area", admin_email.body.lower())
+        self.assertIn("received your ajocircle owner request", applicant_email.subject.lower())
+        self.assertIn("waiting for review", applicant_email.body.lower())
 
     def test_unverified_member_cannot_request_owner_access(self):
         self.user.email_verified = False
