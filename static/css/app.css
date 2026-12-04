@@ -6374,3 +6374,37 @@ body {
     height: 100%;
     object-fit: cover;
 }
+
+
+/* Branded in-button loading state */
+.btn .app-button-loader {
+    display: inline-block;
+    width: 1rem;
+    height: 1rem;
+    flex: 0 0 1rem;
+    border: 2px solid currentColor;
+    border-right-color: transparent;
+    border-radius: 50%;
+    vertical-align: -0.16em;
+    animation: ajo-button-spin .7s linear infinite;
+}
+.btn:has(.app-button-loader) {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: .55rem;
+    cursor: wait;
+    opacity: .88;
+    transform: none;
+    box-shadow: none;
+}
+.btn:disabled:has(.app-button-loader) {
+    pointer-events: none;
+    opacity: .78;
+}
+@keyframes ajo-button-spin {
+    to { transform: rotate(360deg); }
+}
+@media (prefers-reduced-motion: reduce) {
+    .btn .app-button-loader { animation-duration: 1.8s; }
+}
