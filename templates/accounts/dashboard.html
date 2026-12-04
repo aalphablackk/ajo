@@ -1,212 +1,157 @@
-
 {% extends "base.html" %}
 
-{% block title %}Dashboard | Digital Ajo{% endblock %}
+{% block title %}Dashboard | AjoCircle{% endblock %}
 
 {% block content %}
-
 <section class="workspace-page">
-
     <div class="dashboard-welcome">
         <div>
-            <span class="section-eyebrow">YOUR SAVINGS SPACE</span>
-            <h1 class="page-title">
-                Good day, {{ request.user.full_name|default:"there" }}.
-            </h1>
-            <p class="page-description">
-                Here's what's happening across your Ajo groups.
-            </p>
+            <span class="section-eyebrow">YOUR A J O C I R C L E</span>
+            <h1 class="page-title">Welcome back, {{ request.user.full_name|default:"there" }}.</h1>
+            <p class="page-description">See your groups and what needs your attention.</p>
         </div>
-
-        <div class="dashboard-welcome-actions">
-            <a href="{% url 'accounts:profile_edit' %}" class="dashboard-profile-link">
-                {% include "components/user_avatar.html" with avatar_user=request.user avatar_class="profile-avatar" %}
-                <span>Edit profile</span>
-            </a>
-            <a href="{% url 'groups:create_group' %}" class="btn btn-brand">
-                + Create a group
-            </a>
-        </div>
+        <a href="{% url 'accounts:profile_edit' %}" class="dashboard-profile-link">
+            {% include "components/user_avatar.html" with avatar_user=request.user avatar_class="profile-avatar" %}
+            <span>Edit profile</span>
+        </a>
     </div>
 
     {% if not request.user.email_verified %}
         <div class="workspace-notice workspace-notice-warning mb-4">
             <div>
-                <strong>Verify your email address</strong>
-                <p>Confirm your email so AjoCircle can send account and group updates to the right inbox.</p>
+                <strong>Verify your email</strong>
+                <p>Confirm your email so we can send you important updates.</p>
             </div>
             <form method="post" action="{% url 'accounts:resend_email_verification' %}">
                 {% csrf_token %}
-                <button type="submit" class="btn btn-sm btn-outline-brand">Resend verification email</button>
+                <button type="submit" class="btn btn-sm btn-outline-brand">Send verification email</button>
             </form>
         </div>
     {% endif %}
 
     <div class="dashboard-metrics-grid">
-
         <article class="dashboard-metric-card">
             <span>My groups</span>
             <strong>{{ total_groups }}</strong>
-            <small>Approved memberships</small>
+            <small>Groups you belong to</small>
         </article>
-
         <article class="dashboard-metric-card">
-            <span>Groups I own</span>
-            <strong>{{ owned_group_count }}</strong>
-            <small>Groups you manage</small>
-        </article>
-
-        <article class="dashboard-metric-card">
-            <span>Active cycles</span>
+            <span>Active savings cycles</span>
             <strong>{{ active_cycle_count }}</strong>
-            <small>Cycles you're participating in</small>
+            <small>Cycles you are taking part in</small>
         </article>
-
-        <article class="dashboard-metric-card
-            {% if pending_requests %}dashboard-metric-highlight{% endif %}">
-            <span>Pending requests</span>
-            <strong>{{ pending_requests }}</strong>
-            <small>Requests awaiting your review</small>
-        </article>
-
+        {% if has_owner_access %}
+            <article class="dashboard-metric-card">
+                <span>Groups I manage</span>
+                <strong>{{ owned_group_count }}</strong>
+                <small>Groups you own</small>
+            </article>
+        {% endif %}
     </div>
 
-    {% if pending_requests %}
-        <div class="workspace-notice workspace-notice-warning">
-            <div>
-                <strong>Membership requests need your attention</strong>
-                <p>
-                    There are {{ pending_requests }} request{{ pending_requests|pluralize }}
-                    waiting across groups you own.
-                </p>
-            </div>
-
-            <a href="{% url 'groups:my_groups' %}" class="btn btn-sm btn-outline-brand">
-                View groups
-            </a>
-        </div>
-    {% endif %}
-
-    {% if groups_needing_attention %}
-        <section class="workspace-section dashboard-attention-section">
+    {% if has_owner_access %}
+        <section class="workspace-section">
             <div class="workspace-section-heading">
                 <div>
-                    <span class="section-eyebrow">ACTION REQUIRED</span>
-                    <h2>Groups needing attention</h2>
-                    <p>These groups have requests or updates waiting for you.</p>
+                    <h2>Your groups</h2>
+                    <p>Open a group to manage members and payments.</p>
+                </div>
+                <a href="{% url 'groups:create_group' %}" class="btn btn-brand">Create a group</a>
+            </div>
+
+            {% if pending_requests %}
+                <div class="workspace-notice workspace-notice-warning mb-3">
+                    <div>
+                        <strong>{{ pending_requests }} membership request{{ pending_requests|pluralize }} waiting</strong>
+                        <p>Review the people who want to join your groups.</p>
+                    </div>
+                    <a href="{% url 'groups:my_groups' %}" class="btn btn-sm btn-outline-brand">View groups</a>
+                </div>
+            {% endif %}
+
+            <div class="dashboard-group-grid">
+                {% for group in owned_groups %}
+                    <a href="{% url 'groups:group_workspace' group.id %}" class="dashboard-group-card">
+                        <div class="dashboard-group-card-top">
+                            <div class="group-avatar">{{ group.name|first|upper }}</div>
+                            <span class="status-pill status-neutral">{{ group.get_status_display }}</span>
+                        </div>
+                        <h3>{{ group.name }}</h3>
+                        <p>₦{{ group.contribution_amount|floatformat:2 }} · {{ group.get_frequency_display }}</p>
+                        <div class="dashboard-group-card-footer">
+                            <span>Manage group</span>
+                            <strong>Open →</strong>
+                        </div>
+                    </a>
+                {% empty %}
+                    <div class="group-directory-empty">
+                        <h3>You have not created a group yet</h3>
+                        <p>Create a group when you are ready to manage an Ajo savings plan.</p>
+                        <a href="{% url 'groups:create_group' %}" class="btn btn-brand">Create a group</a>
+                    </div>
+                {% endfor %}
+            </div>
+        </section>
+    {% else %}
+        <section class="workspace-section">
+            <div class="workspace-section-heading">
+                <div>
+                    <h2>Want to manage an Ajo group?</h2>
+                    <p>Ask for owner access. We will review your request before you can create a group.</p>
                 </div>
             </div>
 
-            <div class="dashboard-group-grid">
-                {% for group in groups_needing_attention %}
-                    <a href="{% url 'groups:group_workspace' group.id %}"
-                       class="dashboard-group-card dashboard-attention-card">
-                        <div class="dashboard-group-card-top">
-                            <div class="group-avatar">
-                                {{ group.name|first|upper }}
-                            </div>
-                            <span class="status-pill status-warning">Needs attention</span>
-                        </div>
-
-                        <h3>{{ group.name }}</h3>
-                        <div class="dashboard-attention-reasons">
-                            {% if group.pending_request_count %}
-                                <span class="status-pill status-warning">
-                                    {{ group.pending_request_count }} pending request{{ group.pending_request_count|pluralize }}
-                                </span>
-                            {% endif %}
-                            {% if group.unread_notification_count %}
-                                <span class="status-pill status-info">
-                                    {{ group.unread_notification_count }} unread update{{ group.unread_notification_count|pluralize }}
-                                </span>
-                            {% endif %}
-                        </div>
-                        <div class="dashboard-group-card-footer">
-                            <span>Open group workspace</span>
-                            <strong>Review →</strong>
-                        </div>
-                    </a>
-                {% endfor %}
-            </div>
+            {% if owner_access_request and owner_access_request.status == "pending" %}
+                <div class="workspace-notice workspace-notice-info">
+                    <div>
+                        <strong>Your request is being reviewed</strong>
+                        <p>We will email you when a decision has been made.</p>
+                    </div>
+                </div>
+            {% elif owner_access_request and owner_access_request.status == "rejected" %}
+                <div class="workspace-notice workspace-notice-warning">
+                    <div>
+                        <strong>Your last request was not approved</strong>
+                        <p>You can check your details and send a new request.</p>
+                    </div>
+                    <a href="{% url 'accounts:owner_access_request' %}" class="btn btn-sm btn-outline-brand">Send a new request</a>
+                </div>
+            {% else %}
+                <a href="{% url 'accounts:owner_access_request' %}" class="btn btn-brand">Become an Ajo Owner</a>
+            {% endif %}
         </section>
     {% endif %}
 
     <section class="workspace-section dashboard-groups-section">
-
         <div class="workspace-section-heading">
             <div>
-                <span class="section-eyebrow">YOUR GROUPS</span>
-                <h2>Continue where you left off</h2>
-                <p>Open a group to manage its members, cycles and activity.</p>
+                <h2>Groups I belong to</h2>
+                <p>Open a group to see its updates and your savings activity.</p>
             </div>
-
-            <a href="{% url 'groups:my_groups' %}" class="text-link">
-                View all groups →
-            </a>
+            <a href="{% url 'groups:my_groups' %}" class="text-link">View all groups →</a>
         </div>
 
         <div class="dashboard-group-grid">
-
             {% for membership in recent_groups %}
-                <a
-                    href="{% url 'groups:group_workspace' membership.group.id %}"
-                    class="dashboard-group-card"
-                >
+                <a href="{% url 'groups:group_workspace' membership.group.id %}" class="dashboard-group-card">
                     <div class="dashboard-group-card-top">
-                        <div class="group-avatar">
-                            {{ membership.group.name|first|upper }}
-                        </div>
-
-                        <span class="status-pill
-                            {% if membership.group.status == 'active' or membership.group.status == 'open' %}
-                                status-success
-                            {% elif membership.group.status == 'ready' %}
-                                status-info
-                            {% elif membership.group.status == 'draft' %}
-                                status-neutral
-                            {% else %}
-                                status-warning
-                            {% endif %}">
-                            {{ membership.group.get_status_display }}
-                        </span>
-
-                        {% if membership.unread_notification_count %}
-                            <span class="status-pill status-warning"
-                                  title="{{ membership.unread_notification_count }} unread group notifications">
-                                {{ membership.unread_notification_count }} needs attention
-                            </span>
-                        {% endif %}
+                        <div class="group-avatar">{{ membership.group.name|first|upper }}</div>
+                        <span class="status-pill status-neutral">{{ membership.group.get_status_display }}</span>
                     </div>
-
                     <h3>{{ membership.group.name }}</h3>
-                    <p>
-                        ₦{{ membership.group.contribution_amount|floatformat:2 }}
-                        · {{ membership.group.get_frequency_display }}
-                    </p>
-
+                    <p>₦{{ membership.group.contribution_amount|floatformat:2 }} · {{ membership.group.get_frequency_display }}</p>
                     <div class="dashboard-group-card-footer">
                         <span>{{ membership.get_role_display }}</span>
-                        <strong>Open group →</strong>
+                        <strong>Open →</strong>
                     </div>
                 </a>
-
             {% empty %}
-
                 <div class="group-directory-empty">
-                    <div class="group-empty-icon">+</div>
-                    <h3>No approved groups yet</h3>
-                    <p>Create your first group and bring your savings arrangement together.</p>
-                    <a href="{% url 'groups:create_group' %}" class="btn btn-brand">
-                        Create a group
-                    </a>
+                    <h3>You have not joined a group yet</h3>
+                    <p>Use an invitation link from a group owner to join a group.</p>
                 </div>
-
             {% endfor %}
-
         </div>
-
     </section>
-
 </section>
-
 {% endblock %}
