@@ -201,6 +201,10 @@ def login_view(request):
 
 
 def verify_email(request, uidb64, token):
+    next_url = _safe_next_url(
+        request,
+        request.GET.get("next") or request.POST.get("next"),
+    )
     UserModel = get_user_model()
     try:
         user_id = force_str(urlsafe_base64_decode(uidb64))
@@ -219,7 +223,10 @@ def verify_email(request, uidb64, token):
             "This verification link is invalid or has expired. Sign in and request a new link.",
         )
 
-    return redirect("accounts:login")
+    login_url = reverse("accounts:login")
+    if next_url:
+        login_url = f"{login_url}?{urlencode({'next': next_url})}"
+    return redirect(login_url)
 
 
 @login_required
