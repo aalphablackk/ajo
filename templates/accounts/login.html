@@ -61,6 +61,7 @@
 
                 <form method="POST" novalidate>
     {% csrf_token %}
+    {% if next %}<input type="hidden" name="next" value="{{ next }}">{% endif %}
 
     {{ form|crispy }}
 
@@ -79,7 +80,7 @@
 
                 <p class="auth-switch">
                     Don't have an account?
-                    <a href="{% url 'accounts:register' %}">
+                    <a href="{% url 'accounts:register' %}{% if next %}?next={{ next|urlencode }}{% endif %}">
                         Create an account
                     </a>
                 </p>
