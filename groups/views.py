@@ -424,9 +424,14 @@ def group_workspace(request, group_id):
     }
     cycle_attention_types.discard(GroupNotification.NotificationType.ROUND_ACTIVATED)
     cycle_attention_count = sum(1 for item in unread_types if item in cycle_attention_types)
+    payout_attention_types = {
+        GroupNotification.NotificationType.ROUND_ACTIVATED,
+        GroupNotification.NotificationType.PAYOUT_RECORDED,
+        GroupNotification.NotificationType.PAYOUT_CONFIRMED,
+        GroupNotification.NotificationType.PAYOUT_DISPUTED,
+    }
     payout_attention_count = sum(
-        1 for item in unread_types
-        if item == GroupNotification.NotificationType.ROUND_ACTIVATED
+        1 for item in unread_types if item in payout_attention_types
     )
     contribution_attention_types = {
         GroupNotification.NotificationType.CONTRIBUTION_SUBMITTED,
@@ -3297,6 +3302,9 @@ def mark_notification_read(request, notification_id):
         GroupNotification.NotificationType.CONTRIBUTION_SUBMITTED: "contributions",
         GroupNotification.NotificationType.CONTRIBUTION_VERIFIED: "contributions",
         GroupNotification.NotificationType.CONTRIBUTION_REJECTED: "contributions",
+        GroupNotification.NotificationType.PAYOUT_RECORDED: "payouts",
+        GroupNotification.NotificationType.PAYOUT_CONFIRMED: "payouts",
+        GroupNotification.NotificationType.PAYOUT_DISPUTED: "payouts",
     }
     tab = destination_tabs.get(notification.notification_type, "overview")
     return redirect(
