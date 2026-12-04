@@ -410,7 +410,7 @@ class AjoRound(models.Model):
 
     class RecordSource(models.TextChoices):
         HISTORICAL = "historical", "Imported historical record"
-        PLATFORM = "platform", "Managed by Digital Ajo"
+        PLATFORM = "platform", "Managed by AjoCircle"
 
     cycle = models.ForeignKey(
         AjoCycle,
