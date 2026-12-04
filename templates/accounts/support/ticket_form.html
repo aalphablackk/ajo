@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% load crispy_forms_tags %}
+{% block title %}New Support Request | AjoCircle{% endblock %}
+{% block content %}
+<div class="container py-4" style="max-width: 760px;">
+  <a href="{% url 'accounts:support_tickets' %}" class="text-decoration-none">← Back to support</a>
+  <h1 class="h3 mt-3">How can we help?</h1>
+  <p class="text-muted">Share enough detail for the support team to understand the issue. Do not include passwords, PINs or one-time codes.</p>
+  <form method="post" class="bg-white border rounded-3 p-4">{% csrf_token %}{{ form|crispy }}<button class="btn btn-brand mt-3" type="submit">Submit request</button></form>
+</div>
+{% endblock %}
