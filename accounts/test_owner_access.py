@@ -110,6 +110,23 @@ class OwnerAccessRequestTests(TestCase):
 
         self.assertRedirects(response, self.url)
 
+    def test_member_cannot_bypass_group_creation_with_post(self):
+        response = self.client.post(
+            reverse("groups:create_group"),
+            {"name": "Not allowed"},
+        )
+
+        self.assertRedirects(response, self.url)
+        from groups.models import AjoGroup
+        self.assertFalse(AjoGroup.objects.filter(name="Not allowed").exists())
+
+    def test_my_groups_hides_create_group_action_from_regular_member(self):
+        response = self.client.get(reverse("groups:my_groups"))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertNotContains(response, "Create a group")
+        self.assertContains(response, "Become an Ajo Owner")
+
     def test_approved_owner_can_open_group_creation_page(self):
         AjoOwnerAccessRequest.objects.create(
             user=self.user,
