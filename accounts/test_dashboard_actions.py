@@ -393,6 +393,16 @@ class DashboardActionCentreTests(TestCase):
             payment_reference="ACTION-OVERDUE-FULL-PENDING",
             status=ContributionSubmission.Status.PENDING,
         )
+        ContributionSubmission.objects.create(
+            ajo_round=self.ajo_round,
+            participant=self.participant,
+            payment_details_history=payment_history,
+            amount="3000.00",
+            payment_reference="ACTION-OVERDUE-VERIFIED",
+            status=ContributionSubmission.Status.VERIFIED,
+            reviewed_by=self.owner,
+            reviewed_at=timezone.now(),
+        )
         self.assertFalse(
             any(
                 item["key"] == "overdue_contributions"
@@ -463,3 +473,5 @@ class DashboardActionCentreTests(TestCase):
         self.assertContains(response, "Action Centre")
         self.assertContains(response, "Membership requests")
         self.assertContains(response, "Action Centre Ajo")
+        self.assertContains(response, "Other User")
+        self.assertContains(response, "Person:")
