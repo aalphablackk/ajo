@@ -2,6 +2,7 @@
 from django.shortcuts import render, redirect
 from django.contrib import messages
 from django.contrib.auth import authenticate, login, logout
+from django.contrib.auth import views as auth_views
 from django.contrib.auth.forms import AuthenticationForm
 from django.contrib.auth.decorators import login_required
 from django.views.decorators.http import require_POST
@@ -45,6 +46,35 @@ def register_view(request):
 
 
 
+
+
+class RateLimitedPasswordResetView(auth_views.PasswordResetView):
+    def post(self, request, *args, **kwargs):
+        remote_ip = request.META.get("REMOTE_ADDR", "unknown")
+        digest = hashlib.sha256(remote_ip.encode("utf-8")).hexdigest()
+        key = f"ajo:password-reset-attempts:{digest}"
+        limit = settings.PASSWORD_RESET_RATE_LIMIT_MAX_ATTEMPTS
+
+        if cache.get(key, 0) >= limit:
+            # Keep the same response as a normal reset request to avoid
+            # exposing whether an email address belongs to an account.
+            return redirect(self.get_success_url())
+
+        if not cache.add(
+            key,
+            1,
+            timeout=settings.PASSWORD_RESET_RATE_LIMIT_WINDOW_SECONDS,
+        ):
+            try:
+                cache.incr(key)
+            except ValueError:
+                cache.set(
+                    key,
+                    1,
+                    timeout=settings.PASSWORD_RESET_RATE_LIMIT_WINDOW_SECONDS,
+                )
+
+        return super().post(request, *args, **kwargs)
 
 
 def _login_attempt_cache_key(request):
@@ -125,8 +155,12 @@ def resend_email_verification(request):
     if request.user.email_verified:
         messages.info(request, "Your email address is already verified.")
     else:
-        queue_email_verification(request.user)
-        messages.success(request, "A new verification link has been sent to your email address.")
+        key = f"ajo:verification-resend:{request.user.pk}"
+        if cache.add(key, 1, timeout=60):
+            queue_email_verification(request.user)
+            messages.success(request, "A new verification link has been sent to your email address.")
+        else:
+            messages.info(request, "Please wait a minute before requesting another verification email.")
     return redirect("accounts:profile_edit")
 
 
