@@ -125,6 +125,13 @@
                             {% endif %}">
                             {{ membership.group.get_status_display }}
                         </span>
+
+                        {% if membership.unread_notification_count %}
+                            <span class="status-pill status-warning"
+                                  title="{{ membership.unread_notification_count }} unread group notifications">
+                                {{ membership.unread_notification_count }} needs attention
+                            </span>
+                        {% endif %}
                     </div>
 
                     <h3>{{ membership.group.name }}</h3>
