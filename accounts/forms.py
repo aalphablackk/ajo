@@ -6,6 +6,21 @@ from django.contrib.auth.password_validation import validate_password
 from .models import AjoOwnerAccessRequest, User, normalize_phone_number
 
 
+def clean_legal_full_name(value):
+    """Require a real-looking first and last name; preserve culturally valid punctuation."""
+    value = " ".join((value or "").split())
+    parts = value.split(" ")
+    if len(parts) < 2 or any(
+        not any(character.isalpha() for character in part)
+        or any(not (character.isalpha() or character in {"'", "’", "-"}) for character in part)
+        for part in parts
+    ):
+        raise forms.ValidationError(
+            "Enter your correct full name as it appears on your bank account, including at least your first and last name."
+        )
+    return value
+
+
 # Admin user creation form
 class UserCreationForm(forms.ModelForm):
     password1 = forms.CharField(
@@ -20,6 +35,9 @@ class UserCreationForm(forms.ModelForm):
     class Meta:
         model = User
         fields = ("email", "full_name", "phone_number")
+
+    def clean_full_name(self):
+        return clean_legal_full_name(self.cleaned_data.get("full_name"))
 
     def clean_phone_number(self):
         phone_number = self.cleaned_data.get("phone_number")
@@ -190,6 +208,9 @@ class ProfileEditForm(forms.ModelForm):
                 "accept": "image/jpeg,image/png,image/webp",
             }),
         }
+
+    def clean_full_name(self):
+        return clean_legal_full_name(self.cleaned_data.get("full_name"))
 
     def clean_phone_number(self):
         value = self.cleaned_data.get("phone_number")
