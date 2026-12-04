@@ -1,0 +1,50 @@
+{% extends "public_base.html" %}
+{% block title %}Terms of Service | AjoCircle{% endblock %}
+{% block content %}
+<section class="py-5">
+  <div class="container" style="max-width: 900px;">
+    <p class="text-uppercase small fw-semibold text-success mb-2">Using AjoCircle</p>
+    <h1 class="mb-2">Terms of Service</h1>
+    <p class="text-muted">Last updated: 4 December 2026</p>
+    <div class="alert alert-info">AjoCircle is currently an unregistered product operating under the name “AjoCircle”. These draft terms do not represent that AjoCircle is an incorporated company. The responsible operator's legal identity and formal contact details must be added before public launch.</div>
+
+    <h2 class="h4 mt-4">1. About the service</h2>
+    <p>AjoCircle provides online tools for organising rotational group savings (“Ajo”), managing group membership, recording contributions and payouts, maintaining evidence and communicating about group activity. The service helps users keep records; it does not replace the agreements members make with one another.</p>
+
+    <h2 class="h4 mt-4">2. Eligibility and accounts</h2>
+    <p>You must be legally capable of entering into an agreement and provide accurate account information. Keep your login credentials confidential and notify us promptly if you suspect unauthorised access. You are responsible for activity carried out through your account unless applicable law provides otherwise.</p>
+
+    <h2 class="h4 mt-4">3. Group participation and owner responsibilities</h2>
+    <p>Group members should understand and agree on contribution amounts, due dates, payout order, late-payment arrangements, dispute procedures and other group rules before participating. Group owners are responsible for managing their groups fairly, maintaining accurate information, reviewing submissions and communicating group decisions. AjoCircle may provide workflow controls but does not independently verify every agreement or statement made by a member.</p>
+
+    <h2 class="h4 mt-4">4. Contributions and payouts are handled manually</h2>
+    <p>Under the current service, members make transfers using payment details provided by their group. Group owners or payout recipients manually record, review or confirm contributions and payouts. AjoCircle does not currently initiate bank transfers, collect group contributions, hold pooled funds, operate a wallet or guarantee settlement. A record or status shown in the platform reflects information submitted or confirmed by users; it is not independent proof from a bank that a transfer settled.</p>
+    <p>Check recipient details carefully before sending money. Resolve payment questions directly with the relevant group participants and use the platform's evidence and dispute workflow to keep a record. Never share your banking password, card PIN or one-time passcode with another member or through AjoCircle.</p>
+
+    <h2 class="h4 mt-4">5. No guarantee of returns or repayment</h2>
+    <p>AjoCircle does not promise investment returns, guarantee that members will pay, guarantee that a group owner or recipient will perform, or insure group funds. Participation involves risks arising from the conduct and financial circumstances of other group participants. Make your own assessment before joining a group or transferring money.</p>
+
+    <h2 class="h4 mt-4">6. Acceptable use</h2>
+    <p>You must not misuse the service, impersonate another person, submit false payment evidence, access another user's records without permission, interfere with platform security, upload unlawful or harmful material, or use AjoCircle to facilitate fraud or other unlawful conduct. You must only upload information and documents you are authorised to share.</p>
+
+    <h2 class="h4 mt-4">7. Support, disputes and records</h2>
+    <p>You can contact the support team through the in-app ticket system. Support may help with platform functionality and account issues, but it cannot guarantee recovery of money transferred between users or decide private group disputes on behalf of the parties. Keep your own records of transfers and agreements.</p>
+
+    <h2 class="h4 mt-4">8. Availability and changes</h2>
+    <p>We aim to keep AjoCircle available and accurate, but the service may be interrupted for maintenance, security, provider outages or circumstances outside our control. We may change, suspend or discontinue features. We will take reasonable steps to communicate material changes where appropriate.</p>
+
+    <h2 class="h4 mt-4">9. Suspension and termination</h2>
+    <p>We may restrict or suspend access where reasonably necessary to protect users, investigate suspected misuse, comply with law or maintain platform security. You may stop using the service. Some group, financial and support records may remain for legitimate operational, dispute-resolution or legal purposes, as explained in the Privacy Policy.</p>
+
+    <h2 class="h4 mt-4">10. Liability</h2>
+    <p>To the extent permitted by applicable law, AjoCircle is not responsible for a member's failure to contribute, a group's decision, a bank's processing time, a transfer sent to incorrect details supplied by a user, or losses arising from agreements between group participants. Nothing in these terms excludes liability that cannot lawfully be excluded or limits rights that applicable law gives you.</p>
+
+    <h2 class="h4 mt-4">11. Privacy</h2>
+    <p>Our <a href="{% url 'accounts:privacy_policy' %}">Privacy Policy</a> explains how information is handled. By using the service, you acknowledge that you have had the opportunity to read it.</p>
+
+    <h2 class="h4 mt-4">12. Changes and contact</h2>
+    <p>We may revise these terms as the service changes. The updated version will be published on this page with a revised date. For questions, use the <a href="{% url 'accounts:support_tickets' %}">support area</a> or the official contact route published on AjoCircle's website.</p>
+    <p class="small text-muted mt-5">These are draft product terms, not legal advice. A Nigerian lawyer should review them before public launch, including the operator identity, consumer protection, liability, dispute resolution and any regulatory implications of the final service model.</p>
+  </div>
+</section>
+{% endblock %}
