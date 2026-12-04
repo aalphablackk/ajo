@@ -39,17 +39,25 @@ def register_view(request):
                     user = form.save()
             except IntegrityError:
                 email = form.cleaned_data.get("email", "").strip().lower()
-                if get_user_model().objects.filter(email__iexact=email).exists():
+                UserModel = get_user_model()
+                if UserModel.objects.filter(email__iexact=email).exists():
                     form.add_error(
                         "email",
                         "An account with this email already exists. Sign in or reset your password instead.",
+                    )
+                elif UserModel.objects.filter(
+                    phone_number=form.cleaned_data.get("phone_number")
+                ).exists():
+                    form.add_error(
+                        "phone_number",
+                        "This phone number is already linked to another account.",
                     )
                 else:
                     raise
             else:
                 queue_email_verification(user)
                 messages.success(
-                request,
+                    request,
                     "Your account has been created. Check your email for a verification link. You can sign in while verification is pending."
                 )
 
