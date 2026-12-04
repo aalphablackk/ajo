@@ -133,6 +133,9 @@ class RegistrationForm(forms.ModelForm):
         model = User
         fields = ("email", "full_name", "phone_number")
 
+    def clean_full_name(self):
+        return clean_legal_full_name(self.cleaned_data.get("full_name"))
+
     def clean_phone_number(self):
         phone_number = self.cleaned_data.get("phone_number")
         try:
