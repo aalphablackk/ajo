@@ -1106,11 +1106,7 @@ def cycle_overview(request, group_id):
         )
         .order_by("cycle_number")
     )
-    latest_cycle = (
-        group.cycles
-        .order_by("-cycle_number")
-        .first()
-    )
+    latest_cycle = cycles.order_by("-cycle_number").first()
     payment_details = GroupPaymentDetails.objects.filter(group=group).first()
     approved_member_count = group.memberships.filter(
         status=GroupMembership.Status.APPROVED,
