@@ -4279,6 +4279,66 @@ class ContributionServiceTests(GroupTestBase):
             payment_reference=reference,
             evidence=evidence,
         )
+
+    def test_member_report_shows_verified_pending_and_outstanding_amounts(self):
+        verified_submission = self.submit(
+            amount="3000.00",
+            reference="REPORT-VERIFIED-001",
+        )
+        verify_contribution_submission(
+            submission_id=verified_submission.id,
+            actor=self.owner,
+        )
+        self.submit(
+            amount="2000.00",
+            reference="REPORT-PENDING-001",
+        )
+        self.client.force_login(self.member)
+
+        response = self.client.get(
+            reverse("groups:group_report", args=[self.group.id])
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context["report_role"], "member")
+        self.assertEqual(response.context["verified_contribution_total"], Decimal("3000.00"))
+        self.assertEqual(response.context["pending_contribution_total"], Decimal("2000.00"))
+        self.assertEqual(response.context["outstanding_contribution_total"], Decimal("5000.00"))
+
+    def test_owner_report_shows_group_wide_expected_and_received_totals(self):
+        verified_submission = self.submit(
+            amount="3000.00",
+            reference="OWNER-REPORT-VERIFIED-001",
+        )
+        verify_contribution_submission(
+            submission_id=verified_submission.id,
+            actor=self.owner,
+        )
+        self.submit(
+            amount="2000.00",
+            reference="OWNER-REPORT-PENDING-001",
+        )
+        self.client.force_login(self.owner)
+
+        response = self.client.get(
+            reverse("groups:group_report", args=[self.group.id])
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context["report_role"], "owner")
+        self.assertEqual(response.context["expected_active_contribution_total"], Decimal("20000.00"))
+        self.assertEqual(response.context["verified_contribution_total"], Decimal("3000.00"))
+        self.assertEqual(response.context["pending_contribution_total"], Decimal("2000.00"))
+        self.assertEqual(response.context["outstanding_contribution_total"], Decimal("15000.00"))
+
+    def test_unrelated_user_cannot_open_group_report(self):
+        self.client.force_login(self.other_user)
+
+        response = self.client.get(
+            reverse("groups:group_report", args=[self.group.id])
+        )
+
+        self.assertEqual(response.status_code, 404)
     def test_valid_pdf_evidence_passes_form_validation(self):
         evidence = SimpleUploadedFile(
             "receipt.pdf",
