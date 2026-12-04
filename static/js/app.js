@@ -27,6 +27,43 @@ window.showAppModal = function (title, message, variant = "info") {
 };
 
 document.addEventListener("DOMContentLoaded", () => {
+    // Prevent accidental duplicate POSTs. Keep the clicked submit control
+    // disabled and show progress until the browser receives the response.
+    // Forms that manage their own AJAX state opt out and handle it locally.
+    document.querySelectorAll('form[method="post" i]:not([data-no-loading])').forEach((form) => {
+        if (form.id === "paymentDetailsForm") return;
+
+        form.addEventListener("submit", (event) => {
+            if (form.dataset.submitting === "true") {
+                event.preventDefault();
+                event.stopImmediatePropagation();
+                return;
+            }
+
+            form.dataset.submitting = "true";
+            const submitControls = form.querySelectorAll(
+                'button[type="submit"], input[type="submit"], button:not([type])'
+            );
+
+            submitControls.forEach((control) => {
+                if (control.disabled) return;
+                control.dataset.wasEnabled = "true";
+                control.disabled = true;
+                control.setAttribute("aria-busy", "true");
+
+                if (control.tagName === "BUTTON") {
+                    const label = control.dataset.loadingText || "Processing...";
+                    control.dataset.originalHtml = control.innerHTML;
+                    control.innerHTML = '<span class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>' + label;
+                } else {
+                    control.dataset.originalValue = control.value;
+                    control.value = control.dataset.loadingText || "Processing...";
+                }
+            });
+        });
+    });
+
+
     // Optional notification chime. The user enables it explicitly so the
     // browser can unlock audio playback after a real interaction.
     const soundToggle = document.getElementById("notificationSoundToggle");
