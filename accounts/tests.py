@@ -9,7 +9,7 @@ from django.core.cache import cache
 from django.db import IntegrityError
 from unittest.mock import patch
 
-from accounts.email_verification import email_verification_token
+from accounts.email_verification import email_verification_token, send_email_verification
 
 from groups.models import AjoGroup, GroupMembership, GroupNotification
 
@@ -596,6 +596,14 @@ class EmailVerificationTests(TestCase):
         )
         self.user.refresh_from_db()
         self.assertTrue(self.user.email_verified)
+
+    def test_verification_email_contains_invitation_return_destination(self):
+        invitation_url = "/groups/invite/123e4567-e89b-12d3-a456-426614174000/"
+        self.assertTrue(
+            send_email_verification(self.user, next_url=invitation_url)
+        )
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertIn("next=%2Fgroups%2Finvite%2F", mail.outbox[0].body)
 
     def test_verification_rejects_external_next_destination(self):
         response = self.client.get(
