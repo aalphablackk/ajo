@@ -2,6 +2,12 @@
 from django.test import TestCase, override_settings
 from django.urls import reverse
 from django.contrib.auth import get_user_model
+from django.core import mail
+from django.utils.encoding import force_bytes
+from django.utils.http import urlsafe_base64_encode
+from django.core.cache import cache
+
+from accounts.email_verification import email_verification_token
 from accounts.email_verification import email_verification_token
 from django.utils.encoding import force_bytes
 from django.utils.http import urlsafe_base64_encode
@@ -317,10 +323,6 @@ class ProfileEditTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertIn("phone_number", response.context["form"].errors)
 
-
-
-from django.test import override_settings
-from django.core import mail
 
 
 @override_settings(
