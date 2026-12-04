@@ -5,6 +5,7 @@ from django.core.mail import send_mail
 from django.db import transaction
 from django.template.loader import render_to_string
 from django.urls import reverse
+from django.utils.http import urlencode
 from django.contrib.auth.tokens import PasswordResetTokenGenerator
 from django.utils.encoding import force_bytes
 from django.utils.http import urlsafe_base64_encode
@@ -22,13 +23,18 @@ class EmailVerificationTokenGenerator(PasswordResetTokenGenerator):
 email_verification_token = EmailVerificationTokenGenerator()
 
 
-def send_email_verification(user):
+def send_email_verification(user, next_url=""):
     uidb64 = urlsafe_base64_encode(force_bytes(user.pk))
     token = email_verification_token.make_token(user)
     site_url = settings.SITE_URL.rstrip("/")
-    verification_url = (
-        f"{site_url}{reverse('accounts:verify_email', kwargs={'uidb64': uidb64, 'token': token})}"
+    verification_path = reverse(
+        "accounts:verify_email",
+        kwargs={"uidb64": uidb64, "token": token},
     )
+    verification_query = urlencode({"next": next_url}) if next_url else ""
+    verification_url = f"{site_url}{verification_path}"
+    if verification_query:
+        verification_url = f"{verification_url}?{verification_query}"
     context = {
         "user": user,
         "verification_url": verification_url,
@@ -59,7 +65,10 @@ def send_email_verification(user):
         return False
 
 
-def queue_email_verification(user):
+def queue_email_verification(user, next_url=""):
     transaction.on_commit(
-        lambda user=user: send_email_verification(user)
+        lambda user=user, next_url=next_url: send_email_verification(
+            user,
+            next_url=next_url,
+        )
     )
