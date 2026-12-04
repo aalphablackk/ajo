@@ -5,11 +5,29 @@
       <stop offset="0" stop-color="#18a66f"/>
       <stop offset="1" stop-color="#07583f"/>
     </linearGradient>
+    <style>
+      .people { transform-box: fill-box; transform-origin: center bottom; animation: gather 2.8s ease-in-out infinite; }
+      .left { transform-origin: 16px 49px; animation: left-wave 2.8s ease-in-out infinite; }
+      .right { transform-origin: 48px 49px; animation: right-wave 2.8s ease-in-out infinite; }
+      @keyframes gather { 0%,100% { transform: translateY(0) } 50% { transform: translateY(-1.8px) } }
+      @keyframes left-wave { 0%,100% { transform: rotate(0) } 50% { transform: rotate(-5deg) } }
+      @keyframes right-wave { 0%,100% { transform: rotate(0) } 50% { transform: rotate(5deg) } }
+      @media (prefers-reduced-motion: reduce) {
+        .people,.left,.right { animation: none; }
+      }
+    </style>
   </defs>
   <rect x="2" y="2" width="60" height="60" rx="18" fill="url(#green)"/>
-  <circle cx="32" cy="21" r="7" fill="#fff"/>
-  <circle cx="17" cy="27" r="5" fill="#e7c46b"/>
-  <circle cx="47" cy="27" r="5" fill="#e7c46b"/>
-  <path d="M19 47c0-8 5.8-14 13-14s13 6 13 14v2H19z" fill="#fff"/>
-  <path d="M7.5 47c.4-6.3 4.1-10.3 9.5-10.3 2.3 0 4.2.7 5.7 2-2.2 2.4-3.5 5.5-3.7 9.1H7.5zM56.5 47c-.4-6.3-4.1-10.3-9.5-10.3-2.3 0-4.2.7-5.7 2 2.2 2.4 3.5 5.5 3.7 9.1h11.5z" fill="#e7c46b"/>
+  <g class="people">
+    <circle cx="32" cy="21" r="7" fill="#fff"/>
+    <path d="M19 47c0-8 5.8-14 13-14s13 6 13 14v2H19z" fill="#fff"/>
+  </g>
+  <g class="left">
+    <circle cx="17" cy="27" r="5" fill="#e7c46b"/>
+    <path d="M7.5 47c.4-6.3 4.1-10.3 9.5-10.3 2.3 0 4.2.7 5.7 2-2.2 2.4-3.5 5.5-3.7 9.1H7.5z" fill="#e7c46b"/>
+  </g>
+  <g class="right">
+    <circle cx="47" cy="27" r="5" fill="#e7c46b"/>
+    <path d="M56.5 47c-.4-6.3-4.1-10.3-9.5-10.3-2.3 0-4.2.7-5.7 2 2.2 2.4 3.5 5.5 3.7 9.1h11.5z" fill="#e7c46b"/>
+  </g>
 </svg>
