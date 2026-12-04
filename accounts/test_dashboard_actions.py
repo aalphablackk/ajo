@@ -1,6 +1,8 @@
 from django.contrib.auth import get_user_model
 from django.test import TestCase
 from django.urls import reverse
+from django.utils import timezone
+from datetime import timedelta
 
 from groups.models import (
     AjoCycle,
@@ -113,8 +115,10 @@ class DashboardActionCentreTests(TestCase):
 
         self.assertEqual(by_key["membership_requests"]["count"], 1)
         self.assertEqual(by_key["contribution_reviews"]["count"], 1)
-        self.assertIn("?tab=members", by_key["membership_requests"]["url"])
-        self.assertIn("?tab=contributions", by_key["contribution_reviews"]["url"])
+        self.assertIn("#membership-request-", by_key["membership_requests"]["url"])
+        self.assertIn("#contribution-submission-", by_key["contribution_reviews"]["url"])
+        self.assertEqual(by_key["membership_requests"]["member_name"], "Other User")
+        self.assertEqual(by_key["contribution_reviews"]["member_name"], "Action Member")
 
     def test_owner_sees_disputed_payout_until_it_is_resolved(self):
         payout = Payout.objects.create(
@@ -133,6 +137,8 @@ class DashboardActionCentreTests(TestCase):
             item for item in actions if item["key"] == "payout_disputes"
         )
         self.assertEqual(dispute_action["count"], 1)
+        self.assertIn(f"#payout-attempt-{payout.pk}", dispute_action["url"])
+        self.assertEqual(dispute_action["member_name"], "Action Member")
 
         payout.status = Payout.Status.FAILED
         payout.resolved_at = "2026-12-03T10:00:00Z"
@@ -328,6 +334,119 @@ class DashboardActionCentreTests(TestCase):
         self.assertTrue(
             any(item["key"] == "contribution_reviews" for item in actions)
         )
+
+
+    def test_owner_sees_overdue_contribution_using_reminder_threshold_and_balance(self):
+        self.ajo_round.scheduled_date = timezone.localdate() - timedelta(days=5)
+        self.ajo_round.save(update_fields=["scheduled_date"])
+        payment_history = GroupPaymentDetailsHistory.objects.create(
+            group=self.group,
+            version=1,
+            new_bank_name="Test Bank",
+            new_account_name=self.owner.full_name,
+            new_account_number="0123456789",
+            changed_by=self.owner,
+            reason="Initial payment setup",
+        )
+        ContributionSubmission.objects.create(
+            ajo_round=self.ajo_round,
+            participant=self.participant,
+            payment_details_history=payment_history,
+            amount="2000.00",
+            payment_reference="ACTION-OVERDUE-PARTIAL",
+            status=ContributionSubmission.Status.PENDING,
+        )
+
+        action = next(
+            item for item in self._actions(self.owner)
+            if item["key"] == "overdue_contributions"
+        )
+        self.assertEqual(action["member_name"], "Action Member")
+        self.assertEqual(action["cycle_number"], 1)
+        self.assertEqual(action["round_number"], 1)
+        self.assertIn("₦3,000.00", action["detail"])
+        self.assertIn(f"#cycle-{self.cycle.pk}", action["url"])
+        self.assertFalse(
+            any(
+                item["key"] == "overdue_contributions"
+                for item in self._actions(self.member)
+            )
+        )
+
+    def test_pending_and_verified_submissions_prevent_false_overdue_action(self):
+        self.ajo_round.scheduled_date = timezone.localdate() - timedelta(days=5)
+        self.ajo_round.save(update_fields=["scheduled_date"])
+        payment_history = GroupPaymentDetailsHistory.objects.create(
+            group=self.group,
+            version=1,
+            new_bank_name="Test Bank",
+            new_account_name=self.owner.full_name,
+            new_account_number="0123456789",
+            changed_by=self.owner,
+            reason="Initial payment setup",
+        )
+        ContributionSubmission.objects.create(
+            ajo_round=self.ajo_round,
+            participant=self.participant,
+            payment_details_history=payment_history,
+            amount="5000.00",
+            payment_reference="ACTION-OVERDUE-FULL-PENDING",
+            status=ContributionSubmission.Status.PENDING,
+        )
+        self.assertFalse(
+            any(
+                item["key"] == "overdue_contributions"
+                for item in self._actions(self.owner)
+            )
+        )
+
+    def test_daily_frequency_does_not_create_overdue_action(self):
+        self.cycle.frequency = AjoGroup.Frequency.DAILY
+        self.cycle.save(update_fields=["frequency"])
+        self.ajo_round.scheduled_date = timezone.localdate() - timedelta(days=5)
+        self.ajo_round.save(update_fields=["scheduled_date"])
+        self.assertFalse(
+            any(
+                item["key"] == "overdue_contributions"
+                for item in self._actions(self.owner)
+            )
+        )
+
+    def test_round_progression_respects_next_round_scheduled_date(self):
+        tomorrow = timezone.localdate() + timedelta(days=1)
+        next_round = AjoRound.objects.create(
+            cycle=self.cycle,
+            round_number=2,
+            participant=self.participant,
+            record_source=AjoRound.RecordSource.PLATFORM,
+            status=AjoRound.Status.UPCOMING,
+            scheduled_date=tomorrow,
+        )
+        self.assertFalse(
+            any(
+                item["key"] == "round_progression"
+                for item in self._actions(self.owner)
+            )
+        )
+
+        next_round.scheduled_date = timezone.localdate() - timedelta(days=1)
+        next_round.save(update_fields=["scheduled_date"])
+        action = next(
+            item for item in self._actions(self.owner)
+            if item["key"] == "round_progression"
+        )
+        self.assertEqual(action["member_name"], "Action Member")
+        self.assertEqual(action["cycle_number"], 1)
+        self.assertEqual(action["round_number"], 1)
+        self.assertIn("Next: Round 2", action["detail"])
+        self.assertIn(f"#cycle-{self.cycle.pk}", action["url"])
+
+    def test_final_round_is_eligible_for_cycle_completion(self):
+        action = next(
+            item for item in self._actions(self.owner)
+            if item["key"] == "round_progression"
+        )
+        self.assertEqual(action["detail"], "Final scheduled round")
 
     def test_dashboard_renders_action_centre_for_real_pending_work(self):
         GroupMembership.objects.create(
