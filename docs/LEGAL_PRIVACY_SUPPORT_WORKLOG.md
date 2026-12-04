@@ -50,7 +50,7 @@
 - `templates/legal/terms_of_service.html`
 - `templates/accounts/support/ticket_list.html`
 - `templates/accounts/support/ticket_form.html`
-- `templates/accounts/support/ticket_detail.html`
+- `templates/accounts/support/ticket_detail.html`\n- `templates/accounts/support/support_landing.html`
 - `templates/public_base.html`
 - `templates/components/sidebar_links.html`
 
