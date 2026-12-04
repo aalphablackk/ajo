@@ -5321,6 +5321,12 @@ class PayoutFundingServiceTests(ContributionServiceTests):
             actor=self.member,
             reason="The transfer has not reflected in my account.",
         )
+        resolve_payout_dispute(
+            payout_id=first_payout.id,
+            actor=self.owner,
+            outcome=Payout.Status.FAILED,
+            resolution_note="The bank confirmed that the transfer failed.",
+        )
 
         with self.assertRaises(ValidationError):
             record_payout(
