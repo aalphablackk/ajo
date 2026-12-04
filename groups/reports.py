@@ -243,6 +243,9 @@ def build_group_report(*, group, membership):
                 "pending": _total(
                     member_submissions.filter(status=ContributionSubmission.Status.PENDING)
                 ),
+                "rejected": _total(
+                    member_submissions.filter(status=ContributionSubmission.Status.REJECTED)
+                ),
                 "outstanding": member_outstanding,
                 "active_rounds": member_active_rows,
             })
