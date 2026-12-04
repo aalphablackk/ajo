@@ -264,6 +264,8 @@ class DashboardActionCentreTests(TestCase):
             item for item in actions if item["key"] == "historical_disputes"
         )
         self.assertEqual(dispute_action["count"], 1)
+        self.assertEqual(dispute_action["member_name"], "Action Member")
+        self.assertEqual(dispute_action["cycle_number"], 1)
         self.assertEqual(
             dispute_action["url"],
             reverse(
@@ -457,6 +459,12 @@ class DashboardActionCentreTests(TestCase):
             if item["key"] == "round_progression"
         )
         self.assertEqual(action["detail"], "Final scheduled round")
+        self.assertFalse(
+            any(
+                item["key"] == "round_progression"
+                for item in self._actions(self.member)
+            )
+        )
 
     def test_dashboard_renders_action_centre_for_real_pending_work(self):
         GroupMembership.objects.create(
