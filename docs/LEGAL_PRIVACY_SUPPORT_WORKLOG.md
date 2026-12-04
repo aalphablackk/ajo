@@ -11,7 +11,8 @@
 - AjoCircle is the product name.
 - Alphix Solution Limited is identified as the company operating the product.
 - Public legal pages and support pages use this relationship consistently.
-- No company registration number, registered office address, telephone number or email address has been invented.
+- Official support and privacy contact email supplied by the operator: `aalphablackk@gmail.com`.
+- No company registration number, registered office address or telephone number has been invented.
 - The support centre is the current in-product contact route.
 
 ## 2. Public legal information
@@ -78,7 +79,7 @@ The initial implementation was pulled and tested locally on 4 December 2026:
 - `git diff --check` — clean.
 - `python manage.py test` — 573 tests passed.
 
-The visual refinements and Alphix identity updates in this commit still require the user to pull and rerun tests and perform browser QA.
+The visual refinements, Alphix identity updates and published contact email were pulled and locally verified by the user: `python manage.py check` clean, 8 focused legal/support tests passed, full suite 573 tests passed, and `git diff --check` clean. Browser QA remains outstanding.
 
 ## 7. Production accuracy checklist
 
