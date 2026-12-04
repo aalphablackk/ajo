@@ -113,3 +113,31 @@ This review is based on the current feature-branch source. It is a source-level 
 - Do not describe the phase as fully complete or merge it as the complete Action Centre scope until the navigation/context gaps and the agreed overdue/round-progression scope are either implemented or explicitly deferred by product decision.
 - User-reported local test results must be recorded with their exact command output. The earlier 559-test result predates the payout-dispute follow-up; the current branch's latest full-suite result has not been independently observed in this review.
 - No PR merge was performed.
+
+
+## Follow-up implementation — overdue, progression and navigation
+
+### Implemented on the feature branch
+
+- Added owner overdue-contribution follow-ups for active cycles and platform-managed upcoming/active rounds.
+- The overdue threshold is derived from the existing `reminder_stage_for_round()` rule: non-daily cycles become overdue three days after the scheduled date. Daily cycles intentionally do not generate an overdue action because the existing reminder workflow has no daily overdue stage.
+- Outstanding amounts subtract both pending and verified submissions, matching the reminder workflow's rule that a member with submitted proof should not be reminded as though they have not paid. Fully covered participants are excluded.
+- Added read-only round-progression prompts for active cycles with an active platform-managed round. Eligibility mirrors the existing `advance_round()` preconditions: an active cycle and active platform round are required; if a next upcoming platform round exists, its scheduled date must have arrived. When there is no next round, the existing service permits final-cycle completion.
+- The dashboard does not advance rounds, send reminders, mutate contribution records or change any workflow status. Existing service and view checks remain authoritative when the owner takes action.
+- Added record anchors to pending membership requests, pending contribution submissions and payout attempts. Cycle cards have stable cycle anchors for overdue follow-ups and round progression.
+- Action cards now show the affected member, group, cycle/round context where available, relevant amount/context and a more descriptive CTA.
+- Historical review actions now include the assigned member's name.
+- No model changes or migrations were introduced.
+
+### Regression coverage added
+
+- Overdue contribution appears after the existing three-day threshold and reports the remaining amount after pending/verified submissions.
+- Fully submitted contributions do not create false overdue actions.
+- Daily-frequency cycles do not create overdue actions under the current reminder policy.
+- Round progression is hidden before the next round's scheduled date and appears once the date arrives.
+- Final scheduled rounds can surface the existing cycle-completion action.
+- Existing action navigation assertions now check stable record anchors and member context.
+
+### Verification status
+
+The implementation is committed to this feature branch, but it has not yet been executed in the user's local environment. Run the focused Action Centre suite, full Django test suite, system checks, migration check and diff check before considering the phase ready for merge. Browser testing remains a user-side verification step.
