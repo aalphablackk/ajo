@@ -1,3 +1,5 @@
+from datetime import timedelta
+
 from django.db import transaction
 from django.db.models import Sum
 from django.utils import timezone
@@ -32,13 +34,13 @@ def reminder_stage_for_round(*, frequency, scheduled_date, today):
             else None
         )
 
-    if today == scheduled_date - timezone.timedelta(days=2):
+    if today == scheduled_date - timedelta(days=2):
         return ContributionReminder.ReminderType.UPCOMING
 
     if today == scheduled_date:
         return ContributionReminder.ReminderType.DUE
 
-    if today == scheduled_date + timezone.timedelta(days=3):
+    if today == scheduled_date + timedelta(days=3):
         return ContributionReminder.ReminderType.OVERDUE
 
     return None
