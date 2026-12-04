@@ -108,11 +108,12 @@ def send_due_contribution_reminders(*, today=None):
         )
 
         for participant in participants:
-            if submitted_totals.get(participant.pk, 0) >= ajo_round.cycle.contribution_amount:
+            submitted_amount = submitted_totals.get(participant.pk, 0)
+            if submitted_amount >= ajo_round.cycle.contribution_amount:
                 skipped_count += 1
                 continue
 
-            reminder, created = ContributionReminder.objects.get_or_create(
+            _, created = ContributionReminder.objects.get_or_create(
                 ajo_round=ajo_round,
                 participant=participant,
                 reminder_type=stage,
@@ -143,18 +144,15 @@ def send_due_contribution_reminders(*, today=None):
                     f"{ajo_round.scheduled_date:%d %B %Y}. Please submit it or contact the group owner."
                 )
 
-            try:
-                create_group_notification(
-                    group=ajo_round.cycle.group,
-                    recipient=participant.membership.user,
-                    notification_type=GroupNotification.NotificationType.CONTRIBUTION_REMINDER,
-                    title=title,
-                    message=message,
-                )
-            except Exception:
-                # Roll back the idempotency record if notification creation fails,
-                # allowing the next scheduled run to retry this participant.
-                raise
+            # The surrounding transaction rolls back the reminder record
+            # if notification creation fails, allowing a later retry.
+            create_group_notification(
+                group=ajo_round.cycle.group,
+                recipient=participant.membership.user,
+                notification_type=GroupNotification.NotificationType.CONTRIBUTION_REMINDER,
+                title=title,
+                message=message,
+            )
 
             created_count += 1
 
