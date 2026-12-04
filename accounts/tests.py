@@ -253,7 +253,7 @@ class LoginTests(TestCase):
                 "next": invitation_url,
             },
         )
-        self.assertRedirects(response, invitation_url)
+        self.assertRedirects(response, invitation_url, fetch_redirect_response=False)
 
     def test_unsafe_external_next_destination_is_ignored(self):
         response = self.client.post(
