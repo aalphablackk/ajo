@@ -1,6 +1,6 @@
 from decimal import Decimal
 from unittest.mock import patch
-from django.test import TestCase
+from django.test import TestCase, override_settings
 from django.contrib.auth import get_user_model
 from django.urls import reverse
 from django.utils import timezone
@@ -49,6 +49,8 @@ from .services import (
 )
 from .scheduling import calculate_payout_dates
 from django.core.exceptions import ValidationError
+from django.core import mail
+from .services import create_group_notification
 from .services import create_historical_import_batch
 from .services import create_historical_rounds
 from .services import create_historical_contribution
@@ -3846,6 +3848,57 @@ class NotificationServiceTests(GroupTestBase):
         )
 
         self.assertEqual(notifications, [])
+
+    @override_settings(
+        EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend",
+        DEFAULT_FROM_EMAIL="AjoCircle <no-reply@example.com>",
+        SITE_URL="https://ajocircle.example",
+    )
+    def test_single_notification_sends_custom_branded_email_to_recipient(self):
+        with self.captureOnCommitCallbacks(execute=True):
+            notification = create_group_notification(
+                group=self.group,
+                recipient=self.member,
+                actor=self.owner,
+                notification_type=GroupNotification.NotificationType.CONTRIBUTION_SUBMITTED,
+                title="Contribution submitted",
+                message="A contribution is waiting for your review.",
+            )
+
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertEqual(mail.outbox[0].to, [self.member.email])
+        self.assertEqual(
+            mail.outbox[0].from_email,
+            "AjoCircle <no-reply@example.com>",
+        )
+        self.assertIn("AjoCircle", mail.outbox[0].subject)
+        self.assertIn("A contribution is waiting", mail.outbox[0].body)
+        self.assertIn("https://ajocircle.example/groups/notifications/", mail.outbox[0].body)
+        self.assertIsNotNone(notification.pk)
+
+    @override_settings(
+        EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend",
+        DEFAULT_FROM_EMAIL="AjoCircle <no-reply@example.com>",
+    )
+    def test_group_notifications_email_only_approved_members(self):
+        self.member_membership.status = GroupMembership.Status.APPROVED
+        self.member_membership.save(update_fields=["status"])
+
+        with self.captureOnCommitCallbacks(execute=True):
+            notifications = notify_group_members(
+                group=self.group,
+                actor=self.owner,
+                notification_type=GroupNotification.NotificationType.CYCLE_ACTIVATED,
+                title="Cycle activated",
+                message="Your Ajo cycle is now active.",
+            )
+
+        self.assertEqual(len(notifications), 2)
+        self.assertEqual(len(mail.outbox), 2)
+        self.assertEqual(
+            {message.to[0] for message in mail.outbox},
+            {self.owner.email, self.member.email},
+        )
 
 
 class WorkflowMembershipNotificationTests(GroupTestBase):
