@@ -1,7 +1,7 @@
 {% extends "base.html" %}
-{% load static %}
+{% load static crispy_forms_tags %}
 
-{% block title %}Edit profile | Digital Ajo{% endblock %}
+{% block title %}Edit profile | AjoCircle{% endblock %}
 
 {% block content %}
 <section class="workspace-page profile-edit-page">
@@ -53,31 +53,10 @@
 
             <form method="post" enctype="multipart/form-data" novalidate>
                 {% csrf_token %}
-                {% if form.non_field_errors %}
-                    <div class="alert alert-danger">{{ form.non_field_errors }}</div>
-                {% endif %}
+                {{ form.non_field_errors }}
+                {{ form|crispy }}
 
-                <div class="mb-3">
-                    <label class="form-label" for="{{ form.full_name.id_for_label }}">Full name</label>
-                    {{ form.full_name }}
-                    {% for error in form.full_name.errors %}<div class="field-error">{{ error }}</div>{% endfor %}
-                </div>
-
-                <div class="mb-3">
-                    <label class="form-label" for="{{ form.phone_number.id_for_label }}">Phone number</label>
-                    {{ form.phone_number }}
-                    <div class="form-text">This number must not be used by another account.</div>
-                    {% for error in form.phone_number.errors %}<div class="field-error">{{ error }}</div>{% endfor %}
-                </div>
-
-                <div class="mb-4">
-                    <label class="form-label" for="{{ form.profile_picture.id_for_label }}">Profile photo</label>
-                    {{ form.profile_picture }}
-                    <div class="form-text">JPG, PNG or WebP. Maximum size: 5 MB.</div>
-                    {% for error in form.profile_picture.errors %}<div class="field-error">{{ error }}</div>{% endfor %}
-                </div>
-
-                <div class="d-flex flex-wrap gap-2">
+                <div class="d-flex flex-wrap gap-2 mt-4">
                     <button type="submit" class="btn btn-brand">Save profile</button>
                     <a href="{% url 'accounts:dashboard' %}" class="btn btn-light">Cancel</a>
                 </div>
