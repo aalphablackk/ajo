@@ -22,7 +22,7 @@ def send_notification_email(notification):
             "notification": notification,
             "group": notification.group,
             "notification_url": f"{site_url}{reverse('groups:notification_list')}",
-            "logo_url": f"{site_url}{static('images/ajocircle-logo.svg')}",
+            "logo_url": f"{site_url}{static('images/ajocircle-logo.png')}",
         }
         subject = f"{notification.title} | AjoCircle"
         text_body = render_to_string("emails/notification.txt", context)
