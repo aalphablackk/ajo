@@ -5151,6 +5151,38 @@ class PayoutFundingServiceTests(ContributionServiceTests):
             ).exists()
         )
 
+    def test_member_cycle_overview_does_not_expose_unjoined_latest_cycle(self):
+        other_membership = GroupMembership.objects.create(
+            group=self.group,
+            user=self.other_user,
+            role=GroupMembership.Role.MEMBER,
+            status=GroupMembership.Status.APPROVED,
+        )
+        other_cycle = AjoCycle.objects.create(
+            group=self.group,
+            cycle_number=2,
+            contribution_amount=Decimal("10000.00"),
+            frequency=AjoGroup.Frequency.MONTHLY,
+            payout_method=AjoGroup.PayoutMethod.MANUAL,
+            status=AjoCycle.Status.ACTIVE,
+        )
+        CycleParticipant.objects.create(
+            cycle=other_cycle,
+            membership=other_membership,
+            status=CycleParticipant.Status.ACTIVE,
+            payout_position=1,
+        )
+        self.client.force_login(self.member)
+
+        response = self.client.get(
+            reverse("groups:cycle_overview", args=[self.group.id])
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context["latest_cycle"].id, self.cycle.id)
+        visible_cycle_ids = {cycle.id for cycle in response.context["cycles"]}
+        self.assertNotIn(other_cycle.id, visible_cycle_ids)
+
     def test_member_payout_tab_does_not_expose_unrelated_cycles(self):
         other_membership = GroupMembership.objects.create(
             group=self.group,
