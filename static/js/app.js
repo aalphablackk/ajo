@@ -88,7 +88,8 @@ document.addEventListener("DOMContentLoaded", () => {
     let previousUnreadCount = Number(document.body.dataset.unreadNotificationCount || 0);
     const checkForNewNotifications = async () => {
         try {
-            const response = await fetch("/groups/notifications/status/", {
+            const statusUrl = document.body.dataset.notificationStatusUrl || "/groups/notifications/status/";
+            const response = await fetch(statusUrl, {
                 headers: { "Accept": "application/json" },
                 credentials: "same-origin",
             });
