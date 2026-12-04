@@ -6540,6 +6540,54 @@ class MyGroupsAttentionAndNotificationTests(GroupTestBase):
             "Leaving is unavailable while a cycle is active or paused.",
         )
 
+    def test_opening_contributions_tab_marks_only_group_contribution_alerts_read(self):
+        contribution_alert = GroupNotification.objects.create(
+            group=self.group,
+            recipient=self.owner,
+            notification_type=GroupNotification.NotificationType.CONTRIBUTION_SUBMITTED,
+            title="New contribution",
+            message="A member submitted a contribution.",
+        )
+        unrelated_alert = GroupNotification.objects.create(
+            group=self.group,
+            recipient=self.owner,
+            notification_type=GroupNotification.NotificationType.CYCLE_ACTIVATED,
+            title="Cycle activated",
+            message="The cycle is now active.",
+        )
+        other_group = AjoGroup.objects.create(
+            owner=self.owner,
+            name="Another Group",
+            contribution_amount=Decimal("5000.00"),
+            frequency=AjoGroup.Frequency.MONTHLY,
+            max_members=5,
+            payout_method=AjoGroup.PayoutMethod.MANUAL,
+            status=AjoGroup.Status.OPEN,
+        )
+        other_group_alert = GroupNotification.objects.create(
+            group=other_group,
+            recipient=self.owner,
+            notification_type=GroupNotification.NotificationType.CONTRIBUTION_SUBMITTED,
+            title="Another contribution",
+            message="A contribution was submitted elsewhere.",
+        )
+        self.client.force_login(self.owner)
+
+        response = self.client.get(
+            reverse("groups:group_workspace", args=[self.group.id]),
+            {"tab": "contributions"},
+        )
+
+        self.assertEqual(response.status_code, 200)
+        contribution_alert.refresh_from_db()
+        unrelated_alert.refresh_from_db()
+        other_group_alert.refresh_from_db()
+        self.assertTrue(contribution_alert.is_read)
+        self.assertIsNotNone(contribution_alert.read_at)
+        self.assertFalse(unrelated_alert.is_read)
+        self.assertFalse(other_group_alert.is_read)
+
+
     def test_notification_redirects_to_relevant_workspace_tab(self):
         notification = GroupNotification.objects.create(
             group=self.group,
