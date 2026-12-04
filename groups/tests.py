@@ -6583,6 +6583,44 @@ class MyGroupsAttentionAndNotificationTests(GroupTestBase):
             reverse("groups:leave_group", args=[self.group.id]),
         )
 
+    def test_owner_sees_delete_action_for_unstarted_group_without_rounds(self):
+        self.client.force_login(self.owner)
+
+        response = self.client.get(reverse("groups:my_groups"))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Delete group")
+        self.assertContains(
+            response,
+            reverse("groups:delete_group", args=[self.group.id]),
+        )
+
+    def test_owner_does_not_see_delete_action_when_cycle_is_active(self):
+        self.cycle.status = AjoCycle.Status.ACTIVE
+        self.cycle.save(update_fields=["status"])
+        self.client.force_login(self.owner)
+
+        response = self.client.get(reverse("groups:my_groups"))
+
+        self.assertNotContains(response, "Delete group")
+
+    def test_owner_does_not_see_delete_action_when_rounds_exist(self):
+        participant = CycleParticipant.objects.get(
+            cycle=self.cycle,
+            membership=self.owner_membership,
+        )
+        AjoRound.objects.create(
+            cycle=self.cycle,
+            round_number=1,
+            participant=participant,
+            status=AjoRound.Status.UPCOMING,
+        )
+        self.client.force_login(self.owner)
+
+        response = self.client.get(reverse("groups:my_groups"))
+
+        self.assertNotContains(response, "Delete group")
+
     def test_leave_action_is_available_before_cycle_activation(self):
         self.cycle.status = AjoCycle.Status.READY
         self.cycle.save(update_fields=["status"])
