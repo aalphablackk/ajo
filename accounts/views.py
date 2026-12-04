@@ -22,7 +22,10 @@ from groups.models import AjoGroup, GroupMembership, CycleParticipant, AjoCycle
 from .forms import RegistrationForm, ProfileEditForm, AjoOwnerAccessRequestForm
 from .models import AjoOwnerAccessRequest
 from .services import submit_ajo_owner_request
-from .notifications import notify_admins_of_owner_request
+from .notifications import (
+    notify_admins_of_owner_request,
+    notify_applicant_owner_request_received,
+)
 from .email_verification import queue_email_verification, email_verification_token, send_email_verification
 
 
@@ -351,6 +354,9 @@ def owner_access_request_view(request):
             else:
                 transaction.on_commit(
                     lambda request_id=owner_request.pk: notify_admins_of_owner_request(request_id)
+                )
+                transaction.on_commit(
+                    lambda request_id=owner_request.pk: notify_applicant_owner_request_received(request_id)
                 )
                 messages.success(
                     request,
