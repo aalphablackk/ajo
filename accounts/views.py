@@ -1,5 +1,7 @@
 
 from django.shortcuts import render, redirect, get_object_or_404
+from django.urls import reverse
+from django.utils.http import urlencode
 from django.contrib import messages
 from django.contrib.auth import authenticate, login, logout
 from django.contrib.auth import views as auth_views
@@ -11,7 +13,7 @@ from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
 from django.utils.encoding import force_str
-from django.utils.http import urlsafe_base64_decode
+from django.utils.http import urlsafe_base64_decode, url_has_allowed_host_and_scheme
 import hashlib
 
 from django.db import IntegrityError, transaction
@@ -32,8 +34,12 @@ from .dashboard_actions import get_dashboard_actions
 
 
 def register_view(request):
+    next_url = _safe_next_url(
+        request,
+        request.POST.get("next") or request.GET.get("next"),
+    )
     if request.user.is_authenticated:
-        return redirect("accounts:dashboard")
+        return redirect(next_url or "accounts:dashboard")
 
     if request.method == "POST":
         form = RegistrationForm(request.POST)
@@ -63,13 +69,13 @@ def register_view(request):
                 else:
                     raise
             else:
-                queue_email_verification(user)
+                queue_email_verification(user, next_url=next_url)
                 messages.success(
                     request,
                     "Your account has been created. Verify your email address before signing in. Check your inbox for the verification link."
                 )
 
-                return redirect("accounts:login")
+                return redirect(f"{reverse('accounts:login')}?{urlencode({'next': next_url})}" if next_url else "accounts:login")
     else:
         form = RegistrationForm()
 
@@ -127,10 +133,26 @@ def _record_login_failure(request):
             cache.set(key, 1, timeout=settings.AUTH_RATE_LIMIT_WINDOW_SECONDS)
 
 
+def _safe_next_url(request, candidate):
+    """Return a same-site redirect target, or an empty string for unsafe input."""
+    if candidate and url_has_allowed_host_and_scheme(
+        candidate,
+        allowed_hosts={request.get_host()},
+        require_https=request.is_secure(),
+    ):
+        return candidate
+    return ""
+
+
 def login_view(request):
+    next_url = _safe_next_url(
+        request,
+        request.POST.get("next") or request.GET.get("next"),
+    )
+
     if request.user.is_authenticated:
         if request.user.email_verified:
-            return redirect("accounts:dashboard")
+            return redirect(next_url or "accounts:dashboard")
         logout(request)
 
     if request.method == "POST":
@@ -148,7 +170,7 @@ def login_view(request):
             if not user.email_verified:
                 key = f"ajo:verification-resend:{user.pk}"
                 if cache.add(key, 1, timeout=60):
-                    if send_email_verification(user):
+                    if send_email_verification(user, next_url=next_url):
                         messages.warning(
                             request,
                             "Your email address is not verified yet. We have sent you a fresh verification link. Check your inbox and spam folder.",
@@ -168,13 +190,13 @@ def login_view(request):
             else:
                 login(request, user)
                 messages.success(request, "Welcome back!")
-                return redirect("accounts:dashboard")
+                return redirect(next_url or "accounts:dashboard")
         else:
             _record_login_failure(request)
     else:
         form = AuthenticationForm()
 
-    return render(request, "accounts/login.html", {"form": form})
+    return render(request, "accounts/login.html", {"form": form, "next": next_url})
 
 
 
