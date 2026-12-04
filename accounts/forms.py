@@ -102,6 +102,12 @@ class UserChangeForm(forms.ModelForm):
 
 # Public registration form
 class RegistrationForm(forms.ModelForm):
+    full_name = forms.CharField(
+        label="Full legal name",
+        max_length=150,
+        help_text="Enter your correct first and last name as shown on your bank account.",
+    )
+
     phone_number = forms.CharField(
         label="Phone number",
         required=True,
