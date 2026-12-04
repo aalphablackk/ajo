@@ -7,6 +7,10 @@ from django.contrib.auth.decorators import login_required
 from django.views.decorators.http import require_POST
 from django.core.cache import cache
 from django.conf import settings
+from django.contrib.auth import get_user_model
+from django.contrib.auth.tokens import default_token_generator
+from django.utils.encoding import force_str
+from django.utils.http import urlsafe_base64_decode
 import hashlib
 
 from django.db.models import Count, Q
@@ -14,6 +18,7 @@ from django.db.models import Count, Q
 from groups.models import AjoGroup, GroupMembership, CycleParticipant, AjoCycle
 
 from .forms import RegistrationForm, ProfileEditForm
+from .email_verification import queue_email_verification
 
 
 
@@ -25,11 +30,12 @@ def register_view(request):
         form = RegistrationForm(request.POST)
 
         if form.is_valid():
-            form.save()
+            user = form.save()
+            queue_email_verification(user)
 
             messages.success(
                 request,
-                "Your account has been created. You can now log in."
+                "Your account has been created. Check your email for a verification link. You can sign in while verification is pending."
             )
 
             return redirect("accounts:login")
@@ -87,6 +93,42 @@ def login_view(request):
         form = AuthenticationForm()
 
     return render(request, "accounts/login.html", {"form": form})
+
+
+
+
+
+def verify_email(request, uidb64, token):
+    UserModel = get_user_model()
+    try:
+        user_id = force_str(urlsafe_base64_decode(uidb64))
+        user = UserModel.objects.get(pk=user_id)
+    except (TypeError, ValueError, OverflowError, UserModel.DoesNotExist):
+        user = None
+
+    if user and default_token_generator.check_token(user, token):
+        if not user.email_verified:
+            user.email_verified = True
+            user.save(update_fields=["email_verified"])
+        messages.success(request, "Your email address has been verified.")
+    else:
+        messages.error(
+            request,
+            "This verification link is invalid or has expired. Sign in and request a new link.",
+        )
+
+    return redirect("accounts:login")
+
+
+@login_required
+@require_POST
+def resend_email_verification(request):
+    if request.user.email_verified:
+        messages.info(request, "Your email address is already verified.")
+    else:
+        queue_email_verification(request.user)
+        messages.success(request, "A new verification link has been sent to your email address.")
+    return redirect("accounts:profile_edit")
 
 
 @require_POST
