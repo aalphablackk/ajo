@@ -81,3 +81,35 @@ Implementation details, commits, focused test results, full-suite results and an
 - No payout records are deleted or rewritten. No payout service, settlement rule, route, model or migration is changed.
 - Added a regression test proving that a later confirmed replacement removes the dashboard action while the original disputed attempt remains stored as disputed.
 - Local verification is pending; do not treat this change as tested until the user runs the commands below.
+
+
+## Code review — 4 December 2026
+
+This review is based on the current feature-branch source. It is a source-level review, not a substitute for local test execution or browser QA.
+
+### Findings confirmed in source
+
+- The six existing action categories are read-only summaries and use current workflow statuses.
+- Owner-only membership, contribution, payout-dispute and historical-dispute summaries are scoped through the group owner relationship.
+- Payout confirmation is scoped to the active, approved participant's own membership.
+- Historical review is scoped to the assigned active participant and detailed existing-Ajo imports.
+- The payout-dispute correction keeps the original disputed payout intact and suppresses it when a later confirmed attempt exists for the same round.
+- The existing payout service treats a disputed latest attempt as requiring explicit resolution to failed/reversed before a replacement can be recorded. The observed historical sequence (disputed attempt followed by confirmed attempt) is therefore not a normal sequence produced by the current `record_payout()` service. The dashboard query is defensive for existing/imported/legacy data; this inconsistency should be investigated separately if it recurs.
+- Existing round advancement is owner-only, requires an active cycle and active platform-managed round, and observes the next round's scheduled date when a next round exists. It intentionally permits advancement while contributions remain outstanding and leaves outstanding contributions open for follow-up.
+
+### Remaining gaps against the proposed phase scope
+
+1. Action links still lead to broad workspace tabs for membership, contributions and payouts; they do not identify the exact pending record.
+2. Action cards show group name and aggregate count, but not the affected member, round or record-level context.
+3. Overdue contribution actions are not implemented. The current action aggregation has no overdue contribution category.
+4. Round progression actions are not implemented. The current action aggregation has no eligible-to-advance cycle category.
+5. The existing dashboard action tests verify aggregation, visibility and rendering, but do not verify browser-level completion of every linked workflow.
+6. Responsive layout and real-user workflow feedback remain pending.
+
+### Review disposition
+
+- No source-level issue was found that warrants changing the existing contribution, payout, membership, historical-import or round-advancement services as part of this read-only dashboard layer.
+- The current implementation is a safe foundation, but it does **not** satisfy all six agreed completion criteria.
+- Do not describe the phase as fully complete or merge it as the complete Action Centre scope until the navigation/context gaps and the agreed overdue/round-progression scope are either implemented or explicitly deferred by product decision.
+- User-reported local test results must be recorded with their exact command output. The earlier 559-test result predates the payout-dispute follow-up; the current branch's latest full-suite result has not been independently observed in this review.
+- No PR merge was performed.
