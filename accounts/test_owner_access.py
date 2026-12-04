@@ -148,6 +148,35 @@ class OwnerAccessRequestTests(TestCase):
 
         self.assertEqual(response.status_code, 200)
 
+    def test_staff_without_superuser_access_cannot_review_requests(self):
+        staff_user = User.objects.create_user(
+            email="staff@example.com",
+            full_name="Support Staff",
+            password="StrongPassword!2026",
+            is_staff=True,
+        )
+        self.client.force_login(staff_user)
+
+        response = self.client.get(
+            reverse("admin:accounts_ajoowneraccessrequest_changelist")
+        )
+
+        self.assertEqual(response.status_code, 403)
+
+    def test_rejected_request_does_not_allow_group_creation(self):
+        AjoOwnerAccessRequest.objects.create(
+            user=self.user,
+            full_name=self.user.full_name,
+            email=self.user.email,
+            phone_number=self.user.phone_number,
+            reason="Request was rejected.",
+            status=AjoOwnerAccessRequest.Status.REJECTED,
+        )
+
+        response = self.client.get(reverse("groups:create_group"))
+
+        self.assertRedirects(response, self.url)
+
     def test_admin_can_approve_request_and_member_gets_email(self):
         owner_request = AjoOwnerAccessRequest.objects.create(
             user=self.user,
