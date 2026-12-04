@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% load crispy_forms_tags %}
+{% block title %}New Support Request | AjoCircle{% endblock %}
+{% block content %}
+<style>
+.support-form-wrap{max-width:900px;margin:0 auto;padding:2rem 1rem 4rem}.support-form-hero{background:linear-gradient(125deg,#092d26,#116143);border-radius:20px;padding:2rem;color:#fff}.support-form-hero p{color:#d5e5dc}.support-form-card{background:#fff;border:1px solid #e5ebe7;border-radius:18px;padding:clamp(1.25rem,4vw,2.25rem);margin-top:1.25rem}.support-form-card label{font-weight:650;color:#28483a}.support-form-card .form-control,.support-form-card .form-select{border-color:#dce5de;border-radius:10px;padding:.75rem}.support-form-card .form-control:focus,.support-form-card .form-select:focus{border-color:#178457;box-shadow:0 0 0 .2rem #17845718}
+</style>
+<div class="support-form-wrap">
+  <a href="{% url 'accounts:support_tickets' %}" class="text-decoration-none small fw-semibold" style="color:#08784b">← Back to support</a>
+  <header class="support-form-hero mt-3"><div class="small text-uppercase fw-bold mb-2" style="letter-spacing:.13em;color:#e5c46b">AjoCircle support</div><h1 class="h2 fw-bold mb-2">Tell us what happened.</h1><p class="mb-0">Give us the details we need to help. Your request and every reply will be saved in your support centre.</p></header>
+  <form method="post" class="support-form-card">{% csrf_token %}{{ form|crispy }}<div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mt-4"><p class="small text-muted mb-0">Never include passwords, card PINs or one-time passcodes.</p><button class="btn btn-brand px-4 py-2" type="submit">Send request →</button></div></form>
+</div>
+{% endblock %}

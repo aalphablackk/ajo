@@ -43,6 +43,11 @@
 
     <p class="sidebar-section-label">ACCOUNT</p>
 
+    <a class="sidebar-link {% if request.resolver_match.url_name in 'support_tickets support_ticket_create support_ticket_detail' %}active{% endif %}" href="{% url 'accounts:support_tickets' %}">
+        <span class="sidebar-link-icon" aria-hidden="true">?</span>
+        <span>Help &amp; Support</span>
+    </a>
+
     <a class="sidebar-link {% if request.resolver_match.namespace == 'accounts' and request.resolver_match.url_name == 'profile_edit' %}active{% endif %}"
        href="{% url 'accounts:profile_edit' %}">
         {% include "components/user_avatar.html" with avatar_user=request.user avatar_class="sidebar-profile-avatar" %}

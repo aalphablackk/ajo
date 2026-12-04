@@ -1,0 +1,57 @@
+{% extends "public_base.html" %}
+{% block title %}Privacy Policy | AjoCircle{% endblock %}
+{% block meta_description %}Learn how Alphix Solution Limited handles personal information when you use AjoCircle.{% endblock %}
+{% block extra_css %}
+<style>
+.legal-page{background:#f6f8f7;padding:clamp(2.5rem,6vw,5rem) 0}.legal-wrap{max-width:1040px;margin:auto}.legal-hero{background:linear-gradient(130deg,#092d26,#10583f);color:#fff;border-radius:24px;padding:clamp(2rem,5vw,4rem);position:relative;overflow:hidden}.legal-hero:after{content:"";position:absolute;width:260px;height:260px;border:1px solid #ffffff24;border-radius:50%;right:-70px;top:-100px;box-shadow:0 0 0 35px #ffffff0a,0 0 0 70px #ffffff08}.legal-kicker{color:#e5c46b;font-size:.76rem;font-weight:800;letter-spacing:.15em;text-transform:uppercase}.legal-hero h1{font-weight:800;letter-spacing:-.04em;font-size:clamp(2.2rem,5vw,3.6rem)}.legal-hero p{color:#d5e5dc;max-width:650px}.legal-meta{font-size:.85rem;color:#c0d6ca}.legal-layout{display:grid;grid-template-columns:245px minmax(0,1fr);gap:2rem;margin-top:2rem;align-items:start}.legal-toc,.legal-content{background:#fff;border:1px solid #e5ebe7;border-radius:18px}.legal-toc{padding:1.25rem;position:sticky;top:1.5rem}.legal-toc strong{display:block;margin-bottom:.75rem;color:#123c30}.legal-toc a{display:block;padding:.45rem 0;color:#60736a;text-decoration:none;font-size:.9rem}.legal-toc a:hover{color:#08784b}.legal-content{padding:clamp(1.4rem,4vw,3rem)}.legal-content section{scroll-margin-top:2rem;padding-bottom:1.5rem;margin-bottom:1.5rem;border-bottom:1px solid #edf1ee}.legal-content section:last-child{border:0;margin:0;padding:0}.legal-content h2{font-size:1.15rem;font-weight:750;color:#123c30;margin-bottom:.8rem}.legal-content p,.legal-content li{color:#52645b;line-height:1.8}.legal-content a{color:#08784b}.legal-callout{background:#f0f6f2;border-left:4px solid #caa64a;padding:1rem 1.2rem;border-radius:0 12px 12px 0;color:#355348}.legal-company{font-weight:700;color:#173e31}.legal-bottom{color:#718078;font-size:.85rem;margin-top:1.5rem}@media(max-width:767px){.legal-layout{grid-template-columns:1fr}.legal-toc{position:static}.legal-toc nav{display:grid;grid-template-columns:1fr 1fr;gap:0 1rem}}
+</style>
+{% endblock %}
+{% block content %}
+<section class="legal-page">
+  <div class="container legal-wrap">
+    <header class="legal-hero">
+      <div class="legal-kicker mb-3">AjoCircle · Trust &amp; privacy</div>
+      <h1 class="mb-3">Your information.<br>Handled with care.</h1>
+      <p class="mb-4">This policy explains what information we use, why we use it, how it is protected and the choices available to you when you use AjoCircle.</p>
+      <div class="legal-meta">Operated by <strong>Alphix Solution Limited</strong> <span class="mx-2">·</span> Effective 4 December 2026</div>
+    </header>
+    <div class="legal-layout">
+      <aside class="legal-toc"><strong>On this page</strong><nav>
+        <a href="#controller">Who we are</a><a href="#information">Information we use</a><a href="#purposes">How we use it</a><a href="#sharing">Sharing</a><a href="#funds">Financial records</a><a href="#retention">Retention</a><a href="#rights">Your rights</a><a href="#security">Security</a><a href="#children">Children</a><a href="#changes">Updates &amp; contact</a>
+      </nav></aside>
+      <article class="legal-content">
+        <div class="legal-callout mb-4">AjoCircle is a group-savings coordination and record-keeping platform. We do not operate a wallet or receive, hold or transfer group contributions through the current service workflow.</div>
+        <section id="controller"><h2>1. Who is responsible for your information?</h2>
+          <p><span class="legal-company">Alphix Solution Limited</span> (“we”, “us” or “our”) operates AjoCircle and is responsible for personal information processed through the service. AjoCircle is the product name.</p>
+          <p>For privacy questions or requests, email <a href="mailto:aalphablackk@gmail.com">aalphablackk@gmail.com</a> or sign in and contact us through the <a href="{% url 'accounts:support_tickets' %}">AjoCircle Help &amp; Support centre</a>, selecting “Privacy or personal data”. We may ask you to verify your identity before responding.</p>
+        </section>
+        <section id="information"><h2>2. Information we use</h2><p>Depending on how you use AjoCircle, we may process:</p>
+          <ul><li><strong>Account information:</strong> full name, email address, phone number, password hash and profile image.</li><li><strong>Group information:</strong> group names, membership, invitations, contribution schedules, payout order and group activity.</li><li><strong>Financial records:</strong> contribution amounts, payment references, payout records, bank details supplied by a group owner and evidence files uploaded by users.</li><li><strong>Support and verification information:</strong> support conversations, owner-access requests and verification records.</li><li><strong>Technical information:</strong> session information, log events and security signals used to operate, troubleshoot and protect the service.</li></ul>
+          <p>Do not submit passwords, card PINs, one-time passcodes or information that is not needed for the service or your support request.</p>
+        </section>
+        <section id="purposes"><h2>3. How and why we use information</h2><p>We use information to create and secure accounts; organise Ajo groups; record contributions and payouts; manage member and owner workflows; send verification, service and reminder messages; investigate support requests and disputes; maintain platform security; prevent misuse; and comply with applicable legal obligations.</p>
+          <p>Our lawful basis depends on the activity and may include performing the service you request, our legitimate interests in operating and securing AjoCircle, compliance with a legal obligation, or your consent where consent is required. Where we rely on consent, you may withdraw it without affecting processing already carried out lawfully.</p>
+        </section>
+        <section id="sharing"><h2>4. When information is shared</h2><p>We share information only where it is reasonably needed for the purposes described in this policy:</p>
+          <ul><li>Group members can see group and financial records made available to them for participation in that group.</li><li>Group owners can access information needed to manage membership, contributions, payouts and disputes.</li><li>Technology providers may process information to provide hosting, database, email delivery, file storage, security and technical services.</li><li>We may disclose information where required by law or valid legal process, or where necessary to protect users and the service.</li></ul>
+          <p>We do not sell personal information. Some service providers may process information outside Nigeria. Where a cross-border transfer occurs, we apply the safeguards required by applicable data-protection law.</p>
+        </section>
+        <section id="funds"><h2>5. Contributions, payouts and evidence</h2><p>AjoCircle provides records and tools for group coordination. Members transfer money through arrangements made by their group. Group owners or recipients manually record, review or confirm activity. Under the current workflow, Alphix Solution Limited does not receive, hold, safeguard or transfer group funds on behalf of members.</p>
+          <p>Payment references, bank details and uploaded evidence support group administration and record keeping. Access to these records is controlled by account and group permissions. A platform record reflects information submitted or confirmed by users; it is not independent confirmation from a bank.</p>
+        </section>
+        <section id="retention"><h2>6. How long we keep information</h2><p>We retain information for as long as reasonably necessary to provide the service, maintain account and group histories, resolve disputes, protect the platform and meet legal obligations. The period depends on the type of information and the circumstances. When information is no longer needed, we take appropriate steps to delete or anonymise it, subject to lawful retention requirements and legitimate claims.</p>
+        </section>
+        <section id="rights"><h2>7. Your privacy rights</h2><p>Subject to applicable law, you may request access to your personal information, correction of inaccurate information, erasure or restriction of processing, object to certain processing, withdraw consent where consent is the basis, and exercise applicable data portability rights. Some information may need to be retained where the law permits or requires it, or where it is needed for legal claims.</p><p>Submit a request through <a href="{% url 'accounts:support_tickets' %}">Help &amp; Support</a> under “Privacy or personal data”. You may also lodge a complaint with the Nigeria Data Protection Commission (NDPC).</p>
+        </section>
+        <section id="security"><h2>8. How we protect information</h2><p>We use access controls and technical and organisational measures designed to protect information against unauthorised access, loss, alteration or disclosure. No online service can guarantee absolute security. Keep your password private, sign out of shared devices and report suspected account compromise promptly.</p>
+        </section>
+        <section id="children"><h2>9. Children</h2><p>AjoCircle is intended for adults who can participate in group savings arrangements. Do not create an account or submit another person's information unless you are authorised to do so.</p>
+        </section>
+        <section id="changes"><h2>10. Updates and contact</h2><p>We may update this policy when the service, our processing activities or applicable requirements change. The current version will be published on this page with its effective date. For questions, complaints or privacy requests, contact Alphix Solution Limited at <a href="mailto:aalphablackk@gmail.com">aalphablackk@gmail.com</a> or through the <a href="{% url 'accounts:support_tickets' %}">AjoCircle Help &amp; Support centre</a>.</p>
+        </section>
+        <div class="legal-bottom">© {% now "Y" %} Alphix Solution Limited · AjoCircle</div>
+      </article>
+    </div>
+  </div>
+</section>
+{% endblock %}
