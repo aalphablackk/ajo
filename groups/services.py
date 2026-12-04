@@ -1551,7 +1551,7 @@ def update_group_payment_details(
         )
 
     bank_name = bank_name.strip()
-    account_name = account_name.strip()
+    account_name = " ".join(account_name.split())
     account_number = account_number.strip()
     reason = reason.strip()
 
