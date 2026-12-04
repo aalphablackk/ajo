@@ -2,7 +2,7 @@
 from django.test import TestCase, override_settings
 from django.urls import reverse
 from django.contrib.auth import get_user_model
-from django.contrib.auth.tokens import default_token_generator
+from accounts.email_verification import email_verification_token
 from django.utils.encoding import force_bytes
 from django.utils.http import urlsafe_base64_encode
 from django.core import mail
@@ -75,7 +75,8 @@ class RegistrationTests(TestCase):
         SITE_URL="https://ajocircle.example",
     )
     def test_registration_sends_email_verification_link(self):
-        response = self.client.post(self.register_url, self.user_data)
+        with self.captureOnCommitCallbacks(execute=True):
+            response = self.client.post(self.register_url, self.user_data)
 
         self.assertRedirects(response, reverse("accounts:login"))
         user = User.objects.get(email="james@example.com")
@@ -423,7 +424,7 @@ class EmailVerificationTests(TestCase):
 
     def verification_url(self):
         uidb64 = urlsafe_base64_encode(force_bytes(self.user.pk))
-        token = default_token_generator.make_token(self.user)
+        token = email_verification_token.make_token(self.user)
         return reverse(
             "accounts:verify_email",
             kwargs={"uidb64": uidb64, "token": token},
@@ -452,9 +453,10 @@ class EmailVerificationTests(TestCase):
     def test_unverified_user_can_resend_verification_email(self):
         self.client.force_login(self.user)
 
-        response = self.client.post(
-            reverse("accounts:resend_email_verification")
-        )
+        with self.captureOnCommitCallbacks(execute=True):
+            response = self.client.post(
+                reverse("accounts:resend_email_verification")
+            )
 
         self.assertRedirects(response, reverse("accounts:profile_edit"))
         self.assertEqual(len(mail.outbox), 1)
