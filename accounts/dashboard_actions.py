@@ -56,8 +56,6 @@ def _append_group_actions(
                 or row.get("participant__membership__user__email")
                 or row.get("ajo_round__participant__membership__user__full_name")
                 or row.get("ajo_round__participant__membership__user__email")
-                or row.get("participant__membership__user__full_name")
-                or row.get("participant__membership__user__email")
                 or row.get("batch__member_name")
                 or ""
             ),
@@ -277,6 +275,8 @@ def get_dashboard_actions(user):
             "batch__cycle__group__name",
             "batch__cycle_id",
             "batch__cycle__cycle_number",
+            "participant__membership__user__full_name",
+            "participant__membership__user__email",
         )
         .annotate(action_count=Count("pk"))
         .order_by("batch__cycle__group__name", "batch__cycle__cycle_number")
