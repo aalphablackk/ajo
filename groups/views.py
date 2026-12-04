@@ -1255,6 +1255,7 @@ def reopen_group(request, group_id):
     return redirect("groups:group_workspace", group_id=group.id)
 
 
+@login_required
 @require_POST
 def delete_group(request, group_id):
     group_url = reverse("groups:group_workspace", args=[group_id])
