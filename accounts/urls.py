@@ -12,6 +12,8 @@ urlpatterns = [
     path("logout/", views.logout_view, name="logout"),
     path("dashboard/", views.dashboard_view, name="dashboard"),
     path("profile/edit/", views.profile_edit_view, name="profile_edit"),
+    path("verify-email/<uidb64>/<token>/", views.verify_email, name="verify_email"),
+    path("email-verification/resend/", views.resend_email_verification, name="resend_email_verification"),
     path(
         "password-reset/",
         auth_views.PasswordResetView.as_view(
