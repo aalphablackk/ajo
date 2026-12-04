@@ -60,6 +60,22 @@ class RegistrationTests(TestCase):
         )
         self.assertIn("phone_number", response.context["form"].errors)
 
+    def test_registration_requires_first_and_last_name(self):
+        for invalid_name in ("James", "James 123", "12345"):
+            data = self.user_data.copy()
+            data["full_name"] = invalid_name
+            response = self.client.post(self.register_url, data)
+            self.assertEqual(response.status_code, 200)
+            self.assertIn("full_name", response.context["form"].errors)
+            self.assertFalse(User.objects.filter(email="james@example.com").exists())
+
+    def test_registration_normalizes_full_name_spacing(self):
+        data = self.user_data.copy()
+        data["full_name"] = "  James   Akintoye  "
+        response = self.client.post(self.register_url, data)
+        self.assertRedirects(response, reverse("accounts:login"))
+        self.assertEqual(User.objects.get(email="james@example.com").full_name, "James Akintoye")
+
     def test_user_can_register(self):
         response = self.client.post(
             self.register_url,
