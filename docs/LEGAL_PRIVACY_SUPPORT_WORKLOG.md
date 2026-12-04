@@ -4,7 +4,7 @@
 **Product:** AjoCircle  
 **Branch:** `feature/legal-privacy-support`  
 **Started:** 4 December 2026  
-**Status:** Initial implementation and local test verification complete; branded legal/support page refinement committed for review.
+**Status:** Implementation, user-reported final verification, desktop/mobile browser QA, and legal-content review completed; ready for pull-request merge.
 
 ## 1. Operator and product identity
 
@@ -79,7 +79,9 @@ The initial implementation was pulled and tested locally on 4 December 2026:
 - `git diff --check` — clean.
 - `python manage.py test` — 573 tests passed.
 
-The visual refinements, Alphix identity updates and published contact email were pulled and locally verified by the user: `python manage.py check` clean, 8 focused legal/support tests passed, full suite 573 tests passed, and `git diff --check` clean. Browser QA remains outstanding.
+The visual refinements, Alphix identity updates and published contact email were pulled and locally verified by the user: `python manage.py check` clean, 8 focused legal/support tests passed, full suite 573 tests passed, and `git diff --check` clean.
+
+The operator subsequently confirmed that the final verification, desktop and mobile browser testing, and review of the legal wording/company details have been completed. This is recorded as user-confirmed completion; no additional command output or detailed browser test matrix was supplied in this handoff. The earlier automated results above remain the exact recorded test evidence.
 
 ## 7. Production accuracy checklist
 
