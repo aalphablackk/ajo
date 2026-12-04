@@ -33,6 +33,11 @@
             </div>
         </div>
 
+        <a href="{% url 'groups:group_report' group.id %}"
+           class="btn btn-outline-brand btn-sm">
+            View financial report
+        </a>
+
         <span class="status-pill
             {% if group.status == 'active' or group.status == 'open' %}
                 status-success
