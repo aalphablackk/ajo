@@ -163,3 +163,78 @@ class AjoOwnerAccessRequest(models.Model):
     def __str__(self):
         return f"{self.full_name} — {self.get_status_display()}"
 
+
+
+class SupportTicket(models.Model):
+    """A private support conversation opened by an authenticated member."""
+
+    class Category(models.TextChoices):
+        ACCOUNT = "account", "Account access"
+        GROUP = "group", "Ajo group"
+        CONTRIBUTION = "contribution", "Contribution"
+        PAYOUT = "payout", "Payout"
+        PRIVACY = "privacy", "Privacy or personal data"
+        OTHER = "other", "Other"
+
+    class Status(models.TextChoices):
+        OPEN = "open", "Open"
+        IN_PROGRESS = "in_progress", "In progress"
+        WAITING_USER = "waiting_user", "Waiting for member"
+        RESOLVED = "resolved", "Resolved"
+        CLOSED = "closed", "Closed"
+
+    class Priority(models.TextChoices):
+        LOW = "low", "Low"
+        NORMAL = "normal", "Normal"
+        HIGH = "high", "High"
+        URGENT = "urgent", "Urgent"
+
+    reference = models.UUIDField(default=__import__("uuid").uuid4, unique=True, editable=False)
+    requester = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE,
+        related_name="support_tickets",
+    )
+    subject = models.CharField(max_length=160)
+    category = models.CharField(max_length=20, choices=Category.choices, default=Category.OTHER)
+    description = models.TextField()
+    status = models.CharField(max_length=20, choices=Status.choices, default=Status.OPEN)
+    priority = models.CharField(max_length=10, choices=Priority.choices, default=Priority.NORMAL)
+    assigned_to = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, blank=True, null=True,
+        related_name="assigned_support_tickets",
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-updated_at"]
+        indexes = [
+            models.Index(fields=["requester", "status"], name="support_req_status_idx"),
+            models.Index(fields=["status", "priority"], name="support_status_priority_idx"),
+        ]
+
+    def __str__(self):
+        return f"Support {str(self.reference)[:8].upper()} — {self.subject}"
+
+
+class SupportMessage(models.Model):
+    ticket = models.ForeignKey(
+        SupportTicket, on_delete=models.CASCADE, related_name="messages"
+    )
+    author = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
+        related_name="support_messages",
+    )
+    message = models.TextField()
+    is_staff_reply = models.BooleanField(default=False)
+    is_internal = models.BooleanField(
+        default=False,
+        help_text="Internal notes are visible only to platform administrators.",
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["created_at"]
+
+    def __str__(self):
+        return f"Message on {self.ticket}"
