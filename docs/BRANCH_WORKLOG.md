@@ -117,7 +117,7 @@ The following results were reported from the developer's local environment durin
 | Full Django test suite | 517 passed | Most recent full-suite result reported before the Dashboard attention-badge code/tests were added |
 | `git diff --check` | Clean | Reported before the latest Dashboard badge additions |
 
-**Important:** The Dashboard badge implementation and its two regression tests have just been added to this branch and have not yet been run in the developer's local environment. Re-run focused dashboard/account tests and the full suite after pulling. Do not treat the previous 517-test result as verification of the latest branch head.
+**Latest verification (4 Dec 2026, commit 2ffc478):** the developer pulled the latest branch and reported python manage.py test passing **522/522 tests** in 108.188 seconds. The focused dashboard suite passed 5/5; accounts.tests passed 39/39; python manage.py check passed; python manage.py makemigrations --check --dry-run reported no changes; git diff --check was clean; and git status --short was empty. The earlier 517-test result is superseded.
 
 ## Remaining work before merge
 
@@ -128,8 +128,9 @@ The following results were reported from the developer's local environment durin
 5. Complete manual browser checks at phone, tablet, laptop and desktop widths, including navigation, forms, loading states, dashboard cards and group workflows.
 6. Verify email verification, password reset and group notification delivery against a real test SMTP provider; verify logo rendering in representative email clients.
 7. Verify production HTTPS, allowed hosts, proxy trust, shared cache and cache-table setup.
-8. Complete the end-to-end audit of group membership, cycle/round progression, existing-Ajo migration, contributions, payout dispute/replacement, reports, authorization and historical data.
-9. Resolve any remaining defects, update this work log with actual latest test output, and only then request final PR review/merge.
+8. Review the findings in docs/PRODUCT_AUDIT.md; distinguish intentional manual workflows from missing product capabilities.
+9. Complete browser/device QA, real SMTP delivery verification, and production infrastructure checks listed in the product audit.
+10. Resolve any merge-blocking findings, update the audit/work log, and only then request final PR review/merge.
 
 ## Suggested local verification commands
 
@@ -149,3 +150,39 @@ If the project uses a different test runner or settings module locally, use the 
 ---
 
 **Current status:** Implementation/documentation update pushed to the working branch. Dashboard attention badge is implemented in source with regression tests added, but the new tests and latest full suite still require local execution. PR #2 remains a draft and should not be merged until the outstanding verification and audit items above are complete.
+
+
+## 11. Final branch close-out — 4 December 2026
+
+### Dashboard attention list
+- Added a dedicated **Groups needing attention** section to the dashboard.
+- The section lists each group where the signed-in user owns the group and there are pending member requests, or where the user has unread group notifications.
+- Each group card displays separate counts for pending requests and unread updates and links directly to that group's workspace.
+- The query includes groups outside the four recent groups displayed in the normal dashboard list.
+- Added three regression tests for per-group pending request counts, unread notification inclusion, and exclusion of groups with no outstanding actions. The two existing notification-isolation tests remain in the same test class.
+- The group list is based on outstanding pending requests and unread notifications; it is not yet a comprehensive workflow-task engine for every possible owner/member action.
+
+### Migration alignment
+- Added groups/migrations/0029_alter_ajoround_record_source.py to record the AjoCircle display-label change for AjoRound.record_source.
+- The migration changes the field choices metadata label from the earlier Digital Ajo wording to AjoCircle wording; it does not change stored choice values.
+- The migration was applied locally and is committed to this branch.
+
+### Commits delivered in the final branch sequence
+- 1110a00 — fix(groups): align AjoRound record source migration
+- 27208f8 — feat(dashboard): list groups needing attention
+- 6c06841 — feat(dashboard): show actionable group attention list
+- 2ffc478 — test(dashboard): cover group attention list
+
+### Final reported local verification at 2ffc478
+| Command | Result |
+|---|---|
+| python manage.py test accounts.tests.DashboardGroupAttentionBadgeTests | 5/5 passed |
+| python manage.py test accounts.tests | 39/39 passed |
+| python manage.py check | No issues |
+| python manage.py makemigrations --check --dry-run | No changes detected |
+| git diff --check | Clean |
+| python manage.py test | **522/522 passed** in 108.188 seconds |
+| git status --short | Empty / clean working tree |
+| git log -1 --oneline | 2ffc478 test(dashboard): cover group attention list |
+
+The full suite is a local developer-reported run, not a substitute for CI or production validation. The PR remains open and draft at the time of this documentation update.
