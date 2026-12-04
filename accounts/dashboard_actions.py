@@ -5,7 +5,7 @@ read state. The existing views and services remain responsible for authorization
 and all state changes.
 """
 
-from django.db.models import Count
+from django.db.models import Count, Exists, OuterRef
 from django.urls import reverse
 
 from groups.models import (
@@ -108,12 +108,24 @@ def get_dashboard_actions(user):
         priority=20,
     )
 
+    # A disputed attempt remains in payout history, but it is no longer
+    # an outstanding owner action when a later attempt for the same round
+    # has been confirmed by the recipient.
+    later_confirmed_attempts = Payout.objects.filter(
+        ajo_round_id=OuterRef("ajo_round_id"),
+        status=Payout.Status.CONFIRMED,
+        recorded_at__gt=OuterRef("recorded_at"),
+    )
     disputed_payouts = (
         Payout.objects
         .filter(
             ajo_round__cycle__group__owner=user,
             status=Payout.Status.DISPUTED,
         )
+        .annotate(
+            has_later_confirmed_attempt=Exists(later_confirmed_attempts),
+        )
+        .filter(has_later_confirmed_attempt=False)
         .values(
             "ajo_round__cycle__group_id",
             "ajo_round__cycle__group__name",
