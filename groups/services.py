@@ -2663,6 +2663,15 @@ def record_payout(
             "A transfer reference is required."
         )
 
+    duplicate_transfer_reference = Payout.objects.filter(
+        ajo_round__cycle__group=group,
+        transfer_reference__iexact=transfer_reference,
+    ).exists()
+    if duplicate_transfer_reference:
+        raise ValidationError(
+            "This transfer reference has already been used for a payout in this group."
+        )
+
     if (
         not isinstance(payout_date, date)
         or isinstance(payout_date, datetime)
