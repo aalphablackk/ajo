@@ -4351,6 +4351,31 @@ class ContributionServiceTests(GroupTestBase):
         self.assertEqual(response.context["pending_contribution_total"], Decimal("2000.00"))
         self.assertEqual(response.context["outstanding_contribution_total"], Decimal("15000.00"))
 
+    def test_member_report_includes_completed_rounds_still_open_for_contributions(self):
+        AjoRound.objects.create(
+            cycle=self.cycle,
+            round_number=2,
+            participant=self.owner_participant,
+            status=AjoRound.Status.COMPLETED,
+            contributions_open=True,
+        )
+        self.client.force_login(self.member)
+
+        response = self.client.get(
+            reverse("groups:group_report", args=[self.group.id])
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(
+            response.context["expected_open_contribution_total"],
+            Decimal("20000.00"),
+        )
+        self.assertEqual(
+            response.context["outstanding_contribution_total"],
+            Decimal("20000.00"),
+        )
+        self.assertEqual(len(response.context["open_round_rows"]), 2)
+
     def test_unrelated_user_cannot_open_group_report(self):
         self.client.force_login(self.other_user)
 
