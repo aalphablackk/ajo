@@ -9,6 +9,7 @@ from django.views.decorators.http import require_POST
 from django.core.cache import cache
 from django.conf import settings
 from django.contrib.auth import get_user_model
+from django.core.exceptions import ValidationError
 from django.utils.encoding import force_str
 from django.utils.http import urlsafe_base64_decode
 import hashlib
@@ -18,7 +19,10 @@ from django.db.models import Count, Q
 
 from groups.models import AjoGroup, GroupMembership, CycleParticipant, AjoCycle
 
-from .forms import RegistrationForm, ProfileEditForm
+from .forms import RegistrationForm, ProfileEditForm, AjoOwnerAccessRequestForm
+from .models import AjoOwnerAccessRequest
+from .services import submit_ajo_owner_request
+from .notifications import notify_admins_of_owner_request
 from .email_verification import queue_email_verification, email_verification_token, send_email_verification
 
 
@@ -241,75 +245,40 @@ def profile_edit_view(request):
 @login_required
 def dashboard_view(request):
     user = request.user
-    attention_filter = Q(
-        group__notifications__recipient=user,
-        group__notifications__is_read=False,
-    )
 
     memberships = (
         GroupMembership.objects
-        .filter(
-            user=user,
-            status=GroupMembership.Status.APPROVED,
-        )
+        .filter(user=user, status=GroupMembership.Status.APPROVED)
         .select_related("group")
-        .annotate(
-            unread_notification_count=Count(
-                "group__notifications",
-                filter=attention_filter,
-                distinct=True,
-            ),
-        )
         .order_by("-joined_at")
     )
-
-    owned_groups = AjoGroup.objects.filter(owner=user)
-
-    pending_requests = GroupMembership.objects.filter(
-        group__owner=user,
-        role=GroupMembership.Role.MEMBER,
-        status=GroupMembership.Status.PENDING,
-    ).count()
-
-    # Build an actionable, group-by-group list. Pending requests are relevant
-    # to owners; unread notifications are relevant to their recipients.
-    groups_needing_attention = (
-        AjoGroup.objects
-        .filter(
-            Q(owner=user)
-            | Q(
-                memberships__user=user,
-                memberships__status=GroupMembership.Status.APPROVED,
-            )
-        )
-        .annotate(
-            pending_request_count=Count(
-                "memberships",
-                filter=Q(
-                    memberships__role=GroupMembership.Role.MEMBER,
-                    memberships__status=GroupMembership.Status.PENDING,
-                ),
-                distinct=True,
-            ),
-            unread_notification_count=Count(
-                "notifications",
-                filter=Q(
-                    notifications__recipient=user,
-                    notifications__is_read=False,
-                ),
-                distinct=True,
-            ),
-        )
-        .filter(
-            Q(pending_request_count__gt=0)
-            | Q(unread_notification_count__gt=0)
-        )
-        .order_by(
-            "-pending_request_count",
-            "-unread_notification_count",
-            "name",
-        )
+    owned_group_count = AjoGroup.objects.filter(owner=user).count()
+    owned_groups = (
+        AjoGroup.objects.filter(owner=user)
+        .order_by("-updated_at")[:4]
     )
+
+    owner_access_request = (
+        AjoOwnerAccessRequest.objects
+        .filter(user=user)
+        .order_by("-created_at")
+        .first()
+    )
+    has_owner_access = (
+        user.is_superuser
+        or AjoOwnerAccessRequest.objects.filter(
+            user=user,
+            status=AjoOwnerAccessRequest.Status.APPROVED,
+        ).exists()
+    )
+
+    pending_requests = 0
+    if has_owner_access:
+        pending_requests = GroupMembership.objects.filter(
+            group__owner=user,
+            role=GroupMembership.Role.MEMBER,
+            status=GroupMembership.Status.PENDING,
+        ).count()
 
     active_cycle_count = (
         CycleParticipant.objects
@@ -324,15 +293,84 @@ def dashboard_view(request):
         .count()
     )
 
-    recent_groups = memberships[:4]
-
     context = {
         "total_groups": memberships.count(),
-        "owned_group_count": owned_groups.count(),
+        "owned_group_count": owned_group_count,
         "pending_requests": pending_requests,
         "active_cycle_count": active_cycle_count,
-        "recent_groups": recent_groups,
-        "groups_needing_attention": groups_needing_attention,
+        "recent_groups": memberships[:5],
+        "owned_groups": owned_groups,
+        "owner_access_request": owner_access_request,
+        "has_owner_access": has_owner_access,
     }
-
     return render(request, "accounts/dashboard.html", context)
+
+
+@login_required
+def owner_access_request_view(request):
+    user = request.user
+
+    if not user.email_verified:
+        messages.warning(
+            request,
+            "Please verify your email before asking for owner access.",
+        )
+        return redirect("accounts:dashboard")
+
+    if user.is_superuser or AjoOwnerAccessRequest.objects.filter(
+        user=user,
+        status=AjoOwnerAccessRequest.Status.APPROVED,
+    ).exists():
+        messages.info(request, "You already have permission to create Ajo groups.")
+        return redirect("accounts:dashboard")
+
+    latest_request = (
+        AjoOwnerAccessRequest.objects
+        .filter(user=user)
+        .order_by("-created_at")
+        .first()
+    )
+
+    if latest_request and latest_request.status == AjoOwnerAccessRequest.Status.PENDING:
+        return render(
+            request,
+            "accounts/owner_access_request.html",
+            {"owner_request": latest_request, "form": None},
+        )
+
+    if request.method == "POST":
+        form = AjoOwnerAccessRequestForm(request.POST, user=user)
+        if form.is_valid():
+            try:
+                owner_request = submit_ajo_owner_request(
+                    user=user,
+                    cleaned_data=form.cleaned_data,
+                )
+            except ValidationError as exc:
+                form.add_error(None, exc.messages[0])
+            else:
+                transaction.on_commit(
+                    lambda request_id=owner_request.pk: notify_admins_of_owner_request(request_id)
+                )
+                messages.success(
+                    request,
+                    "Your request has been sent. We will email you after it is reviewed.",
+                )
+                return redirect("accounts:dashboard")
+    else:
+        initial = None
+        if latest_request and latest_request.status == AjoOwnerAccessRequest.Status.REJECTED:
+            initial = {
+                "full_name": latest_request.full_name,
+                "email": latest_request.email,
+                "phone_number": latest_request.phone_number,
+                "reason": latest_request.reason,
+                "experience": latest_request.experience,
+            }
+        form = AjoOwnerAccessRequestForm(user=user, initial=initial)
+
+    return render(
+        request,
+        "accounts/owner_access_request.html",
+        {"form": form, "owner_request": latest_request},
+    )
