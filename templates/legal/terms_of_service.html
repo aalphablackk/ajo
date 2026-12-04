@@ -1,50 +1,41 @@
 {% extends "public_base.html" %}
 {% block title %}Terms of Service | AjoCircle{% endblock %}
+{% block meta_description %}Read the terms governing your use of AjoCircle, operated by Alphix Solution Limited.{% endblock %}
+{% block extra_css %}
+<style>
+.legal-page{background:#f6f8f7;padding:clamp(2.5rem,6vw,5rem) 0}.legal-wrap{max-width:1040px;margin:auto}.legal-hero{background:linear-gradient(130deg,#092d26,#10583f);color:#fff;border-radius:24px;padding:clamp(2rem,5vw,4rem);position:relative;overflow:hidden}.legal-hero:after{content:"";position:absolute;width:260px;height:260px;border:1px solid #ffffff24;border-radius:50%;right:-70px;top:-100px;box-shadow:0 0 0 35px #ffffff0a,0 0 0 70px #ffffff08}.legal-kicker{color:#e5c46b;font-size:.76rem;font-weight:800;letter-spacing:.15em;text-transform:uppercase}.legal-hero h1{font-weight:800;letter-spacing:-.04em;font-size:clamp(2.2rem,5vw,3.6rem)}.legal-hero p{color:#d5e5dc;max-width:650px}.legal-meta{font-size:.85rem;color:#c0d6ca}.legal-layout{display:grid;grid-template-columns:245px minmax(0,1fr);gap:2rem;margin-top:2rem;align-items:start}.legal-toc,.legal-content{background:#fff;border:1px solid #e5ebe7;border-radius:18px}.legal-toc{padding:1.25rem;position:sticky;top:1.5rem}.legal-toc strong{display:block;margin-bottom:.75rem;color:#123c30}.legal-toc a{display:block;padding:.45rem 0;color:#60736a;text-decoration:none;font-size:.9rem}.legal-toc a:hover{color:#08784b}.legal-content{padding:clamp(1.4rem,4vw,3rem)}.legal-content section{scroll-margin-top:2rem;padding-bottom:1.5rem;margin-bottom:1.5rem;border-bottom:1px solid #edf1ee}.legal-content section:last-child{border:0;margin:0;padding:0}.legal-content h2{font-size:1.15rem;font-weight:750;color:#123c30;margin-bottom:.8rem}.legal-content p,.legal-content li{color:#52645b;line-height:1.8}.legal-content a{color:#08784b}.legal-callout{background:#f0f6f2;border-left:4px solid #caa64a;padding:1rem 1.2rem;border-radius:0 12px 12px 0;color:#355348}.legal-bottom{color:#718078;font-size:.85rem;margin-top:1.5rem}@media(max-width:767px){.legal-layout{grid-template-columns:1fr}.legal-toc{position:static}.legal-toc nav{display:grid;grid-template-columns:1fr 1fr;gap:0 1rem}}
+</style>
+{% endblock %}
 {% block content %}
-<section class="py-5">
-  <div class="container" style="max-width: 900px;">
-    <p class="text-uppercase small fw-semibold text-success mb-2">Using AjoCircle</p>
-    <h1 class="mb-2">Terms of Service</h1>
-    <p class="text-muted">Last updated: 4 December 2026</p>
-    <div class="alert alert-info">AjoCircle is currently an unregistered product operating under the name “AjoCircle”. These draft terms do not represent that AjoCircle is an incorporated company. The responsible operator's legal identity and formal contact details must be added before public launch.</div>
-
-    <h2 class="h4 mt-4">1. About the service</h2>
-    <p>AjoCircle provides online tools for organising rotational group savings (“Ajo”), managing group membership, recording contributions and payouts, maintaining evidence and communicating about group activity. The service helps users keep records; it does not replace the agreements members make with one another.</p>
-
-    <h2 class="h4 mt-4">2. Eligibility and accounts</h2>
-    <p>You must be legally capable of entering into an agreement and provide accurate account information. Keep your login credentials confidential and notify us promptly if you suspect unauthorised access. You are responsible for activity carried out through your account unless applicable law provides otherwise.</p>
-
-    <h2 class="h4 mt-4">3. Group participation and owner responsibilities</h2>
-    <p>Group members should understand and agree on contribution amounts, due dates, payout order, late-payment arrangements, dispute procedures and other group rules before participating. Group owners are responsible for managing their groups fairly, maintaining accurate information, reviewing submissions and communicating group decisions. AjoCircle may provide workflow controls but does not independently verify every agreement or statement made by a member.</p>
-
-    <h2 class="h4 mt-4">4. Contributions and payouts are handled manually</h2>
-    <p>Under the current service, members make transfers using payment details provided by their group. Group owners or payout recipients manually record, review or confirm contributions and payouts. AjoCircle does not currently initiate bank transfers, collect group contributions, hold pooled funds, operate a wallet or guarantee settlement. A record or status shown in the platform reflects information submitted or confirmed by users; it is not independent proof from a bank that a transfer settled.</p>
-    <p>Check recipient details carefully before sending money. Resolve payment questions directly with the relevant group participants and use the platform's evidence and dispute workflow to keep a record. Never share your banking password, card PIN or one-time passcode with another member or through AjoCircle.</p>
-
-    <h2 class="h4 mt-4">5. No guarantee of returns or repayment</h2>
-    <p>AjoCircle does not promise investment returns, guarantee that members will pay, guarantee that a group owner or recipient will perform, or insure group funds. Participation involves risks arising from the conduct and financial circumstances of other group participants. Make your own assessment before joining a group or transferring money.</p>
-
-    <h2 class="h4 mt-4">6. Acceptable use</h2>
-    <p>You must not misuse the service, impersonate another person, submit false payment evidence, access another user's records without permission, interfere with platform security, upload unlawful or harmful material, or use AjoCircle to facilitate fraud or other unlawful conduct. You must only upload information and documents you are authorised to share.</p>
-
-    <h2 class="h4 mt-4">7. Support, disputes and records</h2>
-    <p>You can contact the support team through the in-app ticket system. Support may help with platform functionality and account issues, but it cannot guarantee recovery of money transferred between users or decide private group disputes on behalf of the parties. Keep your own records of transfers and agreements.</p>
-
-    <h2 class="h4 mt-4">8. Availability and changes</h2>
-    <p>We aim to keep AjoCircle available and accurate, but the service may be interrupted for maintenance, security, provider outages or circumstances outside our control. We may change, suspend or discontinue features. We will take reasonable steps to communicate material changes where appropriate.</p>
-
-    <h2 class="h4 mt-4">9. Suspension and termination</h2>
-    <p>We may restrict or suspend access where reasonably necessary to protect users, investigate suspected misuse, comply with law or maintain platform security. You may stop using the service. Some group, financial and support records may remain for legitimate operational, dispute-resolution or legal purposes, as explained in the Privacy Policy.</p>
-
-    <h2 class="h4 mt-4">10. Liability</h2>
-    <p>To the extent permitted by applicable law, AjoCircle is not responsible for a member's failure to contribute, a group's decision, a bank's processing time, a transfer sent to incorrect details supplied by a user, or losses arising from agreements between group participants. Nothing in these terms excludes liability that cannot lawfully be excluded or limits rights that applicable law gives you.</p>
-
-    <h2 class="h4 mt-4">11. Privacy</h2>
-    <p>Our <a href="{% url 'accounts:privacy_policy' %}">Privacy Policy</a> explains how information is handled. By using the service, you acknowledge that you have had the opportunity to read it.</p>
-
-    <h2 class="h4 mt-4">12. Changes and contact</h2>
-    <p>We may revise these terms as the service changes. The updated version will be published on this page with a revised date. For questions, use the <a href="{% url 'accounts:support_tickets' %}">support area</a> or the official contact route published on AjoCircle's website.</p>
-    <p class="small text-muted mt-5">These are draft product terms, not legal advice. A Nigerian lawyer should review them before public launch, including the operator identity, consumer protection, liability, dispute resolution and any regulatory implications of the final service model.</p>
+<section class="legal-page">
+  <div class="container legal-wrap">
+    <header class="legal-hero">
+      <div class="legal-kicker mb-3">AjoCircle · The essentials</div>
+      <h1 class="mb-3">Clear rules.<br>Better saving together.</h1>
+      <p class="mb-4">These terms explain the responsibilities and ground rules for using AjoCircle and participating in groups on the platform.</p>
+      <div class="legal-meta">Operated by <strong>Alphix Solution Limited</strong> <span class="mx-2">·</span> Effective 4 December 2026</div>
+    </header>
+    <div class="legal-layout">
+      <aside class="legal-toc"><strong>On this page</strong><nav>
+        <a href="#service">About AjoCircle</a><a href="#accounts">Accounts</a><a href="#groups">Group participation</a><a href="#payments">Contributions &amp; payouts</a><a href="#risk">Risks</a><a href="#conduct">Acceptable use</a><a href="#support">Support</a><a href="#availability">Availability</a><a href="#access">Suspension</a><a href="#liability">Liability</a><a href="#privacy">Privacy</a><a href="#updates">Changes &amp; contact</a>
+      </nav></aside>
+      <article class="legal-content">
+        <div class="legal-callout mb-4">Important: AjoCircle helps groups organise and record their savings activities. It does not guarantee that another member will contribute or fulfil a payout commitment.</div>
+        <section id="service"><h2>1. About AjoCircle</h2><p>AjoCircle is a digital platform operated by <strong>Alphix Solution Limited</strong>. It provides tools for organising rotational group savings (“Ajo”), managing membership, recording contributions and payouts, keeping evidence and communicating about group activity. The platform supports record keeping and coordination; it does not replace the agreements group members make with one another.</p></section>
+        <section id="accounts"><h2>2. Eligibility and accounts</h2><p>You must be legally capable of entering into an agreement and provide accurate information when creating an account. Keep your login credentials confidential and notify us promptly if you suspect unauthorised access. You are responsible for activity carried out through your account, except where applicable law provides otherwise.</p></section>
+        <section id="groups"><h2>3. Group participation and owner responsibilities</h2><p>Before joining a group, members should understand and agree on contribution amounts, due dates, payout order, late-payment arrangements, dispute procedures and other group rules. Group owners are responsible for managing their groups fairly, keeping information accurate, reviewing submissions and communicating group decisions. AjoCircle provides workflow tools but does not independently verify every agreement, statement or promise made by a participant.</p></section>
+        <section id="payments"><h2>4. Contributions and payouts</h2><p>Under the current service workflow, members make transfers using payment details provided by their group. Group owners or payout recipients manually record, review or confirm contributions and payouts. AjoCircle does not initiate bank transfers, collect group contributions, hold pooled funds, operate a wallet or guarantee settlement.</p><p>A status or record shown on AjoCircle reflects information submitted or confirmed by users. It is not independent proof from a bank that a transfer has settled. Check recipient details carefully before sending money and keep your own transfer records. Never share your banking password, card PIN or one-time passcode with another member or through AjoCircle.</p></section>
+        <section id="risk"><h2>5. Group savings risks</h2><p>AjoCircle does not promise investment returns, guarantee that members will contribute, guarantee that a group owner or recipient will perform, or insure group funds. Participation involves risks arising from the conduct and financial circumstances of other group participants. Assess the group, its rules and the people involved before joining or transferring money.</p></section>
+        <section id="conduct"><h2>6. Acceptable use</h2><p>You must not misuse the service, impersonate another person, submit false payment evidence, access another user's records without permission, interfere with platform security, upload unlawful or harmful material, or use AjoCircle to facilitate fraud or other unlawful conduct. You may upload only information and documents you are authorised to share.</p></section>
+        <section id="support"><h2>7. Support, disputes and records</h2><p>You can contact our support team through the <a href="{% url 'accounts:support_tickets' %}">AjoCircle Help &amp; Support centre</a>. We can assist with platform functionality and account issues. We cannot guarantee recovery of money transferred between users or act as the decision-maker in private disputes between group participants. Use the platform's evidence and dispute tools and retain your own records.</p></section>
+        <section id="availability"><h2>8. Availability and changes to the service</h2><p>We work to keep AjoCircle available and reliable, but access may be interrupted for maintenance, security, provider outages or circumstances outside our control. We may improve, change or discontinue features. We will take reasonable steps to communicate material changes where appropriate.</p></section>
+        <section id="access"><h2>9. Suspension and termination</h2><p>Alphix Solution Limited may restrict or suspend access where reasonably necessary to protect users, investigate suspected misuse, comply with law or maintain platform security. You may stop using the service. Some group, financial and support records may be retained for legitimate operational, dispute-resolution or legal purposes, as explained in our <a href="{% url 'accounts:privacy_policy' %}">Privacy Policy</a>.</p></section>
+        <section id="liability"><h2>10. Liability</h2><p>To the extent permitted by applicable law, Alphix Solution Limited is not responsible for a member's failure to contribute, a group's decision, a bank's processing time, a transfer sent to incorrect details supplied by a user, or losses arising from agreements between group participants. Nothing in these terms excludes liability that cannot lawfully be excluded or limits rights that applicable law gives you.</p></section>
+        <section id="privacy"><h2>11. Privacy</h2><p>Our <a href="{% url 'accounts:privacy_policy' %}">Privacy Policy</a> explains how personal information is handled when you use AjoCircle. Please read it alongside these terms.</p></section>
+        <section id="updates"><h2>12. Changes and contact</h2><p>We may revise these terms as AjoCircle evolves. The current version will be published on this page with its effective date. For questions about these terms or the service, contact Alphix Solution Limited through the <a href="{% url 'accounts:support_tickets' %}">Help &amp; Support centre</a>.</p></section>
+        <div class="legal-bottom">© {% now "Y" %} Alphix Solution Limited · AjoCircle</div>
+      </article>
+    </div>
   </div>
 </section>
 {% endblock %}
