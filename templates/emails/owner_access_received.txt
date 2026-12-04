@@ -1,0 +1,22 @@
+AjoCircle
+SAVE TOGETHER. GROW TOGETHER.
+
+Hello {{ owner_request.full_name }},
+
+Your request to become an AjoCircle Owner has been received and is waiting for review.
+
+REQUEST STATUS: Pending review
+Submitted: {{ owner_request.created_at|date:"j M Y, g:i A" }}
+
+WHAT HAPPENS NEXT?
+1. Our team reviews the details you provided.
+2. We email you when a decision has been made.
+3. If approved, you can create and manage your Ajo groups.
+
+View your dashboard:
+{{ dashboard_url }}
+
+For your safety, never send your password, PIN or bank verification details by email.
+
+AjoCircle
+Community savings, made clearer.
