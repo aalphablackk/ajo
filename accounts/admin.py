@@ -201,7 +201,6 @@ class SupportMessageInlineFormSet(BaseInlineFormSet):
     def save_existing(self, form, instance, commit=True):
         instance.author = self.request.user
         instance.is_staff_reply = True
-        instance.is_internal = False
         return super().save_existing(form, instance, commit=commit)
 
 
