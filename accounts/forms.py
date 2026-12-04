@@ -3,7 +3,7 @@ from django import forms
 from django.contrib.auth.forms import ReadOnlyPasswordHashField
 from django.contrib.auth.password_validation import validate_password
 
-from .models import User, normalize_phone_number
+from .models import AjoOwnerAccessRequest, User, normalize_phone_number
 
 
 # Admin user creation form
@@ -209,8 +209,6 @@ class ProfileEditForm(forms.ModelForm):
         if picture and picture.size > 5 * 1024 * 1024:
             raise forms.ValidationError("Choose an image smaller than 5 MB.")
         return picture
-
-from .models import AjoOwnerAccessRequest
 
 
 class AjoOwnerAccessRequestForm(forms.ModelForm):
