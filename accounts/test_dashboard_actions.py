@@ -233,6 +233,37 @@ class DashboardActionCentreTests(TestCase):
             ),
         )
 
+    def test_member_does_not_see_owner_only_review_actions(self):
+        GroupMembership.objects.create(
+            group=self.group,
+            user=self.other_user,
+            role=GroupMembership.Role.MEMBER,
+            status=GroupMembership.Status.PENDING,
+        )
+        payment_history = GroupPaymentDetailsHistory.objects.create(
+            group=self.group,
+            version=1,
+            new_bank_name="Test Bank",
+            new_account_name=self.owner.full_name,
+            new_account_number="0123456789",
+            changed_by=self.owner,
+            reason="Initial payment setup",
+        )
+        ContributionSubmission.objects.create(
+            ajo_round=self.ajo_round,
+            participant=self.participant,
+            payment_details_history=payment_history,
+            amount="5000.00",
+            payment_reference="ACTION-CONTRIB-ROLE-001",
+            status=ContributionSubmission.Status.PENDING,
+        )
+
+        member_action_keys = {
+            item["key"] for item in self._actions(self.member)
+        }
+        self.assertNotIn("membership_requests", member_action_keys)
+        self.assertNotIn("contribution_reviews", member_action_keys)
+
     def test_read_notifications_do_not_hide_pending_workflow_actions(self):
         GroupNotification.objects.create(
             group=self.group,
