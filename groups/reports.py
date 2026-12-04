@@ -43,7 +43,7 @@ def _member_active_rounds(*, group, membership):
     outstanding_total = ZERO
 
     for participant in participants:
-        active_round = (
+        open_rounds = (
             AjoRound.objects
             .filter(
                 cycle=participant.cycle,
@@ -54,34 +54,33 @@ def _member_active_rounds(*, group, membership):
                 record_source=AjoRound.RecordSource.PLATFORM,
                 contributions_open=True,
             )
-            .first()
+            .order_by("round_number")
         )
-        if not active_round:
-            continue
 
-        submissions = ContributionSubmission.objects.filter(
-            ajo_round=active_round,
-            participant=participant,
-        )
-        verified = _total(
-            submissions.filter(status=ContributionSubmission.Status.VERIFIED)
-        )
-        pending = _total(
-            submissions.filter(status=ContributionSubmission.Status.PENDING)
-        )
-        outstanding = max(
-            participant.cycle.contribution_amount - verified - pending,
-            ZERO,
-        )
-        outstanding_total += outstanding
-        rows.append({
-            "cycle": participant.cycle,
-            "round": active_round,
-            "position": participant.payout_position,
-            "verified": verified,
-            "pending": pending,
-            "outstanding": outstanding,
-        })
+        for open_round in open_rounds:
+            submissions = ContributionSubmission.objects.filter(
+                ajo_round=open_round,
+                participant=participant,
+            )
+            verified = _total(
+                submissions.filter(status=ContributionSubmission.Status.VERIFIED)
+            )
+            pending = _total(
+                submissions.filter(status=ContributionSubmission.Status.PENDING)
+            )
+            outstanding = max(
+                participant.cycle.contribution_amount - verified - pending,
+                ZERO,
+            )
+            outstanding_total += outstanding
+            rows.append({
+                "cycle": participant.cycle,
+                "round": open_round,
+                "position": participant.payout_position,
+                "verified": verified,
+                "pending": pending,
+                "outstanding": outstanding,
+            })
 
     return rows, outstanding_total
 
@@ -267,9 +266,11 @@ def build_group_report(*, group, membership):
         payouts_disputed_count = payouts.filter(
             status=Payout.Status.DISPUTED
         ).count()
-        payouts_not_recorded_count = active_rounds.exclude(
-            payout_attempts__isnull=False,
-        ).distinct().count()
+        payouts_not_recorded_count = sum(
+            1 for row in open_round_rows
+            if row["verified"] >= row["expected"]
+            and not Payout.objects.filter(ajo_round=row["round"]).exists()
+        )
     else:
         open_round_rows, outstanding_contribution_total = _member_active_rounds(
             group=group,
