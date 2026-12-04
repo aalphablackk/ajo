@@ -47,3 +47,16 @@ These are local results, not GitHub Actions/CI results.
 ## Implementation and verification log
 
 Implementation details, commits, focused test results, full-suite results and any deferred findings will be appended here as the work progresses.
+
+### Implementation delivered to the branch — verification pending
+
+- Added `accounts/dashboard_actions.py` as a read-only dashboard aggregation layer.
+- Added role-scoped summaries for pending membership requests, pending contribution submissions, disputed payouts, recipient payout confirmations, pending historical reviews and owner historical-dispute resolution.
+- Aggregation is based on current database statuses. Notification read/unread state does not determine whether a task remains visible.
+- Added the Action Centre section to the existing dashboard. Existing dashboard metrics, owner-access application flow, owned-group cards, member-group cards and group workspace routes remain in place.
+- The existing pending-membership summary now links to the detailed Action Centre.
+- Added focused tests for action counts, role visibility, existing destination URLs, resolved-action removal, read-notification independence and dashboard rendering.
+- No model changes, migrations, payment rules, workflow services, state transitions or new routes were introduced.
+- Overdue contribution, round progression and incomplete setup prompts remain deliberately deferred pending exact business-rule alignment.
+
+**Source changes are committed on this feature branch.** Local focused tests, full suite, Django checks, migration check and browser verification are still required. No merge has been performed.
