@@ -1,0 +1,174 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}Financial report | {{ group.name }} | AjoCircle{% endblock %}
+{% block extra_css %}
+<style>
+.report-sheet{max-width:1050px;margin:0 auto;background:#fff;border:1px solid #e5ebe7;border-radius:16px;padding:clamp(20px,4vw,44px);color:#172b24}
+.report-letterhead{border-bottom:3px solid #176b4b;padding-bottom:20px;margin-bottom:28px}
+.report-brand{font-size:27px;font-weight:800;letter-spacing:-.5px;color:#123d31}
+.report-kicker{font-size:11px;letter-spacing:1.6px;font-weight:700;color:#a17a24}
+.report-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px}
+.report-metric{border:1px solid #e3eae5;border-radius:12px;padding:16px}
+.report-metric span{display:block;font-size:12px;color:#68766e}
+.report-metric strong{display:block;font-size:21px;margin-top:7px;color:#123d31}
+.report-section{margin-top:30px}
+.report-section h2{font-size:17px;font-weight:750;margin-bottom:12px}
+.report-table{width:100%;border-collapse:collapse;font-size:13px}
+.report-table th,.report-table td{padding:10px 8px;border-bottom:1px solid #e9eeeb;text-align:left;vertical-align:top}
+.report-table th{font-size:11px;text-transform:uppercase;letter-spacing:.6px;color:#68766e}
+.report-actions{display:flex;justify-content:flex-end;gap:8px;margin-bottom:14px}
+@media print{
+  body{background:#fff!important}
+  .app-sidebar,.mobile-header,.mobile-offcanvas,.app-main>footer,.report-actions,.workspace-breadcrumb{display:none!important}
+  .app-shell,.app-main,.app-content{display:block!important;margin:0!important;padding:0!important;width:100%!important;max-width:none!important}
+  .report-sheet{max-width:none;border:0;border-radius:0;padding:0}
+  .report-section,.report-metric{break-inside:avoid}
+  a{color:inherit!important;text-decoration:none!important}
+}
+</style>
+{% endblock %}
+{% block content %}
+<section class="workspace-page">
+  <div class="workspace-breadcrumb mb-3">
+    <a href="{% url 'groups:group_workspace' group.id %}">{{ group.name }}</a>
+    <span>/</span><span>Financial report</span>
+  </div>
+  <div class="report-actions">
+    <button type="button" class="btn btn-brand btn-sm" onclick="window.print()">Print / Save as PDF</button>
+  </div>
+  <article class="report-sheet">
+    <header class="report-letterhead">
+      <div class="d-flex justify-content-between align-items-start flex-wrap gap-3">
+        <div>
+          <div class="report-brand">AjoCircle</div>
+          <div class="report-kicker">COMMUNITY SAVINGS, MADE CLEARER</div>
+        </div>
+        <div class="text-end small text-muted">
+          <strong>FINANCIAL SUMMARY</strong><br>
+          Generated {{ generated_at|date:"M d, Y · h:i A" }}<br>
+          Group: {{ group.name }}
+        </div>
+      </div>
+    </header>
+
+    <div class="mb-4">
+      <h1 class="h3 fw-bold mb-1">{% if report_role == "owner" %}Group financial report{% else %}Your Ajo financial report{% endif %}</h1>
+      <p class="text-muted mb-0">
+        {% if report_role == "owner" %}
+          A simple summary of contributions, payments and group progress.
+        {% else %}
+          A simple record of your contributions, outstanding payments and payouts.
+        {% endif %}
+      </p>
+    </div>
+
+    {% if report_role == "owner" %}
+      <div class="report-grid">
+        <div class="report-metric"><span>Expected for active rounds</span><strong>₦{{ expected_active_contribution_total|floatformat:2 }}</strong></div>
+        <div class="report-metric"><span>Verified contributions</span><strong>₦{{ verified_contribution_total|floatformat:2 }}</strong></div>
+        <div class="report-metric"><span>Awaiting review</span><strong>₦{{ pending_contribution_total|floatformat:2 }}</strong></div>
+        <div class="report-metric"><span>Still outstanding</span><strong>₦{{ outstanding_contribution_total|floatformat:2 }}</strong></div>
+        <div class="report-metric"><span>Confirmed payouts</span><strong>₦{{ payouts_received_total|floatformat:2 }}</strong></div>
+        <div class="report-metric"><span>Payouts awaiting confirmation</span><strong>{{ payouts_awaiting_confirmation_count }}</strong></div>
+        <div class="report-metric"><span>Disputed payouts</span><strong>{{ payouts_disputed_count }}</strong></div>
+        <div class="report-metric"><span>Active rounds without a payout record</span><strong>{{ payouts_not_recorded_count }}</strong></div>
+      </div>
+
+      <section class="report-section">
+        <h2>Member payment status</h2>
+        <div class="table-responsive">
+          <table class="report-table">
+            <thead><tr><th>Member</th><th>Verified</th><th>Awaiting review</th><th>Outstanding</th><th>Active position</th></tr></thead>
+            <tbody>
+              {% for row in member_rows %}
+                <tr>
+                  <td>{{ row.membership.user.full_name }}</td>
+                  <td>₦{{ row.verified|floatformat:2 }}</td>
+                  <td>₦{{ row.pending|floatformat:2 }}</td>
+                  <td>₦{{ row.outstanding|floatformat:2 }}</td>
+                  <td>{% for active in row.active_rounds %}Cycle {{ active.cycle.cycle_number }} · {% if active.position %}Position {{ active.position }}{% else %}Not assigned{% endif %}{% empty %}No active cycle{% endfor %}</td>
+                </tr>
+              {% empty %}
+                <tr><td colspan="5">There are no approved members in this group.</td></tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="report-section">
+        <h2>Cycle progress</h2>
+        <div class="table-responsive">
+          <table class="report-table">
+            <thead><tr><th>Cycle</th><th>Status</th><th>Completed rounds</th><th>Total rounds</th></tr></thead>
+            <tbody>
+              {% for cycle in cycles %}
+                <tr><td>Cycle {{ cycle.cycle_number }}</td><td>{{ cycle.get_status_display }}</td><td>{{ cycle.completed_round_count }}</td><td>{{ cycle.round_count }}</td></tr>
+              {% empty %}
+                <tr><td colspan="4">No cycles have been created.</td></tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </section>
+    {% else %}
+      <div class="report-grid">
+        <div class="report-metric"><span>Verified contributions</span><strong>₦{{ verified_contribution_total|floatformat:2 }}</strong></div>
+        <div class="report-metric"><span>Awaiting owner review</span><strong>₦{{ pending_contribution_total|floatformat:2 }}</strong></div>
+        <div class="report-metric"><span>Still outstanding</span><strong>₦{{ outstanding_contribution_total|floatformat:2 }}</strong></div>
+        <div class="report-metric"><span>Confirmed payouts received</span><strong>₦{{ payouts_received_total|floatformat:2 }}</strong></div>
+        <div class="report-metric"><span>Payouts awaiting your confirmation</span><strong>{{ payouts_awaiting_confirmation_count }}</strong></div>
+        <div class="report-metric"><span>Disputed payouts</span><strong>{{ payouts_disputed_count }}</strong></div>
+      </div>
+      <section class="report-section">
+        <h2>Your current contribution position</h2>
+        <div class="table-responsive">
+          <table class="report-table">
+            <thead><tr><th>Cycle / round</th><th>Verified</th><th>Pending</th><th>Outstanding</th><th>Your payout position</th></tr></thead>
+            <tbody>
+              {% for active in active_round_rows %}
+                <tr>
+                  <td>Cycle {{ active.cycle.cycle_number }} · Round {{ active.round.round_number }}</td>
+                  <td>₦{{ active.verified|floatformat:2 }}</td>
+                  <td>₦{{ active.pending|floatformat:2 }}</td>
+                  <td>₦{{ active.outstanding|floatformat:2 }}</td>
+                  <td>{% if active.position %}Position {{ active.position }}{% else %}Not assigned{% endif %}</td>
+                </tr>
+              {% empty %}
+                <tr><td colspan="5">You do not have an active contribution round right now.</td></tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </section>
+    {% endif %}
+
+    <section class="report-section">
+      <h2>{% if report_role == "owner" %}Recent group transactions{% else %}Your recent transactions{% endif %}</h2>
+      <div class="table-responsive">
+        <table class="report-table">
+          <thead><tr><th>Date</th><th>Type</th><th>Member / description</th><th>Reference</th><th>Amount</th><th>Status</th></tr></thead>
+          <tbody>
+            {% for item in transactions %}
+              <tr>
+                <td>{{ item.date|date:"M d, Y" }}</td>
+                <td>{{ item.type }}</td>
+                <td>{{ item.description }}</td>
+                <td>{{ item.reference }}</td>
+                <td>₦{{ item.amount|floatformat:2 }}</td>
+                <td>{{ item.status }}</td>
+              </tr>
+            {% empty %}
+              <tr><td colspan="6">No transactions have been recorded yet.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <footer class="report-section small text-muted border-top pt-3">
+      This report summarises records currently stored in AjoCircle. Pending contributions are not treated as verified payments. Imported historical entries are included only after the member confirms their records. If anything looks incorrect, contact the group owner before relying on this summary.
+    </footer>
+  </article>
+</section>
+{% endblock %}
