@@ -701,12 +701,19 @@ def group_workspace(request, group_id):
 
     if active_tab == "payouts":
 
-        payout_rounds = (
-            AjoRound.objects
-            .filter(
-                cycle__group=group,
-                record_source=AjoRound.RecordSource.PLATFORM,
+        payout_rounds = AjoRound.objects.filter(
+            cycle__group=group,
+            record_source=AjoRound.RecordSource.PLATFORM,
+        )
+
+        if not is_owner:
+            payout_rounds = payout_rounds.filter(
+                cycle__participants__membership=membership,
+                cycle__participants__status=CycleParticipant.Status.ACTIVE,
             )
+
+        payout_rounds = (
+            payout_rounds
             .select_related(
                 "cycle",
                 "participant__membership__user",
