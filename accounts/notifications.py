@@ -35,7 +35,10 @@ def notify_admins_of_owner_request(request_id):
             message=(
                 f"{owner_request.full_name} has asked for permission to create Ajo groups.\n\n"
                 f"Email: {owner_request.email}\n"
-                f"Phone: {owner_request.phone_number}\n\n"
+                f"Phone: {owner_request.phone_number}\n"
+                f"Submitted: {owner_request.created_at.strftime('%d %b %Y, %H:%M %Z')}\n\n"
+                f"Why they want to manage a group:\n{owner_request.reason}\n\n"
+                f"Experience:\n{owner_request.experience or 'Not provided'}\n\n"
                 f"Review the request in the admin area: {admin_url}"
             ),
             from_email=settings.DEFAULT_FROM_EMAIL,
