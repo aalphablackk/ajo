@@ -43,7 +43,7 @@ class Migration(migrations.Migration):
                 ("phone_number", models.CharField(max_length=20)),
                 ("reason", models.TextField()),
                 ("experience", models.TextField(blank=True)),
-                ("status", models.CharField(choices=[("pending", "Pending"), ("approved", "Approved"), ("rejected", "Rejected")], db_index=True, default="pending", max_length=10)),
+                ("status", models.CharField(choices=[("pending", "Pending"), ("approved", "Approved"), ("rejected", "Rejected")], default="pending", max_length=10)),
                 ("reviewed_at", models.DateTimeField(blank=True, null=True)),
                 ("admin_note", models.TextField(blank=True)),
                 ("created_at", models.DateTimeField(auto_now_add=True)),
