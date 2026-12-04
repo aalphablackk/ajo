@@ -603,8 +603,6 @@ class HistoricalRecordReview(models.Model):
         PENDING = "pending", "Awaiting review"
         CONFIRMED = "confirmed", "Confirmed"
         DISPUTED = "disputed", "Disputed"
-        FAILED = "failed", "Failed"
-        REVERSED = "reversed", "Reversed"
 
     batch = models.ForeignKey(
         HistoricalImportBatch,
@@ -1190,6 +1188,8 @@ class Payout(models.Model):
         )
         CONFIRMED = "confirmed", "Confirmed"
         DISPUTED = "disputed", "Disputed"
+        FAILED = "failed", "Failed"
+        REVERSED = "reversed", "Reversed"
 
     ajo_round = models.ForeignKey(
         AjoRound,
