@@ -6690,6 +6690,19 @@ class MyGroupsAttentionAndNotificationTests(GroupTestBase):
 
         self.assertContains(response, "Leave group")
 
+    def test_workspace_leave_eligibility_matches_my_groups_before_activation(self):
+        self.cycle.status = AjoCycle.Status.READY
+        self.cycle.save(update_fields=["status"])
+        self.client.force_login(self.member)
+
+        response = self.client.get(
+            reverse("groups:group_workspace", args=[self.group.id]),
+            {"tab": "overview"},
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(response.context["can_leave_group"])
+
     def test_leave_action_is_not_offered_when_cycle_is_active(self):
         self.cycle.status = AjoCycle.Status.ACTIVE
         self.cycle.save(update_fields=["status"])
