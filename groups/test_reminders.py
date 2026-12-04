@@ -21,7 +21,7 @@ class ReminderStageCalculationTests(TestCase):
 
         self.assertEqual(
             reminder_stage_for_round(
-                frequency=AjoCycle._meta.get_field("frequency").default or "daily",
+                frequency="daily",
                 scheduled_date=due_date,
                 today=due_date,
             ),
