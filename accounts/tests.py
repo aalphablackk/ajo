@@ -6,6 +6,8 @@ from django.core import mail
 from django.utils.encoding import force_bytes
 from django.utils.http import urlsafe_base64_encode
 from django.core.cache import cache
+from django.db import IntegrityError
+from unittest.mock import patch
 
 from accounts.email_verification import email_verification_token
 
@@ -113,6 +115,34 @@ class RegistrationTests(TestCase):
         self.assertEqual(User.objects.filter(
             email="james@example.com"
         ).count(), 1)
+
+    def test_registration_handles_duplicate_email_integrity_race(self):
+        User.objects.create_user(
+            email="james@example.com",
+            full_name="Existing Member",
+            password="StrongPassword!2026",
+            phone_number="08012345678",
+        )
+
+        # Simulate the database unique constraint winning a race after
+        # form validation has already completed.
+        with patch.object(
+            RegistrationForm,
+            "clean_email",
+            return_value="james@example.com",
+        ), patch.object(
+            RegistrationForm,
+            "save",
+            side_effect=IntegrityError("duplicate email"),
+        ):
+            response = self.client.post(self.register_url, self.user_data)
+
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("email", response.context["form"].errors)
+        self.assertEqual(
+            User.objects.filter(email="james@example.com").count(),
+            1,
+        )
 
     def test_duplicate_phone_number_is_rejected(self):
         User.objects.create_user(
@@ -499,3 +529,13 @@ class EmailVerificationTests(TestCase):
 
         self.assertEqual(len(mail.outbox), 1)
         cache.clear()
+
+
+class ErrorPageTests(TestCase):
+    @override_settings(DEBUG=False)
+    def test_unknown_url_uses_branded_404_page(self):
+        response = self.client.get("/this-page-does-not-exist/")
+
+        self.assertEqual(response.status_code, 404)
+        self.assertTemplateUsed(response, "404.html")
+        self.assertContains(response, "We can't find that page", status_code=404)
