@@ -1,0 +1,30 @@
+AjoCircle
+SAVE TOGETHER. GROW TOGETHER.
+
+Hello {{ owner_request.full_name }},
+
+{% if is_approved %}
+GOOD NEWS — YOUR OWNER ACCESS REQUEST IS APPROVED.
+
+You can now create and manage your Ajo groups. Keep your group information and payment details accurate, and make sure members can clearly understand your contribution rules.
+
+Go to your dashboard:
+{{ dashboard_url }}
+{% else %}
+UPDATE ON YOUR OWNER ACCESS REQUEST
+
+Thank you for your interest in becoming an AjoCircle Owner. After reviewing your request, we are unable to approve it at this time.
+
+{% if owner_request.admin_note %}
+Review note:
+{{ owner_request.admin_note }}
+
+{% endif %}
+You may review the information you submitted and send a new request from your dashboard if you have additional information. If you need clarification, please contact AjoCircle support.
+
+Go to your dashboard:
+{{ dashboard_url }}
+{% endif %}
+
+AjoCircle
+Community savings, made clearer.
