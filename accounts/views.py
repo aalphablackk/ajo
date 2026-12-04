@@ -382,3 +382,84 @@ def owner_access_request_view(request):
         "accounts/owner_access_request.html",
         {"form": form, "owner_request": latest_request},
     )
+
+
+# Public legal information and member support
+from .models import SupportTicket, SupportMessage
+from .support_forms import SupportTicketForm, SupportReplyForm
+
+
+def privacy_policy_view(request):
+    return render(request, "legal/privacy_policy.html")
+
+
+def terms_of_service_view(request):
+    return render(request, "legal/terms_of_service.html")
+
+
+@login_required
+def support_ticket_list_view(request):
+    tickets = SupportTicket.objects.filter(requester=request.user).order_by("-updated_at")
+    return render(request, "accounts/support/ticket_list.html", {"tickets": tickets})
+
+
+@login_required
+def support_ticket_create_view(request):
+    if request.method == "POST":
+        form = SupportTicketForm(request.POST)
+        if form.is_valid():
+            ticket = form.save(commit=False)
+            ticket.requester = request.user
+            ticket.save()
+            messages.success(
+                request,
+                f"Your support request has been submitted. Reference: {str(ticket.reference)[:8].upper()}",
+            )
+            return redirect("accounts:support_ticket_detail", reference=ticket.reference)
+    else:
+        form = SupportTicketForm()
+    return render(request, "accounts/support/ticket_form.html", {"form": form})
+
+
+@login_required
+def support_ticket_detail_view(request, reference):
+    ticket = get_object_or_404(
+        SupportTicket.objects.prefetch_related("messages__author"),
+        reference=reference,
+        requester=request.user,
+    )
+    reply_form = SupportReplyForm()
+    visible_messages = ticket.messages.filter(is_internal=False)
+    return render(request, "accounts/support/ticket_detail.html", {
+        "ticket": ticket,
+        "ticket_messages": visible_messages,
+        "reply_form": reply_form,
+    })
+
+
+@login_required
+@require_POST
+def support_ticket_reply_view(request, reference):
+    ticket = get_object_or_404(
+        SupportTicket, reference=reference, requester=request.user
+    )
+    if ticket.status in (SupportTicket.Status.RESOLVED, SupportTicket.Status.CLOSED):
+        messages.error(request, "This ticket is closed. Open a new request if you still need help.")
+        return redirect("accounts:support_ticket_detail", reference=reference)
+
+    form = SupportReplyForm(request.POST)
+    if form.is_valid():
+        reply = form.save(commit=False)
+        reply.ticket = ticket
+        reply.author = request.user
+        reply.is_staff_reply = False
+        reply.save()
+        if ticket.status == SupportTicket.Status.WAITING_USER:
+            ticket.status = SupportTicket.Status.IN_PROGRESS
+            ticket.save(update_fields=["status", "updated_at"])
+        else:
+            ticket.save(update_fields=["updated_at"])
+        messages.success(request, "Your reply has been added.")
+    else:
+        messages.error(request, form.errors.get("message", ["Please check your reply."])[0])
+    return redirect("accounts:support_ticket_detail", reference=reference)
