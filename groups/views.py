@@ -367,6 +367,26 @@ def group_workspace(request, group_id):
     if active_tab not in allowed_tabs:
         active_tab = "overview"
 
+    # Opening the Contributions tab means the user has seen the current
+    # contribution activity for this group. Clear only contribution-related
+    # notifications for this recipient and group; leave all other alerts alone.
+    if active_tab == "contributions":
+        contribution_notification_types = [
+            GroupNotification.NotificationType.CONTRIBUTION_SUBMITTED,
+            GroupNotification.NotificationType.CONTRIBUTION_VERIFIED,
+            GroupNotification.NotificationType.CONTRIBUTION_REJECTED,
+            GroupNotification.NotificationType.PAYMENT_DETAILS_UPDATED,
+        ]
+        GroupNotification.objects.filter(
+            group=group,
+            recipient=request.user,
+            is_read=False,
+            notification_type__in=contribution_notification_types,
+        ).update(
+            is_read=True,
+            read_at=timezone.now(),
+        )
+
     unread_group_notifications = GroupNotification.objects.filter(
         group=group, recipient=request.user, is_read=False,
     )
