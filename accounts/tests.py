@@ -243,6 +243,45 @@ class LoginTests(TestCase):
 
         self.assertRedirects(response, self.dashboard_url)
 
+    def test_user_returns_to_safe_next_destination_after_login(self):
+        invitation_url = "/groups/invite/123e4567-e89b-12d3-a456-426614174000/"
+        response = self.client.post(
+            f"{self.login_url}?next={invitation_url}",
+            {
+                "username": self.user.email,
+                "password": "StrongPassword!2026",
+                "next": invitation_url,
+            },
+        )
+        self.assertRedirects(response, invitation_url)
+
+    def test_unsafe_external_next_destination_is_ignored(self):
+        response = self.client.post(
+            f"{self.login_url}?next=https://evil.example/steal",
+            {
+                "username": self.user.email,
+                "password": "StrongPassword!2026",
+                "next": "https://evil.example/steal",
+            },
+        )
+        self.assertRedirects(response, self.dashboard_url)
+
+    @patch("accounts.views.send_email_verification", return_value=True)
+    def test_unverified_login_preserves_next_in_verification_email(self, send_verification):
+        self.user.email_verified = False
+        self.user.save(update_fields=["email_verified"])
+        invitation_url = "/groups/invite/123e4567-e89b-12d3-a456-426614174000/"
+        response = self.client.post(
+            f"{self.login_url}?next={invitation_url}",
+            {
+                "username": self.user.email,
+                "password": "StrongPassword!2026",
+                "next": invitation_url,
+            },
+        )
+        self.assertEqual(response.status_code, 200)
+        send_verification.assert_called_once_with(self.user, next_url=invitation_url)
+
     @patch("accounts.views.send_email_verification", return_value=True)
     def test_unverified_user_cannot_login_and_is_sent_verification(self, send_verification):
         self.user.email_verified = False
@@ -545,6 +584,24 @@ class EmailVerificationTests(TestCase):
         self.assertRedirects(response, reverse("accounts:login"))
         self.user.refresh_from_db()
         self.assertTrue(self.user.email_verified)
+
+    def test_verification_preserves_safe_next_destination_for_login(self):
+        invitation_url = "/groups/invite/123e4567-e89b-12d3-a456-426614174000/"
+        response = self.client.get(
+            f"{self.verification_url()}?next={invitation_url}"
+        )
+        self.assertRedirects(
+            response,
+            f"{reverse('accounts:login')}?next={invitation_url}",
+        )
+        self.user.refresh_from_db()
+        self.assertTrue(self.user.email_verified)
+
+    def test_verification_rejects_external_next_destination(self):
+        response = self.client.get(
+            f"{self.verification_url()}?next=https://evil.example/"
+        )
+        self.assertRedirects(response, reverse("accounts:login"))
 
     def test_invalid_verification_token_does_not_verify_email(self):
         uidb64 = urlsafe_base64_encode(force_bytes(self.user.pk))
