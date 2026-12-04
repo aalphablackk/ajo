@@ -5150,6 +5150,48 @@ class PayoutFundingServiceTests(ContributionServiceTests):
             ).exists()
         )
 
+    def test_member_payout_tab_does_not_expose_unrelated_cycles(self):
+        other_membership = GroupMembership.objects.create(
+            group=self.group,
+            user=self.other_user,
+            role=GroupMembership.Role.MEMBER,
+            status=GroupMembership.Status.APPROVED,
+        )
+        other_cycle = AjoCycle.objects.create(
+            group=self.group,
+            cycle_number=2,
+            contribution_amount=Decimal("10000.00"),
+            frequency=AjoGroup.Frequency.MONTHLY,
+            payout_method=AjoGroup.PayoutMethod.MANUAL,
+            status=AjoCycle.Status.ACTIVE,
+        )
+        other_participant = CycleParticipant.objects.create(
+            cycle=other_cycle,
+            membership=other_membership,
+            status=CycleParticipant.Status.ACTIVE,
+            payout_position=1,
+        )
+        other_round = AjoRound.objects.create(
+            cycle=other_cycle,
+            round_number=1,
+            participant=other_participant,
+            status=AjoRound.Status.ACTIVE,
+        )
+        self.client.force_login(self.member)
+
+        response = self.client.get(
+            reverse("groups:group_workspace", args=[self.group.id]),
+            {"tab": "payouts"},
+        )
+
+        self.assertEqual(response.status_code, 200)
+        visible_round_ids = {
+            item["round"].id
+            for item in response.context["payout_summaries"]
+        }
+        self.assertIn(self.ajo_round.id, visible_round_ids)
+        self.assertNotIn(other_round.id, visible_round_ids)
+
     def test_owner_can_record_full_payout_after_all_contributions_are_verified(self):
         owner_submission = submit_contribution(
             round_id=self.ajo_round.id,
