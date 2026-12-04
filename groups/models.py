@@ -1051,7 +1051,7 @@ class ContributionReminder(models.Model):
         constraints = [
             models.UniqueConstraint(
                 fields=["ajo_round", "participant", "reminder_type"],
-                name="unique_round_participant_reminder",
+                name="uniq_round_part_reminder",
             )
         ]
         indexes = [
