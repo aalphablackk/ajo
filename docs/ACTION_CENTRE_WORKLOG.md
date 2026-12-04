@@ -60,3 +60,14 @@ Implementation details, commits, focused test results, full-suite results and an
 - Overdue contribution, round progression and incomplete setup prompts remain deliberately deferred pending exact business-rule alignment.
 
 **Source changes are committed on this feature branch.** Local focused tests, full suite, Django checks, migration check and browser verification are still required. No merge has been performed.
+
+### Source commit sequence
+
+- `3780b25` — document Action Centre scope and safety rules.
+- `c505f7f` — add role-aware, read-only action aggregation.
+- `1538216` — add initial action aggregation regression tests.
+- `e725037` — expose action summaries in the dashboard view.
+- `89a869a` — render the Action Centre in the dashboard.
+- `b2ff4f2` — use model status choices in participant filters.
+- `13adeb3` — strengthen owner-only action visibility tests.
+- `276c8eb` — record implementation status in this work log.
