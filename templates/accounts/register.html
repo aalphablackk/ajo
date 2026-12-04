@@ -1,7 +1,7 @@
 
 {% extends "public_base.html" %}
-{% load crispy_forms_tags %}
-{% block title %}Create Account | Digital Ajo{% endblock %}
+{% load crispy_forms_tags static %}
+{% block title %}Create Account | AjoCircle{% endblock %}
 
 {% block content %}
 
@@ -37,7 +37,7 @@
             <div class="auth-card">
 
                 <div class="auth-card-heading">
-                    <div class="auth-icon">A</div>
+                    <div class="auth-icon"><img src="{% static 'images/ajocircle-logo.svg' %}" alt="AjoCircle logo"></div>
 
                     <h2>Create your account</h2>
 
