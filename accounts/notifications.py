@@ -16,7 +16,7 @@ def notify_applicant_owner_request_received(request_id):
         owner_request = AjoOwnerAccessRequest.objects.get(pk=request_id)
         dashboard_url = settings.SITE_URL.rstrip("/") + reverse("accounts:dashboard")
         send_mail(
-            subject="AjoCircle: we received your Ajo Owner request",
+            subject="AjoCircle: we received your AjoCircle Owner request",
             message=(
                 f"Hello {owner_request.full_name},\n\n"
                 "Thank you for asking to become an AjoCircle Owner. "
