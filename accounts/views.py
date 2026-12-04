@@ -27,6 +27,7 @@ from .notifications import (
     notify_applicant_owner_request_received,
 )
 from .email_verification import queue_email_verification, email_verification_token, send_email_verification
+from .dashboard_actions import get_dashboard_actions
 
 
 
@@ -305,6 +306,7 @@ def dashboard_view(request):
         "owned_groups": owned_groups,
         "owner_access_request": owner_access_request,
         "has_owner_access": has_owner_access,
+        "dashboard_actions": get_dashboard_actions(user),
     }
     return render(request, "accounts/dashboard.html", context)
 
