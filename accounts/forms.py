@@ -12,7 +12,7 @@ def clean_legal_full_name(value):
     parts = value.split(" ")
     if len(parts) < 2 or any(
         not any(character.isalpha() for character in part)
-        or any(not (character.isalpha() or character in {"'", "’", "-"}) for character in part)
+        or any(not (character.isalpha() or character in {"'", "’", "-", "."}) for character in part)
         for part in parts
     ):
         raise forms.ValidationError(
