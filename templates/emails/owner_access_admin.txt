@@ -1,0 +1,25 @@
+AjoCircle — PLATFORM ADMINISTRATION
+ACTION REQUIRED: New Owner access request
+
+A member has requested permission to create and manage Ajo groups.
+
+APPLICANT
+Name: {{ owner_request.full_name }}
+Email: {{ owner_request.email }}
+Phone: {{ owner_request.phone_number }}
+Submitted: {{ owner_request.created_at|date:"j M Y, g:i A" }}
+
+REASON FOR REQUEST
+{{ owner_request.reason }}
+
+RELEVANT EXPERIENCE
+{{ owner_request.experience|default:"Not provided" }}
+
+Review the request securely (platform superuser sign-in required):
+{{ admin_url }}
+
+Do not forward this message as an approval link.
+Keep applicant information confidential.
+
+AjoCircle
+Automated platform notification.
