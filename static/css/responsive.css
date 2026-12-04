@@ -590,3 +590,14 @@ textarea.form-control {
         height: 68px;
     }
 }
+
+.app-footer-brand {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+}
+.app-footer-brand .app-brand-logo {
+    width: 28px;
+    height: 28px;
+    flex-basis: 28px;
+}
