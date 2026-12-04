@@ -14,6 +14,7 @@ from django.urls import reverse
 from groups.reminders import reminder_stage_for_round
 from groups.models import (
     AjoCycle,
+    AjoRound,
     ContributionSubmission,
     CycleParticipant,
     GroupMembership,
@@ -55,9 +56,10 @@ def _append_group_actions(
                 or row.get("participant__membership__user__email")
                 or row.get("ajo_round__participant__membership__user__full_name")
                 or row.get("ajo_round__participant__membership__user__email")
+                or row.get("batch__member_name")
                 or ""
             ),
-            "cycle_number": row.get("ajo_round__cycle__cycle_number"),
+            "cycle_number": row.get("ajo_round__cycle__cycle_number") or row.get("batch__cycle__cycle_number"),
             "round_number": row.get("ajo_round__round_number"),
             "detail": row.get("detail", ""),
             "cta": row.get("cta", "Review"),
