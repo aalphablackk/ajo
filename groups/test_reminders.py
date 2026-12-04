@@ -6,6 +6,7 @@ from django.test import TestCase
 
 from .models import (
     AjoCycle,
+    AjoGroup,
     AjoRound,
     ContributionReminder,
     ContributionSubmission,
@@ -78,7 +79,7 @@ class ContributionReminderCommandTests(GroupTestBase):
     def setUp(self):
         super().setUp()
         self.cycle.status = AjoCycle.Status.ACTIVE
-        self.cycle.frequency = AjoCycle.Frequency.MONTHLY
+        self.cycle.frequency = AjoGroup.Frequency.MONTHLY
         self.cycle.save(update_fields=["status", "frequency"])
 
         self.member_membership.status = GroupMembership.Status.APPROVED
