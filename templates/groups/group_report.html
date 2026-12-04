@@ -5,7 +5,8 @@
 <style>
 .report-sheet{max-width:1050px;margin:0 auto;background:#fff;border:1px solid #e5ebe7;border-radius:16px;padding:clamp(20px,4vw,44px);color:#172b24}
 .report-letterhead{border-bottom:3px solid #176b4b;padding-bottom:20px;margin-bottom:28px}
-.report-brand{font-size:27px;font-weight:800;letter-spacing:-.5px;color:#123d31}
+.report-brand{display:flex;align-items:center;gap:10px;font-size:27px;font-weight:800;letter-spacing:-.5px;color:#123d31}
+.report-brand img{width:42px;height:42px;object-fit:contain}
 .report-kicker{font-size:11px;letter-spacing:1.6px;font-weight:700;color:#a17a24}
 .report-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px}
 .report-metric{border:1px solid #e3eae5;border-radius:12px;padding:16px}
@@ -40,7 +41,7 @@
     <header class="report-letterhead">
       <div class="d-flex justify-content-between align-items-start flex-wrap gap-3">
         <div>
-          <div class="report-brand">AjoCircle</div>
+          <div class="report-brand"><img src="{% static 'images/ajocircle-logo.svg' %}" alt=""><span>AjoCircle</span></div>
           <div class="report-kicker">COMMUNITY SAVINGS, MADE CLEARER</div>
         </div>
         <div class="text-end small text-muted">
