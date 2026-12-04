@@ -258,3 +258,41 @@ Use the same Gmail address in EMAIL_HOST_USER and DEFAULT_FROM_EMAIL; use a Goog
 ### Verification status
 - Source changes and regression tests have been committed to the feature branch.
 - Not yet locally verified: focused account/reminder tests, full suite, migration checks, live Gmail SMTP delivery, reminder scheduler execution and browser QA. Do not merge until the local checks below are completed and SMTP has been tested with a real recipient.
+
+
+## 14. Final verification and branch close-out — 4 December 2026
+
+This section supersedes the earlier "verification pending" statements in sections 12 and 13 for the local automated checks and the Gmail sign-in verification-email test.
+
+### Developer-reported local verification at `f129032ec2ed1d84045738850dda9bca82c8138c`
+
+| Command / check | Result |
+|---|---|
+| `git pull --ff-only origin feature/contribution-workflow-hardening` | Fast-forwarded local branch from `4cc060d` to `f129032` |
+| `python manage.py makemigrations --check --dry-run` | Passed — no changes detected |
+| `python manage.py test groups.test_reminders` | **9/9 passed** |
+| `python manage.py test` | **533/533 passed** in 246.588 seconds |
+| `python manage.py check` | Passed — no issues |
+| `git diff --check` | Clean |
+| `git status` | Clean working tree; branch up to date with origin |
+| Gmail sign-in verification email | Developer confirmed the email arrived in the test inbox |
+
+The full-suite run includes the contribution-reminder tests. The migration-choice label mismatch and the reminder test's incorrect frequency enum reference were corrected in commits `f129032` and `7abead5` respectively.
+
+### What the live email test proves—and does not prove
+
+- The user confirmed receipt of a sign-in email through the configured Gmail SMTP path.
+- This verifies the tested sign-in verification-email path for that account and environment.
+- It does not independently prove delivery of every notification template, reminder email, password-reset email, or delivery to all recipient providers.
+- SMTP acceptance and one successful inbox receipt do not guarantee inbox placement for all recipients. Group notification email failures are logged; a persistent email outbox/retry worker is not part of this branch.
+
+### Operational checks intentionally left for deployment / real users
+
+- Configure the production scheduler to run `python manage.py send_contribution_reminders` daily at 8:00 PM `Africa/Lagos`, then verify an actual scheduled run and its logs.
+- Confirm reminder delivery with real active groups, participants, outstanding contributions and verified recipient addresses. The automated tests cover date selection and idempotency; they cannot replace live user activity.
+- Complete browser/device QA and production infrastructure checks listed in `docs/PRODUCT_AUDIT.md`, especially persistent private media storage, HTTPS/proxy/cache/static configuration, backups/restore, and privacy/terms/support disclosures.
+- No CI workflow run was returned for the audited head commit by the GitHub Actions pull-request-run lookup. Treat CI as not independently verified; the 533-test result above is the developer's local run.
+
+### Final branch disposition
+
+The feature branch is clean locally, has no migration drift, and passes the reported full Django suite. The PR is mergeable against `master` and has no base-branch commits to catch up at the time of final audit. The remaining items above are production/release-readiness work and should be tracked separately rather than misrepresented as completed by this branch.
