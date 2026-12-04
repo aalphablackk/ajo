@@ -108,3 +108,9 @@ Also verify manually:
 10. Dashboard and My Groups pages show the correct actions on mobile and desktop.
 
 Do not merge until migration checks, focused tests, full tests and browser checks are complete. Record the exact command output and any failures here before requesting review.
+
+## Full-suite compatibility follow-up
+
+The dashboard intentionally stays lightweight: it shows group membership and high-level owner information, while contribution reviews, join requests, payout actions, and notification details remain inside the relevant group workspace. Tests that expected dashboard-level unread-notification badges and a `groups_needing_attention` collection were stale relative to this approved design and have been replaced with checks that detailed notification content is not exposed on the dashboard.
+
+Group-creation participation tests now create an explicitly approved `AjoOwnerAccessRequest` before submitting the create-group form. This preserves the production permission gate while testing the intended owner participation behavior for approved owners.
