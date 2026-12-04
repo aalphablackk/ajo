@@ -87,6 +87,50 @@
         </div>
     {% endif %}
 
+    {% if groups_needing_attention %}
+        <section class="workspace-section dashboard-attention-section">
+            <div class="workspace-section-heading">
+                <div>
+                    <span class="section-eyebrow">ACTION REQUIRED</span>
+                    <h2>Groups needing attention</h2>
+                    <p>These groups have requests or updates waiting for you.</p>
+                </div>
+            </div>
+
+            <div class="dashboard-group-grid">
+                {% for group in groups_needing_attention %}
+                    <a href="{% url 'groups:group_workspace' group.id %}"
+                       class="dashboard-group-card dashboard-attention-card">
+                        <div class="dashboard-group-card-top">
+                            <div class="group-avatar">
+                                {{ group.name|first|upper }}
+                            </div>
+                            <span class="status-pill status-warning">Needs attention</span>
+                        </div>
+
+                        <h3>{{ group.name }}</h3>
+                        <div class="dashboard-attention-reasons">
+                            {% if group.pending_request_count %}
+                                <span class="status-pill status-warning">
+                                    {{ group.pending_request_count }} pending request{{ group.pending_request_count|pluralize }}
+                                </span>
+                            {% endif %}
+                            {% if group.unread_notification_count %}
+                                <span class="status-pill status-info">
+                                    {{ group.unread_notification_count }} unread update{{ group.unread_notification_count|pluralize }}
+                                </span>
+                            {% endif %}
+                        </div>
+                        <div class="dashboard-group-card-footer">
+                            <span>Open group workspace</span>
+                            <strong>Review →</strong>
+                        </div>
+                    </a>
+                {% endfor %}
+            </div>
+        </section>
+    {% endif %}
+
     <section class="workspace-section dashboard-groups-section">
 
         <div class="workspace-section-heading">
