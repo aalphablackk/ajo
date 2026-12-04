@@ -186,3 +186,39 @@ If the project uses a different test runner or settings module locally, use the 
 | git log -1 --oneline | 2ffc478 test(dashboard): cover group attention list |
 
 The full suite is a local developer-reported run, not a substitute for CI or production validation. The PR remains open and draft at the time of this documentation update.
+
+
+## 12. Gmail SMTP alignment and scheduled contribution reminders — 4 December 2026
+
+### Email configuration and deliverability
+- Added Gmail SMTP-specific configuration validation in `config/settings.py`.
+- When `EMAIL_HOST=smtp.gmail.com`, the application now requires an authenticated `EMAIL_HOST_USER` and `EMAIL_HOST_PASSWORD`, and checks that the parsed `DEFAULT_FROM_EMAIL` address matches the authenticated Gmail account.
+- Added `SERVER_EMAIL=DEFAULT_FROM_EMAIL`.
+- Updated `.env.example` with Gmail/Google Workspace SMTP settings: `smtp.gmail.com`, port 587, STARTTLS, authenticated Gmail address, Google App Password and matching branded From address.
+- The example explicitly warns not to use a normal Google password and not to commit credentials.
+- Existing HTML and plain-text notification email templates remain in use. The application cannot control Gmail spam classification or guarantee inbox placement.
+- A consumer `@gmail.com` address is not a domain the application owner can configure DNS for. SPF/DKIM/DMARC changes require a domain the owner controls; if a custom domain is later used with Workspace, publish the exact DNS records supplied by Google.
+
+### Contribution reminder rules
+- Added `ContributionReminder` records with a database uniqueness constraint on round, participant and reminder stage. This prevents duplicate reminder notifications if the scheduled command runs more than once.
+- Added the `contribution_reminder` notification type.
+- Added `groups/reminders.py` to calculate and create reminders for active, platform-managed rounds with contributions open and a scheduled date.
+- All active cycle participants with approved group membership are considered; the round's payout recipient is not treated as the only person expected to contribute.
+- A participant is skipped once their pending plus verified submissions reach the cycle's per-member contribution amount. Rejected submissions do not count.
+- Daily cycles receive one reminder on the scheduled date.
+- Weekly, biweekly and monthly cycles receive reminders two days before the scheduled date, on the scheduled date, and once three days afterwards.
+- Historical rounds, inactive cycles, closed contribution rounds, inactive participants and participants with sufficient submitted contributions are excluded.
+- The command is `python manage.py send_contribution_reminders`; it uses Django's local date in `Africa/Lagos`.
+- Production must schedule this command daily at 8:00 PM Africa/Lagos. The application repository contains the command but does not itself provision a server scheduler.
+- Manual date override is supported with `--date YYYY-MM-DD` for repeatable tests and controlled operational checks.
+
+### Added verification coverage
+- Added `groups/test_reminders.py` for daily and non-daily reminder date calculation, missing dates, reminder creation, repeat-run idempotency, overdue reminders, historical-round exclusion and inactive-cycle exclusion.
+- Added migration `0030_contribution_reminders.py` for the new reminder model, uniqueness/index constraints and notification type.
+- **Verification pending:** these new tests, migration checks, full suite, Gmail SMTP authentication and actual production scheduler execution must be run before merge. No test pass is claimed by this worklog entry yet.
+
+### Operational setup
+For Gmail SMTP, configure deployment secrets using the same Gmail address for `EMAIL_HOST_USER` and the email address inside `DEFAULT_FROM_EMAIL`. Generate a Google App Password after enabling 2-Step Verification. Never store the App Password in Git.
+
+Schedule the command once per day at 20:00 in the `Africa/Lagos` timezone. On Linux cron, use a host configured to that timezone or set the cron environment explicitly, and invoke the project's virtual-environment Python from the project directory. On Windows, use Task Scheduler with a daily 8:00 PM trigger and the project virtual-environment Python as the program, with `manage.py send_contribution_reminders` as its arguments.
+
