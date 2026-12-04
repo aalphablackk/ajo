@@ -60,6 +60,10 @@ elif ENVIRONMENT == "production":
 if ENVIRONMENT == "production":
     if DEBUG:
         raise ImproperlyConfigured("DEBUG must be False when ENVIRONMENT is production.")
+    if not ALLOWED_HOSTS or "*" in ALLOWED_HOSTS:
+        raise ImproperlyConfigured(
+            "Set explicit production hostnames in ALLOWED_HOSTS; wildcards are not allowed."
+        )
     if ALLOWED_HOSTS == ["localhost", "127.0.0.1"]:
         raise ImproperlyConfigured(
             "Set ALLOWED_HOSTS to the real production hostnames before deployment."
