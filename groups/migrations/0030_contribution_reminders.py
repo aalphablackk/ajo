@@ -86,7 +86,7 @@ class Migration(migrations.Migration):
             model_name="contributionreminder",
             constraint=models.UniqueConstraint(
                 fields=("ajo_round", "participant", "reminder_type"),
-                name="unique_round_participant_reminder",
+                name="uniq_round_part_reminder",
             ),
         ),
         migrations.AddIndex(
