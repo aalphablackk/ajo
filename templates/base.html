@@ -36,6 +36,16 @@
     {% include "components/navbar.html" %}
 
     <div class="app-main">
+        {% if request.user.is_authenticated %}
+            <div class="d-flex justify-content-end px-3 pt-3">
+                <button type="button"
+                        id="notificationSoundToggle"
+                        class="btn btn-outline-secondary btn-sm"
+                        aria-pressed="false">
+                    Enable notification sound
+                </button>
+            </div>
+        {% endif %}
         <main class="app-content">
             {% include "components/messages.html" %}
             {% block content %}{% endblock %}
