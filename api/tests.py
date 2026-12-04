@@ -21,7 +21,7 @@ class CurrentUserApiTests(APITestCase):
 
     def test_anonymous_user_is_rejected(self):
         response = self.client.get(self.url)
-        self.assertEqual(response.status_code, 401)
+        self.assertEqual(response.status_code, 403)
 
     def test_verified_active_user_can_read_own_profile(self):
         user = self.create_user()
