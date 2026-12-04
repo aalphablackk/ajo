@@ -6681,6 +6681,30 @@ class MyGroupsAttentionAndNotificationTests(GroupTestBase):
 
         self.assertNotContains(response, "Delete group")
 
+    def test_workspace_hides_delete_action_when_cycle_is_active(self):
+        self.cycle.status = AjoCycle.Status.ACTIVE
+        self.cycle.save(update_fields=["status"])
+        self.client.force_login(self.owner)
+
+        response = self.client.get(
+            reverse("groups:group_workspace", args=[self.group.id]),
+            {"tab": "overview"},
+        )
+
+        self.assertFalse(response.context["can_delete_group"])
+        self.assertNotContains(response, "Delete group")
+
+    def test_workspace_shows_delete_action_for_unstarted_group(self):
+        self.client.force_login(self.owner)
+
+        response = self.client.get(
+            reverse("groups:group_workspace", args=[self.group.id]),
+            {"tab": "overview"},
+        )
+
+        self.assertTrue(response.context["can_delete_group"])
+        self.assertContains(response, "Delete group")
+
     def test_leave_action_is_available_before_cycle_activation(self):
         self.cycle.status = AjoCycle.Status.READY
         self.cycle.save(update_fields=["status"])
