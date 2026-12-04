@@ -367,7 +367,7 @@ class DashboardActionCentreTests(TestCase):
         self.assertEqual(action["cycle_number"], 1)
         self.assertEqual(action["round_number"], 1)
         self.assertIn("₦3,000.00", action["detail"])
-        self.assertIn(f"#cycle-{self.cycle.pk}", action["url"])
+        self.assertIn("?tab=contributions#contribution-management", action["url"])
         self.assertFalse(
             any(
                 item["key"] == "overdue_contributions"
