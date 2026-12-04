@@ -28,6 +28,7 @@ urlpatterns = [
     path("<int:group_id>/cycles/<int:cycle_id>/rotation/confirm/",views.confirm_rotation,name="confirm_rotation"),
     path("<int:group_id>/cycles/<int:cycle_id>/activate/",views.activate_cycle,name="activate_cycle",),
     path("notifications/",views.notification_list,name="notification_list",),
+    path("notifications/status/",views.notification_status,name="notification_status",),
     path("notifications/<int:notification_id>/read/",views.mark_notification_read,name="mark_notification_read",),
     path("notifications/read-all/",views.mark_all_notifications_read,name="mark_all_notifications_read",),
     path("<int:group_id>/contributions/submit/",views.contribution_submit,name="contribution_submit",),
