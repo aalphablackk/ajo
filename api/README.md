@@ -86,3 +86,8 @@ External-client authentication, API keys/tokens, public rate-limit policy,
 public API documentation hosting, external integration onboarding and public
 exposure are deliberately out of scope. These require separate security and
 product approval after the API implementation and production-readiness audit.
+## Current implementation limits
+
+Membership and cycle endpoints are intentionally read-only in this API version. Membership requests, approvals, removals, cycle setup, rotation confirmation and activation continue to use the existing application workflows; this API does not introduce alternate state-changing endpoints for them. Historical-import workflows are also not exposed.
+
+The API test suite covers verified-user access, group visibility, contribution submission and owner review, payout recording, recipient confirmation/dispute, owner dispute resolution, and member-level record visibility. These tests exercise the HTTP endpoints and their existing service-layer rules. A passing local test run is not a substitute for the repository CI checks.
