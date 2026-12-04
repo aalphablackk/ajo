@@ -59,6 +59,9 @@
                 <div class="public-footer-links">
                     <a href="{% url 'home' %}#how-it-works">How it works</a>
                     <a href="{% url 'home' %}#features">Features</a>
+                    <a href="{% url 'accounts:privacy_policy' %}">Privacy</a>
+                    <a href="{% url 'accounts:terms_of_service' %}">Terms</a>
+                    <a href="{% url 'accounts:support_tickets' %}">Help &amp; Support</a>
                     {% if request.user.is_authenticated %}
                         <a href="{% url 'accounts:dashboard' %}">Dashboard</a>
                         <a href="{% url 'groups:my_groups' %}">My groups</a>
