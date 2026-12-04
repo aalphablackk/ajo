@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+
+{% block title %}Owner access | AjoCircle{% endblock %}
+
+{% block content %}
+<section class="workspace-page">
+    <div class="workspace-section-heading">
+        <div>
+            <span class="section-eyebrow">OWNER ACCESS</span>
+            <h1 class="page-title">Become an Ajo Owner</h1>
+            <p class="page-description">Tell us a little about yourself. We review each request before allowing someone to create a group.</p>
+        </div>
+    </div>
+
+    {% if owner_request and owner_request.status == "pending" %}
+        <div class="workspace-notice workspace-notice-info">
+            <div>
+                <strong>Your request is being reviewed</strong>
+                <p>We will send an email when there is an update.</p>
+            </div>
+        </div>
+        <a href="{% url 'accounts:dashboard' %}" class="btn btn-brand">Back to dashboard</a>
+    {% else %}
+        {% if owner_request and owner_request.status == "rejected" %}
+            <div class="workspace-notice workspace-notice-warning mb-4">
+                <div>
+                    <strong>Your last request was not approved</strong>
+                    <p>You can update your details and send another request.</p>
+                </div>
+            </div>
+        {% endif %}
+
+        <div class="form-card">
+            <form method="post" novalidate>
+                {% csrf_token %}
+                {% if form.non_field_errors %}
+                    <div class="alert alert-danger">{{ form.non_field_errors }}</div>
+                {% endif %}
+
+                {% for field in form %}
+                    <div class="mb-3">
+                        <label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}</label>
+                        {{ field }}
+                        {% if field.help_text %}<div class="form-text">{{ field.help_text }}</div>{% endif %}
+                        {% for error in field.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
+                    </div>
+                {% endfor %}
+
+                <button type="submit" class="btn btn-brand">Send request</button>
+                <a href="{% url 'accounts:dashboard' %}" class="btn btn-outline-secondary">Cancel</a>
+            </form>
+        </div>
+    {% endif %}
+</section>
+{% endblock %}
