@@ -163,6 +163,21 @@ class ContributionApiWorkflowTests(ApiTestDataMixin, APITestCase):
         )
         self.contributions_url = f"/api/v1/groups/{self.group.pk}/contributions/"
 
+    def test_cycle_participant_summary_is_limited_to_group_members(self):
+        self.client.force_authenticate(user=self.member)
+        response = self.client.get(
+            f"/api/v1/groups/{self.group.pk}/cycles/{self.cycle.pk}/"
+        )
+        self.assertEqual(response.status_code, 200)
+        participant_ids = {item["user_id"] for item in response.data["participants"]}
+        self.assertEqual(participant_ids, {self.owner.pk, self.member.pk})
+
+        self.client.force_authenticate(user=self.outsider)
+        denied = self.client.get(
+            f"/api/v1/groups/{self.group.pk}/cycles/{self.cycle.pk}/"
+        )
+        self.assertEqual(denied.status_code, 404)
+
     def submit_as(self, user, reference):
         self.client.force_authenticate(user=user)
         return self.client.post(self.contributions_url, {
