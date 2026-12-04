@@ -121,7 +121,7 @@ class RegistrationTests(TestCase):
             email="james@example.com",
             full_name="Existing Member",
             password="StrongPassword!2026",
-            phone_number="08012345678",
+            phone_number="08099999999",
         )
 
         # Simulate the database unique constraint winning a race after
@@ -130,6 +130,10 @@ class RegistrationTests(TestCase):
             RegistrationForm,
             "clean_email",
             return_value="james@example.com",
+        ), patch.object(
+            RegistrationForm,
+            "validate_unique",
+            return_value=None,
         ), patch.object(
             RegistrationForm,
             "save",
