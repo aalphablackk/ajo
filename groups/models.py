@@ -920,6 +920,14 @@ class GroupNotification(models.Model):
             "payout_disputed",
             "Payout disputed",
         )
+        PAYOUT_FAILED = (
+            "payout_failed",
+            "Payout failed",
+        )
+        PAYOUT_REVERSED = (
+            "payout_reversed",
+            "Payout reversed",
+        )
 
     group = models.ForeignKey(
         AjoGroup,
