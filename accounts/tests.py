@@ -209,6 +209,9 @@ class LoginTests(TestCase):
             password="StrongPassword!2026"
         )
 
+        self.user.email_verified = True
+        self.user.save(update_fields=["email_verified"])
+
         self.login_url = reverse("accounts:login")
         self.dashboard_url = reverse("accounts:dashboard")
         self.logout_url = reverse("accounts:logout")
@@ -223,6 +226,41 @@ class LoginTests(TestCase):
         )
 
         self.assertRedirects(response, self.dashboard_url)
+
+    @patch("accounts.views.send_email_verification", return_value=True)
+    def test_unverified_user_cannot_login_and_is_sent_verification(self, send_verification):
+        self.user.email_verified = False
+        self.user.save(update_fields=["email_verified"])
+
+        response = self.client.post(
+            self.login_url,
+            {
+                "username": self.user.email,
+                "password": "StrongPassword!2026",
+            },
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertNotIn("_auth_user_id", self.client.session)
+        self.assertContains(response, "Verify your email address before signing in.")
+        send_verification.assert_called_once_with(self.user)
+
+    @patch("accounts.views.send_email_verification", return_value=False)
+    def test_failed_verification_delivery_does_not_authenticate_user(self, send_verification):
+        self.user.email_verified = False
+        self.user.save(update_fields=["email_verified"])
+
+        response = self.client.post(
+            self.login_url,
+            {
+                "username": self.user.email,
+                "password": "StrongPassword!2026",
+            },
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertNotIn("_auth_user_id", self.client.session)
+        self.assertContains(response, "could not send the verification email")
 
     def test_invalid_login_is_rejected(self):
         response = self.client.post(
