@@ -41,6 +41,12 @@
         <span>Edit profile</span>
     </a>
 
+    <a class="sidebar-link {% if request.resolver_match.namespace == 'accounts' and request.resolver_match.url_name == 'password_change' %}active{% endif %}"
+       href="{% url 'accounts:password_change' %}">
+        <span class="sidebar-link-icon" aria-hidden="true">⌑</span>
+        <span>Change password</span>
+    </a>
+
     <form method="POST" action="{% url 'accounts:logout' %}">
         {% csrf_token %}
         <button type="submit" class="sidebar-link sidebar-logout">
