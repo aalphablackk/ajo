@@ -113,7 +113,7 @@ def build_group_report(*, group, membership):
 
     if not is_owner:
         confirmed_participant_ids = confirmed_participant_ids.filter(
-            membership=membership,
+            participant__membership=membership,
         )
 
     historical_contributions = HistoricalContribution.objects.filter(
