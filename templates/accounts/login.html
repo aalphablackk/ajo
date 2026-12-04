@@ -37,6 +37,14 @@
 
             <div class="auth-card">
 
+                {% if messages %}
+                    <div class="mb-3" aria-live="polite">
+                        {% for message in messages %}
+                            <div class="alert alert-{{ message.tags|default:'info' }} mb-2" role="alert">{{ message }}</div>
+                        {% endfor %}
+                    </div>
+                {% endif %}
+
                 <div class="auth-card-heading">
                     <div class="auth-icon"><img src="/static/images/ajocircle-logo.svg" alt="AjoCircle logo"></div>
 
