@@ -64,9 +64,9 @@
 
     {% if report_role == "owner" %}
       <div class="report-grid">
-        <div class="report-metric"><span>Expected for open contribution rounds</span><strong>₦{{ expected_active_contribution_total|floatformat:2 }}</strong></div>
         <div class="report-metric"><span>Verified contributions (all cycles)</span><strong>₦{{ verified_contribution_total|floatformat:2 }}</strong></div>
         <div class="report-metric"><span>Awaiting review (all cycles)</span><strong>₦{{ pending_contribution_total|floatformat:2 }}</strong></div>
+        <div class="report-metric"><span>Rejected submissions (all cycles)</span><strong>₦{{ rejected_contribution_total|floatformat:2 }}</strong></div>
         <div class="report-metric"><span>Expected for open rounds</span><strong>₦{{ expected_open_contribution_total|floatformat:2 }}</strong></div>
         <div class="report-metric"><span>Outstanding in open rounds</span><strong>₦{{ outstanding_contribution_total|floatformat:2 }}</strong></div>
         <div class="report-metric"><span>Confirmed payouts</span><strong>₦{{ payouts_received_total|floatformat:2 }}</strong></div>
@@ -116,6 +116,8 @@
       <div class="report-grid">
         <div class="report-metric"><span>Verified contributions (all cycles)</span><strong>₦{{ verified_contribution_total|floatformat:2 }}</strong></div>
         <div class="report-metric"><span>Awaiting owner review (all cycles)</span><strong>₦{{ pending_contribution_total|floatformat:2 }}</strong></div>
+        <div class="report-metric"><span>Rejected submissions (all cycles)</span><strong>₦{{ rejected_contribution_total|floatformat:2 }}</strong></div>
+        <div class="report-metric"><span>Expected for open rounds</span><strong>₦{{ expected_open_contribution_total|floatformat:2 }}</strong></div>
         <div class="report-metric"><span>Outstanding in open rounds</span><strong>₦{{ outstanding_contribution_total|floatformat:2 }}</strong></div>
         <div class="report-metric"><span>Confirmed payouts received</span><strong>₦{{ payouts_received_total|floatformat:2 }}</strong></div>
         <div class="report-metric"><span>Payouts awaiting your confirmation</span><strong>{{ payouts_awaiting_confirmation_count }}</strong></div>
