@@ -903,6 +903,22 @@ class GroupNotification(models.Model):
             "contribution_rejected",
             "Contribution rejected",
         )
+
+        PAYOUT_RECORDED = (
+            "payout_recorded",
+            "Payout recorded",
+        )
+
+        PAYOUT_CONFIRMED = (
+            "payout_confirmed",
+            "Payout confirmed",
+        )
+
+        PAYOUT_DISPUTED = (
+            "payout_disputed",
+            "Payout disputed",
+        )
+
     group = models.ForeignKey(
         AjoGroup,
         on_delete=models.CASCADE,
