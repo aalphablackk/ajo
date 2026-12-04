@@ -19,7 +19,7 @@ from django.db.models import Count, Q
 from groups.models import AjoGroup, GroupMembership, CycleParticipant, AjoCycle
 
 from .forms import RegistrationForm, ProfileEditForm
-from .email_verification import queue_email_verification, email_verification_token
+from .email_verification import queue_email_verification, email_verification_token, send_email_verification
 
 
 
@@ -58,7 +58,7 @@ def register_view(request):
                 queue_email_verification(user)
                 messages.success(
                     request,
-                    "Your account has been created. Check your email for a verification link. You can sign in while verification is pending."
+                    "Your account has been created. Verify your email address before signing in. Check your inbox for the verification link."
                 )
 
                 return redirect("accounts:login")
@@ -121,7 +121,9 @@ def _record_login_failure(request):
 
 def login_view(request):
     if request.user.is_authenticated:
-        return redirect("accounts:dashboard")
+        if request.user.email_verified:
+            return redirect("accounts:dashboard")
+        logout(request)
 
     if request.method == "POST":
         form = AuthenticationForm(request, data=request.POST)
@@ -132,21 +134,39 @@ def login_view(request):
                 "Too many unsuccessful sign-in attempts. Please wait before trying again.",
             )
         elif form.is_valid():
-            cache.delete(_login_attempt_cache_key(request))
             user = form.get_user()
-            login(request, user)
+            cache.delete(_login_attempt_cache_key(request))
 
-            messages.success(request, "Welcome back!")
-
-            return redirect("accounts:dashboard")
+            if not user.email_verified:
+                key = f"ajo:verification-resend:{user.pk}"
+                if cache.add(key, 1, timeout=60):
+                    if send_email_verification(user):
+                        messages.warning(
+                            request,
+                            "Your email address is not verified yet. We have sent you a fresh verification link. Check your inbox and spam folder.",
+                        )
+                    else:
+                        cache.delete(key)
+                        messages.error(
+                            request,
+                            "Your email address is not verified and we could not send the verification email. Please try again shortly or contact support.",
+                        )
+                else:
+                    messages.warning(
+                        request,
+                        "Your email address is not verified. Check your inbox for the verification link or wait a minute before requesting another.",
+                    )
+                form.add_error(None, "Verify your email address before signing in.")
+            else:
+                login(request, user)
+                messages.success(request, "Welcome back!")
+                return redirect("accounts:dashboard")
         else:
             _record_login_failure(request)
     else:
         form = AuthenticationForm()
 
     return render(request, "accounts/login.html", {"form": form})
-
-
 
 
 
