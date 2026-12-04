@@ -1,3 +1,5 @@
+from decimal import Decimal
+
 from rest_framework import serializers
 
 from groups.models import (
@@ -107,7 +109,7 @@ class ContributionSerializer(serializers.ModelSerializer):
 
 class ContributionCreateSerializer(serializers.Serializer):
     round_id = serializers.IntegerField(min_value=1)
-    amount = serializers.DecimalField(max_digits=12, decimal_places=2, min_value=0.01)
+    amount = serializers.DecimalField(max_digits=12, decimal_places=2, min_value=Decimal("0.01"))
     payment_reference = serializers.CharField(max_length=150)
     evidence = serializers.FileField(required=False, allow_null=True)
 
@@ -138,7 +140,7 @@ class PayoutSerializer(serializers.ModelSerializer):
 
 class PayoutCreateSerializer(serializers.Serializer):
     round_id = serializers.IntegerField(min_value=1)
-    amount = serializers.DecimalField(max_digits=12, decimal_places=2, min_value=0.01)
+    amount = serializers.DecimalField(max_digits=12, decimal_places=2, min_value=Decimal("0.01"))
     transfer_reference = serializers.CharField(max_length=150)
     payout_date = serializers.DateField()
     evidence = serializers.FileField(required=False, allow_null=True)
