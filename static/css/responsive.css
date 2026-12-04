@@ -1,0 +1,494 @@
+/* =========================================================
+   AJOCIRCLE — RESPONSIVE EXPERIENCE LAYER
+   Loaded after app.css. Mobile-first layout corrections only.
+   No workflow, form, route, or data behaviour is changed.
+========================================================= */
+
+:root {
+    --ajo-mobile-gutter: clamp(14px, 4vw, 24px);
+}
+
+html,
+body {
+    width: 100%;
+    min-width: 320px;
+    overflow-x: clip;
+}
+
+img,
+svg,
+video,
+canvas,
+iframe {
+    max-width: 100%;
+}
+
+.app-shell,
+.app-main,
+.app-content,
+.public-body,
+.public-body > main,
+.account-shell,
+.workspace-page,
+.group-workspace-content,
+.group-workspace-main,
+.group-workspace-aside,
+.form-page,
+.form-page-layout,
+.form-main-card,
+.form-guidance-card,
+.auth-section,
+.auth-layout,
+.profile-edit-layout {
+    min-width: 0;
+    max-width: 100%;
+}
+
+.app-main,
+.app-content {
+    width: 100%;
+}
+
+.app-content > *,
+.public-body main > *,
+.container,
+.container-fluid {
+    min-width: 0;
+}
+
+/* Avoid long user-entered values stretching a card or the viewport. */
+h1, h2, h3, h4, h5, h6,
+p, a, label, small, strong, span,
+.form-text, .invalid-feedback {
+    overflow-wrap: anywhere;
+}
+
+.btn,
+button,
+input,
+select,
+textarea {
+    max-width: 100%;
+}
+
+.form-control,
+.form-select,
+.input-group,
+.input-group > .form-control,
+.input-group > .form-select {
+    min-width: 0;
+}
+
+textarea.form-control {
+    min-height: 110px;
+    resize: vertical;
+}
+
+.form-actions,
+.form-page .d-flex,
+.workspace-management-actions,
+.member-actions,
+.group-card-actions,
+.contribution-review-action {
+    min-width: 0;
+}
+
+/* Desktop shell */
+@media (max-width: 1199.98px) {
+    .app-content {
+        padding-right: 26px;
+        padding-left: 26px;
+    }
+
+    .group-workspace-content {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .group-workspace-aside {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .activation-layout,
+    .form-page-layout,
+    .profile-edit-layout {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
+/* Tablet and mobile */
+@media (max-width: 991.98px) {
+    .app-sidebar {
+        display: none !important;
+    }
+
+    .app-main {
+        margin-left: 0 !important;
+    }
+
+    .mobile-header {
+        display: flex;
+        width: 100%;
+    }
+
+    .app-content {
+        width: 100%;
+        padding: 24px var(--ajo-mobile-gutter) 32px;
+    }
+
+    .app-footer {
+        padding-right: var(--ajo-mobile-gutter);
+        padding-left: var(--ajo-mobile-gutter);
+    }
+
+    .dashboard-metrics-grid,
+    .workspace-metrics {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .group-workspace-content {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .group-workspace-aside {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .activation-layout {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .form-page-layout {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .profile-edit-layout {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .app-content .row {
+        --bs-gutter-x: 1rem;
+        --bs-gutter-y: 1rem;
+    }
+}
+
+/* Phone */
+@media (max-width: 767.98px) {
+    .app-content {
+        padding: 20px 16px 30px;
+    }
+
+    .app-footer {
+        padding: 16px;
+        line-height: 1.6;
+    }
+
+    .page-heading,
+    .page-heading-row,
+    .dashboard-welcome,
+    .group-workspace-heading,
+    .workspace-section-heading,
+    .workspace-cycle-card-heading,
+    .section-card-heading {
+        align-items: stretch;
+        flex-direction: column;
+        gap: 12px;
+    }
+
+    .page-heading-action,
+    .page-heading-action .btn,
+    .page-heading-row > .btn,
+    .page-heading > .btn {
+        width: 100%;
+    }
+
+    .page-title {
+        font-size: clamp(1.45rem, 6vw, 1.8rem);
+        line-height: 1.2;
+    }
+
+    .page-description {
+        font-size: .9rem;
+    }
+
+    .dashboard-metrics-grid,
+    .dashboard-group-grid,
+    .group-directory,
+    .group-workspace-aside,
+    .activation-participant-list {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .workspace-metrics,
+    .workspace-cycle-facts,
+    .group-directory-facts {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .group-directory-toolbar,
+    .group-directory-footer,
+    .workspace-next-action {
+        align-items: stretch;
+        flex-direction: column;
+    }
+
+    .group-directory-search,
+    .group-directory-toolbar > .form-select,
+    .group-directory-footer > *,
+    .workspace-next-action > .btn {
+        width: 100%;
+    }
+
+    .group-workspace-nav {
+        display: flex;
+        width: 100%;
+        max-width: 100%;
+        gap: 8px;
+        padding: 0 0 8px;
+        overflow-x: auto;
+        overflow-y: hidden;
+        overscroll-behavior-x: contain;
+        -webkit-overflow-scrolling: touch;
+        scrollbar-width: thin;
+    }
+
+    .group-workspace-nav > *,
+    .group-workspace-nav a {
+        flex: 0 0 auto;
+        white-space: nowrap;
+    }
+
+    .workspace-section,
+    .workspace-aside-card,
+    .form-guidance-card,
+    .form-main-card {
+        min-width: 0;
+        padding: 16px;
+    }
+
+    .card-body,
+    .workspace-panel .card-body {
+        padding: 16px;
+    }
+
+    .member-row,
+    .member-row-stacked,
+    .contribution-review-item,
+    .contribution-history-row,
+    .activity-row {
+        align-items: stretch;
+        flex-direction: column;
+        gap: 12px;
+    }
+
+    .member-identity,
+    .member-actions,
+    .contribution-review-action,
+    .group-card-actions {
+        width: 100%;
+        max-width: 100%;
+    }
+
+    .member-actions,
+    .group-card-actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+    }
+
+    .member-actions form,
+    .group-card-actions form {
+        flex: 1 1 140px;
+        min-width: 0;
+    }
+
+    .member-actions .btn,
+    .group-card-actions .btn,
+    .contribution-review-action .btn {
+        width: 100%;
+        white-space: normal;
+    }
+
+    .form-actions,
+    .form-page .d-flex.gap-2,
+    .profile-edit-form-card form > .d-flex {
+        display: flex;
+        flex-direction: column;
+        align-items: stretch;
+    }
+
+    .form-actions > *,
+    .form-page .d-flex.gap-2 > *,
+    .profile-edit-form-card form > .d-flex > * {
+        width: 100%;
+    }
+
+    .app-content .btn {
+        min-height: 42px;
+        white-space: normal;
+    }
+
+    /* Tables scroll inside their own content area, never the whole page. */
+    .app-content table.table {
+        display: block;
+        width: 100%;
+        max-width: 100%;
+        overflow-x: auto;
+        -webkit-overflow-scrolling: touch;
+        white-space: nowrap;
+    }
+
+    .app-content table.table th,
+    .app-content table.table td {
+        white-space: nowrap;
+    }
+
+    .modal-dialog {
+        width: auto;
+        max-width: calc(100% - 24px);
+        margin: 12px;
+    }
+
+    .modal-content,
+    .modal-body {
+        min-width: 0;
+        overflow-wrap: anywhere;
+    }
+
+    .auth-section {
+        padding: 36px 0;
+    }
+
+    .auth-layout {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 26px;
+    }
+
+    .auth-introduction {
+        text-align: center;
+    }
+
+    .auth-introduction h1 {
+        font-size: clamp(1.8rem, 8vw, 2.4rem);
+    }
+
+    .auth-card {
+        width: 100%;
+        max-width: 100%;
+        padding: 24px 20px;
+    }
+
+    .account-content {
+        width: min(100% - 28px, 480px);
+        padding-top: 24px;
+    }
+
+    .account-header {
+        padding: 16px;
+    }
+
+    .public-header .navbar > .container {
+        flex-wrap: wrap;
+    }
+
+    .public-header .navbar-collapse {
+        flex-basis: 100%;
+        padding: 12px 0 8px;
+    }
+
+    .public-header .navbar-nav {
+        align-items: stretch !important;
+        gap: 8px !important;
+    }
+
+    .public-header .navbar-nav .nav-item,
+    .public-header .navbar-nav .btn {
+        width: 100%;
+    }
+
+    .public-header .navbar-nav .btn {
+        text-align: center;
+    }
+
+    .public-footer-links {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 12px 18px;
+    }
+
+    .invitation-card {
+        width: 100%;
+        max-width: 100%;
+        padding: 22px 18px;
+    }
+
+    .profile-preview-card {
+        min-width: 0;
+        width: 100%;
+    }
+
+    .profile-preview-card img {
+        max-width: 100%;
+    }
+}
+
+/* Narrow phones */
+@media (max-width: 420px) {
+    .app-content {
+        padding: 16px 12px 26px;
+    }
+
+    .mobile-header {
+        padding-right: 12px;
+        padding-left: 12px;
+    }
+
+    .app-brand-name {
+        font-size: .96rem;
+    }
+
+    .workspace-metrics,
+    .workspace-cycle-facts,
+    .group-directory-facts {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .workspace-section,
+    .workspace-aside-card,
+    .form-guidance-card,
+    .form-main-card,
+    .card-body,
+    .workspace-panel .card-body {
+        padding: 14px;
+    }
+
+    .auth-card {
+        padding: 20px 16px;
+    }
+
+    .app-content .row {
+        --bs-gutter-x: .75rem;
+        --bs-gutter-y: .75rem;
+    }
+
+    .status-pill,
+    .badge {
+        max-width: 100%;
+        white-space: normal;
+    }
+}
+
+/* Respect users who prefer reduced motion. */
+@media (prefers-reduced-motion: reduce) {
+    html {
+        scroll-behavior: auto;
+    }
+
+    *,
+    *::before,
+    *::after {
+        scroll-behavior: auto !important;
+        animation-duration: .01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: .01ms !important;
+    }
+}
