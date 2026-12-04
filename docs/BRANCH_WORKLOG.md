@@ -222,3 +222,39 @@ For Gmail SMTP, configure deployment secrets using the same Gmail address for `E
 
 Schedule the command once per day at 20:00 in the `Africa/Lagos` timezone. On Linux cron, use a host configured to that timezone or set the cron environment explicitly, and invoke the project's virtual-environment Python from the project directory. On Windows, use Task Scheduler with a daily 8:00 PM trigger and the project virtual-environment Python as the program, with `manage.py send_contribution_reminders` as its arguments.
 
+
+## 13. Email verification enforcement and delivery diagnostics — 4 December 2026
+
+### Account access
+- Public registration now clearly tells users that email verification is required before sign-in.
+- Login rejects valid credentials for an account whose email is not verified and does not establish an authenticated session.
+- A fresh verification message is attempted on an unverified login, with a per-user 60-second resend throttle.
+- If SMTP delivery fails, the user sees an explicit delivery-failure message and the throttle is cleared so a retry is possible.
+- Already verified users continue through the normal login flow.
+- Added login-page rendering for verification and delivery status messages.
+- Added regression tests for unverified-login rejection, resend attempt and failed-delivery rejection.
+
+### Email delivery notes
+- Verification email sending now returns a success/failure result and logs the exception with the account ID; it does not silently report success to the login flow.
+- Group notification email delivery still intentionally does not roll back in-app notifications when SMTP is unavailable. Delivery failures are logged. A persistent email outbox/retry worker is not included in this branch and remains a follow-up reliability improvement.
+- Development defaults to Django's console email backend. To receive actual messages locally, configure the .env file with the Gmail SMTP values below. Production must use SMTP and a public HTTPS SITE_URL.
+
+### Local Gmail configuration
+Set these values in the local, untracked .env file (do not commit the App Password):
+```dotenv
+EMAIL_BACKEND=django.core.mail.backends.smtp.EmailBackend
+EMAIL_HOST=smtp.gmail.com
+EMAIL_PORT=587
+EMAIL_HOST_USER=your-full-gmail-address@gmail.com
+EMAIL_HOST_PASSWORD=your-16-character-google-app-password
+EMAIL_USE_TLS=True
+EMAIL_USE_SSL=False
+EMAIL_TIMEOUT=20
+DEFAULT_FROM_EMAIL=AjoCircle <your-full-gmail-address@gmail.com>
+SITE_URL=http://127.0.0.1:8000
+```
+Use the same Gmail address in EMAIL_HOST_USER and DEFAULT_FROM_EMAIL; use a Google App Password, not the normal Gmail password. SITE_URL must be the public HTTPS application URL in production so verification links work outside the developer's machine.
+
+### Verification status
+- Source changes and regression tests have been committed to the feature branch.
+- Not yet locally verified: focused account/reminder tests, full suite, migration checks, live Gmail SMTP delivery, reminder scheduler execution and browser QA. Do not merge until the local checks below are completed and SMTP has been tested with a real recipient.
