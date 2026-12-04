@@ -33,7 +33,7 @@ def send_email_verification(user):
     context = {
         "user": user,
         "verification_url": verification_url,
-        "logo_url": f"{site_url}{static('images/ajocircle-logo.svg')}",
+        "logo_url": f"{site_url}{static('images/ajocircle-logo.png')}",
     }
 
     try:
