@@ -3852,9 +3852,28 @@ class NotificationServiceTests(GroupTestBase):
     @override_settings(
         EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend",
         DEFAULT_FROM_EMAIL="AjoCircle <no-reply@example.com>",
+    )
+    def test_unverified_recipient_does_not_receive_financial_notification_email(self):
+        with self.captureOnCommitCallbacks(execute=True):
+            create_group_notification(
+                group=self.group,
+                recipient=self.member,
+                actor=self.owner,
+                notification_type=GroupNotification.NotificationType.CONTRIBUTION_SUBMITTED,
+                title="Contribution submitted",
+                message="A contribution is waiting for your review.",
+            )
+
+        self.assertEqual(len(mail.outbox), 0)
+
+    @override_settings(
+        EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend",
+        DEFAULT_FROM_EMAIL="AjoCircle <no-reply@example.com>",
         SITE_URL="https://ajocircle.example",
     )
     def test_single_notification_sends_custom_branded_email_to_recipient(self):
+        self.member.email_verified = True
+        self.member.save(update_fields=["email_verified"])
         with self.captureOnCommitCallbacks(execute=True):
             notification = create_group_notification(
                 group=self.group,
@@ -3883,6 +3902,7 @@ class NotificationServiceTests(GroupTestBase):
     def test_group_notifications_email_only_approved_members(self):
         self.member_membership.status = GroupMembership.Status.APPROVED
         self.member_membership.save(update_fields=["status"])
+        User.objects.filter(pk__in=[self.owner.pk, self.member.pk]).update(email_verified=True)
 
         with self.captureOnCommitCallbacks(execute=True):
             notifications = notify_group_members(
