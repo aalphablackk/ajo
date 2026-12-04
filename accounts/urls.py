@@ -7,6 +7,12 @@ from . import views
 app_name = "accounts"
 
 urlpatterns = [
+    path("privacy/", views.privacy_policy_view, name="privacy_policy"),
+    path("terms/", views.terms_of_service_view, name="terms_of_service"),
+    path("support/", views.support_ticket_list_view, name="support_tickets"),
+    path("support/new/", views.support_ticket_create_view, name="support_ticket_create"),
+    path("support/<uuid:reference>/", views.support_ticket_detail_view, name="support_ticket_detail"),
+    path("support/<uuid:reference>/reply/", views.support_ticket_reply_view, name="support_ticket_reply"),
     path("register/", views.register_view, name="register"),
     path("login/", views.login_view, name="login"),
     path("logout/", views.logout_view, name="logout"),
