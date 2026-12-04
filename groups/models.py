@@ -904,6 +904,11 @@ class GroupNotification(models.Model):
             "Contribution rejected",
         )
 
+        CONTRIBUTION_REMINDER = (
+            "contribution_reminder",
+            "Contribution deadline reminder",
+        )
+
         PAYOUT_RECORDED = (
             "payout_recorded",
             "Payout recorded",
@@ -1015,6 +1020,54 @@ class NotificationType(models.TextChoices):
         "contribution_rejected",
         "Contribution rejected",
     )
+class ContributionReminder(models.Model):
+    """
+    Idempotency record for a scheduled contribution reminder.
+    One participant can receive each reminder stage only once per round.
+    """
+
+    class ReminderType(models.TextChoices):
+        UPCOMING = "upcoming", "Two days before deadline"
+        DUE = "due", "Deadline day"
+        OVERDUE = "overdue", "Three days after deadline"
+
+    ajo_round = models.ForeignKey(
+        AjoRound,
+        on_delete=models.CASCADE,
+        related_name="contribution_reminders",
+    )
+    participant = models.ForeignKey(
+        CycleParticipant,
+        on_delete=models.CASCADE,
+        related_name="contribution_reminders",
+    )
+    reminder_type = models.CharField(
+        max_length=10,
+        choices=ReminderType.choices,
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["ajo_round", "participant", "reminder_type"],
+                name="unique_round_participant_reminder",
+            )
+        ]
+        indexes = [
+            models.Index(
+                fields=["ajo_round", "reminder_type"],
+                name="reminder_round_stage_idx",
+            )
+        ]
+
+    def __str__(self):
+        return (
+            f"{self.ajo_round_id} - {self.participant_id} "
+            f"- {self.reminder_type}"
+        )
+
+
 class ContributionSubmission(models.Model):
 
     class Status(models.TextChoices):
