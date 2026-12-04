@@ -1823,6 +1823,16 @@ class GroupDeletionTests(GroupTestBase):
             AjoGroup.objects.filter(pk=self.group.pk).exists()
         )
 
+    def test_anonymous_user_cannot_delete_group(self):
+        self.client.logout()
+
+        response = self.client.post(self.delete_url())
+
+        self.assertEqual(response.status_code, 302)
+        self.assertTrue(
+            AjoGroup.objects.filter(pk=self.group.pk).exists()
+        )
+
 
 class HistoricalImportFinalizationTests(GroupTestBase):
 
