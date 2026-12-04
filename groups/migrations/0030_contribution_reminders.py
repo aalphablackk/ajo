@@ -25,7 +25,7 @@ class Migration(migrations.Migration):
                     ("cycle_created", "New cycle created"),
                     ("rotation_confirmed", "Payout rotation confirmed"),
                     ("cycle_activated", "Cycle activated"),
-                    ("round_activated", "Round activated"),
+                    ("round_activated", "Payout round activated"),
                     ("historical_review_requested", "Historical records need review"),
                     ("cycle_completed", "Ajo cycle completed"),
                     ("contribution_submitted", "New contribution submitted"),
