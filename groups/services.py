@@ -2332,6 +2332,67 @@ def dispute_payout(*, payout_id, actor, reason):
     return payout
 
 @transaction.atomic
+def resolve_payout_dispute(*, payout_id, actor, outcome, resolution_note):
+    if not actor or not actor.is_authenticated:
+        raise ValidationError("Authentication is required.")
+
+    if outcome not in {Payout.Status.FAILED, Payout.Status.REVERSED}:
+        raise ValidationError("Choose whether the transfer failed or was reversed.")
+
+    resolution_note = (resolution_note or "").strip()
+    if len(resolution_note) < 5:
+        raise ValidationError("A resolution note of at least 5 characters is required.")
+
+    group, cycle, ajo_round, payout = _get_locked_payout(
+        payout_id=payout_id,
+    )
+
+    if group.owner_id != actor.pk:
+        raise ValidationError("Only the group owner can resolve a payout dispute.")
+
+    if payout.status != Payout.Status.DISPUTED:
+        raise ValidationError("Only a disputed payout can be resolved.")
+
+    payout.status = outcome
+    payout.resolved_at = timezone.now()
+    payout.resolution_note = resolution_note
+    payout.full_clean()
+    payout.save(update_fields=[
+        "status",
+        "resolved_at",
+        "resolution_note",
+    ])
+
+    PayoutReviewEvent.objects.create(
+        payout=payout,
+        action=outcome,
+        performed_by=actor,
+        reason=resolution_note,
+    )
+
+    recipient = ajo_round.participant.membership.user
+    notification_type = (
+        GroupNotification.NotificationType.PAYOUT_FAILED
+        if outcome == Payout.Status.FAILED
+        else GroupNotification.NotificationType.PAYOUT_REVERSED
+    )
+    create_group_notification(
+        group=group,
+        recipient=recipient,
+        actor=actor,
+        notification_type=notification_type,
+        title="Payout transfer marked as " + outcome,
+        message=(
+            f"The owner reviewed the disputed payout for Round "
+            f"{ajo_round.round_number} in {group.name} and marked the transfer "
+            f"as {outcome}. Note: {resolution_note[:160]}"
+        ),
+    )
+
+    return payout
+
+
+@transaction.atomic
 def reject_contribution_submission(
     *,
     submission_id,
@@ -2641,9 +2702,17 @@ def record_payout(
                 "No further payout attempt is allowed."
             )
 
-        if latest_payout.status != Payout.Status.DISPUTED:
+        if latest_payout.status == Payout.Status.DISPUTED:
             raise ValidationError(
-                "A replacement payout can only be recorded after a dispute."
+                "Resolve the payout dispute as failed or reversed before recording a replacement."
+            )
+
+        if latest_payout.status not in {
+            Payout.Status.FAILED,
+            Payout.Status.REVERSED,
+        }:
+            raise ValidationError(
+                "A replacement payout can only be recorded after a failed or reversed transfer."
             )
 
     try:
