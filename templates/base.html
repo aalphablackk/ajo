@@ -17,7 +17,7 @@
     {% block extra_css %}{% endblock %}
 </head>
 
-<body class="app-body">
+<body class="app-body" data-unread-notification-count="{{ ajo_unread_notification_count|default:0 }}">
 
 <div class="app-shell">
 
