@@ -602,7 +602,7 @@ class ErrorPageTests(TestCase):
 
 
 
-class DashboardGroupAttentionBadgeTests(TestCase):
+class DashboardSimplificationTests(TestCase):
     def setUp(self):
         self.user = User.objects.create_user(
             email="dashboard-attention@example.com",
@@ -623,7 +623,7 @@ class DashboardGroupAttentionBadgeTests(TestCase):
             payout_method=AjoGroup.PayoutMethod.MANUAL,
             status=AjoGroup.Status.OPEN,
         )
-        GroupMembership.objects.create(
+        self.membership = GroupMembership.objects.create(
             group=self.group,
             user=self.user,
             role=GroupMembership.Role.OWNER,
@@ -631,7 +631,7 @@ class DashboardGroupAttentionBadgeTests(TestCase):
         )
         self.client.force_login(self.user)
 
-    def test_dashboard_shows_unread_notification_count_for_group(self):
+    def test_dashboard_keeps_group_actions_inside_group_workspace(self):
         GroupNotification.objects.create(
             group=self.group,
             recipient=self.user,
@@ -644,17 +644,19 @@ class DashboardGroupAttentionBadgeTests(TestCase):
 
         self.assertEqual(response.status_code, 200)
         self.assertEqual(
-            response.context["recent_groups"][0].unread_notification_count,
-            1,
+            list(response.context["recent_groups"]),
+            [self.membership],
         )
-        self.assertContains(response, "1 needs attention")
+        self.assertNotIn("groups_needing_attention", response.context)
+        self.assertNotContains(response, "needs attention")
+        self.assertNotContains(response, "Cycle activated")
 
-    def test_dashboard_does_not_count_another_users_notifications(self):
+    def test_dashboard_does_not_expose_another_users_notifications(self):
         GroupNotification.objects.create(
             group=self.group,
             recipient=self.other_user,
             notification_type=GroupNotification.NotificationType.CYCLE_ACTIVATED,
-            title="Cycle activated",
+            title="Private notification",
             message="This notification belongs to another user.",
         )
 
@@ -662,64 +664,8 @@ class DashboardGroupAttentionBadgeTests(TestCase):
 
         self.assertEqual(response.status_code, 200)
         self.assertEqual(
-            response.context["recent_groups"][0].unread_notification_count,
-            0,
+            list(response.context["recent_groups"]),
+            [self.membership],
         )
+        self.assertNotContains(response, "Private notification")
         self.assertNotContains(response, "needs attention")
-
-    def test_dashboard_lists_each_owned_group_with_pending_requests(self):
-        second_group = AjoGroup.objects.create(
-            owner=self.user,
-            name="Second Attention Ajo",
-            contribution_amount="7000.00",
-            frequency=AjoGroup.Frequency.MONTHLY,
-            max_members=8,
-            payout_method=AjoGroup.PayoutMethod.MANUAL,
-            status=AjoGroup.Status.OPEN,
-        )
-        for index in range(2):
-            applicant = User.objects.create_user(
-                email=f"applicant-{index}@example.com",
-                full_name=f"Applicant {index}",
-                password="StrongPassword!2026",
-            )
-            GroupMembership.objects.create(
-                group=second_group,
-                user=applicant,
-                role=GroupMembership.Role.MEMBER,
-                status=GroupMembership.Status.PENDING,
-            )
-
-        response = self.client.get(reverse("accounts:dashboard"))
-
-        self.assertEqual(response.status_code, 200)
-        attention_groups = list(response.context["groups_needing_attention"])
-        self.assertEqual(len(attention_groups), 1)
-        self.assertEqual(attention_groups[0].id, second_group.id)
-        self.assertEqual(attention_groups[0].pending_request_count, 2)
-        self.assertContains(response, "Second Attention Ajo")
-        self.assertContains(response, "2 pending requests")
-
-    def test_dashboard_lists_groups_with_unread_notifications(self):
-        GroupNotification.objects.create(
-            group=self.group,
-            recipient=self.user,
-            notification_type=GroupNotification.NotificationType.CYCLE_ACTIVATED,
-            title="Cycle activated",
-            message="Your cycle is now active.",
-        )
-
-        response = self.client.get(reverse("accounts:dashboard"))
-
-        self.assertEqual(response.status_code, 200)
-        attention_groups = list(response.context["groups_needing_attention"])
-        self.assertEqual(len(attention_groups), 1)
-        self.assertEqual(attention_groups[0].id, self.group.id)
-        self.assertEqual(attention_groups[0].unread_notification_count, 1)
-
-    def test_dashboard_excludes_groups_without_actions(self):
-        response = self.client.get(reverse("accounts:dashboard"))
-
-        self.assertEqual(response.status_code, 200)
-        self.assertEqual(list(response.context["groups_needing_attention"]), [])
-
