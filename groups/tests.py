@@ -6253,6 +6253,47 @@ class PayoutEndpointTests(GroupTestBase):
             Payout.Status.AWAITING_CONFIRMATION,
         )
 
+    def test_owner_can_resolve_disputed_payout_through_endpoint(self):
+        self.client.force_login(self.member)
+        self.client.post(
+            self.payout_url("dispute_round_payout"),
+            {"reason": "The transfer has not reflected in my account."},
+        )
+        self.client.force_login(self.owner)
+
+        response = self.client.post(
+            self.payout_url("resolve_round_payout_dispute"),
+            {
+                "outcome": Payout.Status.FAILED,
+                "resolution_note": "The bank confirmed that the transfer failed.",
+            },
+        )
+
+        self.assertEqual(response.status_code, 302)
+        self.payout.refresh_from_db()
+        self.assertEqual(self.payout.status, Payout.Status.FAILED)
+        self.assertIsNotNone(self.payout.resolved_at)
+
+    def test_non_owner_cannot_resolve_disputed_payout_through_endpoint(self):
+        self.client.force_login(self.member)
+        self.client.post(
+            self.payout_url("dispute_round_payout"),
+            {"reason": "The transfer has not reflected in my account."},
+        )
+        self.client.force_login(self.other_user)
+
+        response = self.client.post(
+            self.payout_url("resolve_round_payout_dispute"),
+            {
+                "outcome": Payout.Status.REVERSED,
+                "resolution_note": "This user must not resolve it.",
+            },
+        )
+
+        self.assertEqual(response.status_code, 404)
+        self.payout.refresh_from_db()
+        self.assertEqual(self.payout.status, Payout.Status.DISPUTED)
+
     def test_confirm_endpoint_requires_post(self):
         self.client.force_login(self.member)
 
@@ -7012,6 +7053,31 @@ class MyGroupsAttentionAndNotificationTests(GroupTestBase):
         )
         notification.refresh_from_db()
         self.assertTrue(notification.is_read)
+
+    def test_failed_and_reversed_payout_notifications_open_payout_tab(self):
+        for notification_type in [
+            GroupNotification.NotificationType.PAYOUT_FAILED,
+            GroupNotification.NotificationType.PAYOUT_REVERSED,
+        ]:
+            notification = GroupNotification.objects.create(
+                group=self.group,
+                recipient=self.member,
+                notification_type=notification_type,
+                title="Payout status updated",
+                message="The payout status has been updated.",
+            )
+            self.client.force_login(self.member)
+
+            response = self.client.post(
+                reverse("groups:mark_notification_read", args=[notification.id])
+            )
+
+            self.assertRedirects(
+                response,
+                f"{reverse('groups:group_workspace', args=[self.group.id])}?tab=payouts",
+            )
+            notification.refresh_from_db()
+            self.assertTrue(notification.is_read)
 
     def test_rejected_membership_notification_returns_to_my_groups(self):
         notification = GroupNotification.objects.create(
