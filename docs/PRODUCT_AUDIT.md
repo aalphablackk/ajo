@@ -250,3 +250,30 @@ The audit reviewed the repository tree, key Django models/services/views/routes,
 - Verify Gmail SMTP credentials using a dedicated test recipient and inspect both inbox and spam.
 - Configure and test the daily 8:00 PM scheduler in the target deployment environment.
 - Confirm log monitoring and operational alerting for failed scheduled command runs.
+
+
+## 10. Final branch verification update — 4 December 2026
+
+The earlier verification record above described commit `2ffc478` and the 522-test suite. It is superseded for the final feature-branch head by the developer-reported local run at `f129032ec2ed1d84045738850dda9bca82c8138c`:
+
+- `python manage.py test groups.test_reminders`: **9/9 passed**.
+- `python manage.py test`: **533/533 passed** in 246.588 seconds.
+- `python manage.py check`: no issues.
+- `python manage.py makemigrations --check --dry-run`: no changes detected.
+- `git diff --check`: clean.
+- `git status`: clean working tree and up to date with the remote feature branch.
+- Gmail sign-in verification email: developer confirmed receipt in the test inbox.
+
+The local test result is developer-reported evidence, not a GitHub Actions run. The pull-request-run lookup for the audited head commit returned no runs, so CI is not independently verified here.
+
+### Final reminder and email verification interpretation
+
+Automated tests cover reminder date rules, exclusions, creation and repeat-run idempotency. The Gmail test verifies receipt of the sign-in verification email in the tested environment. Neither result proves that every notification/reminder template reaches every provider or that a production scheduler is configured.
+
+Still required after deployment:
+- Schedule the reminder management command daily at 8:00 PM `Africa/Lagos` and verify an actual run and logs.
+- Validate reminder delivery with real active groups, outstanding member contributions and verified recipient addresses.
+- Monitor SMTP failures; a persistent email outbox/retry worker is not included.
+- Complete the P0 deployment/storage, privacy/legal, browser E2E and release QA items in this audit.
+
+These operational and launch-readiness gaps do not invalidate the automated branch checks, but they must remain visible in the release plan.
