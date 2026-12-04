@@ -66,3 +66,22 @@ Do not merge until the test, manual QA and security acceptance gates in `FUNCTIO
 ### Verification status
 
 The source edits are committed and pushed. The image path was confirmed from the pre-phase homepage source, but the image has not yet been visually checked in a browser on this branch. Run Django checks and inspect the homepage at desktop, tablet and mobile sizes before treating the visual work as verified.
+
+
+## Follow-up refinement — clearer first-step onboarding
+
+- Replaced the plain "START HERE" notice with a two-path onboarding panel.
+- Added a clear path for people starting a group, with a direct account-creation link.
+- Added a separate path for people who have been invited, explaining that they should sign in or register with the invited email and then open their invitation.
+- Preserved the key product message that group membership does not require being a group owner.
+- Added responsive card styling, restrained hover feedback and reduced-motion handling in `static/css/landing-tour.css`.
+- Verified that the account registration and login URL names exist in `accounts/urls.py`.
+
+### Follow-up commits
+
+- `7bdf555` — Improve landing page first-step onboarding layout
+- `b65c966` — Style clear landing page onboarding paths
+
+### Verification status
+
+The template and stylesheet updates are committed and pushed to the active feature branch. Django checks, automated tests and visual browser QA have not yet been run for this refinement.
