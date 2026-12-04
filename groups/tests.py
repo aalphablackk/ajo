@@ -3570,6 +3570,34 @@ class GroupPaymentDetailsServiceTests(GroupTestBase):
             ).exists()
         )
 
+    def test_account_name_must_match_group_owner_full_name(self):
+        invalid_details = {
+            **self.valid_details,
+            "account_name": "Someone Else",
+        }
+
+        with self.assertRaises(ValidationError):
+            update_group_payment_details(
+                group_id=self.group.id,
+                actor=self.owner,
+                **invalid_details,
+            )
+
+        self.assertFalse(
+            GroupPaymentDetails.objects.filter(group=self.group).exists()
+        )
+
+    def test_account_name_match_is_case_and_spacing_insensitive(self):
+        details = update_group_payment_details(
+            group_id=self.group.id,
+            actor=self.owner,
+            **{
+                **self.valid_details,
+                "account_name": "  group   owner ",
+            },
+        )
+        self.assertEqual(details.account_name, "group owner")
+
     def test_non_owner_cannot_change_payment_details(self):
         with self.assertRaises(ValidationError):
             update_group_payment_details(
