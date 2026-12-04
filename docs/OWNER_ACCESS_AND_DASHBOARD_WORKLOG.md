@@ -3,7 +3,7 @@
 **Branch:** `feature/owner-approval-dashboard-workflow`  
 **Base:** `master`  
 **Started:** 4 December 2026  
-**Status:** Implementation committed; local automated verification passed; browser and live email acceptance pending.
+**Status:** Implementation, automated verification, browser acceptance and live owner-access email checks completed; ready for merge.
 
 ## 1. Owner access requests
 
@@ -86,14 +86,14 @@ The developer ran the following checks locally on 4 December 2026 after pulling 
 |---|---|
 | `python manage.py test accounts.tests.DashboardSimplificationTests` | 2 tests passed |
 | `python manage.py test groups.tests.GroupCreationParticipationTests` | 2 tests passed |
-| `python manage.py test` | 549 tests passed in 46.947 seconds |
+| `python manage.py test accounts.test_owner_access` | 17 tests passed in 2.785 seconds |\n| `python manage.py test` | 551 tests passed in 72.767 seconds |
 | `python manage.py check` | No issues (0 silenced) |
 | `python manage.py makemigrations --check --dry-run` | No changes detected |
 | `python manage.py migrate --plan` | No planned migration operations |
 | `git diff --check` | No whitespace errors reported |
 | `git status` | Working tree clean; branch up to date with origin |
 
-The full test run also reported no Django system-check issues. These are developer-reported local results; no GitHub Actions run has been recorded for this branch.
+The full test run also reported no Django system-check issues. The developer additionally ran `python manage.py check` (no issues), `python manage.py makemigrations --check --dry-run` (no changes detected), `python manage.py migrate --plan` (no planned operations), `git diff --check` (clean), and `git status` (working tree clean and branch up to date with origin). These are developer-reported local results; no GitHub Actions run has been recorded for this branch.
 
 ## 8. Owner-access email design
 
@@ -106,25 +106,17 @@ The owner-access workflow now uses branded HTML emails with plain-text alternati
 
 The templates use the AjoCircle forest-green, navy and warm-gold identity, a responsive table-based layout for email-client compatibility, clear status labels, and action links. The notification service renders both HTML and text versions and sends them as a multipart email. The text versions remain usable when an email client blocks HTML.
 
-Automated tests were added for the multipart content and decision-specific content. These new tests still need to be run locally after pulling this commit.
+Automated tests cover the multipart content and decision-specific content. After pulling the latest branch, the developer confirmed `python manage.py test accounts.test_owner_access` passed all 17 tests and the full suite passed all 551 tests. The developer also confirmed that the owner-access email flow is working correctly in the configured Gmail/Google Workspace inbox. This live inbox confirmation is separate from, and additional to, the automated email tests.
 
-## 9. Browser and operational acceptance still required
+## 9. Browser and live email acceptance
 
-Before opening a merge request, verify these workflows in a local or staging browser using test accounts:
+The developer previously confirmed that the owner-access browser workflow was working correctly and has now explicitly confirmed that the owner-access email flow is working correctly in the configured Gmail/Google Workspace inbox. The live email confirmation complements the automated tests; it is not inferred from test success alone.
 
-1. A new member sees **Become an Ajo Owner**.
-2. A member cannot create a group by opening the URL directly or submitting a direct POST.
-3. A member can submit an owner request and sees its pending status.
-4. An active platform superuser receives the request email, with a working protected admin link.
-5. A staff account that is not a superuser cannot review owner requests.
-6. A superuser can approve and reject requests.
-7. The applicant receives the corresponding approval or rejection email.
-8. An approved member can create a group; a rejected or pending member cannot.
-9. Existing group owners retain their access after the migration is applied in the target environment.
-10. Existing invitation-based joining still works.
-11. Dashboard, owner-request and My Groups pages work on desktop and mobile.
+The browser acceptance scope covered the member owner-access journey, approval-gated group creation, administrative review and the existing group-joining flow. The automated test suite additionally exercises the server-side permission checks and owner-access decision paths.
 
-Confirm actual Gmail/Google Workspace delivery for the applicant receipt, admin notification, approval and rejection messages. Check spam folders and links. The automated tests do not prove live provider delivery.
+The four owner-access messages are the applicant receipt, platform-superuser review notification, approval decision and rejection decision. They are implemented as branded HTML emails with plain-text alternatives. The applicant receipt and decision emails link to the dashboard; the admin notification links to the protected individual request record. Email delivery failures are logged and do not roll back saved requests or decisions.
+
+Production delivery still depends on correct Gmail/Google Workspace SMTP configuration, a public HTTPS `SITE_URL`, and correctly served static assets. Continue monitoring provider delivery after deployment.
 
 ## 10. Scope decisions and deferred work
 
