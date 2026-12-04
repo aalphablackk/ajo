@@ -45,6 +45,12 @@
                     <p>Enter your account details to continue.</p>
                 </div>
 
+                <div class="text-end mb-2">
+                    <a href="{% url 'accounts:password_reset' %}" class="small">
+                        Forgot your password?
+                    </a>
+                </div>
+
                 <form method="POST" novalidate>
     {% csrf_token %}
 
