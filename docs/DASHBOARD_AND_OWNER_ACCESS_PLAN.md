@@ -32,18 +32,26 @@ The dashboard should surface the next useful actions for the signed-in user's ro
 - The public registration form must not accept role, staff, superuser, owner, or group-creation permission fields.
 - Group creation must be protected at the view/service boundary to prevent direct POST requests from bypassing the UI.
 
-## 4. Admin review and email
+## 4. Identity and bank-account consistency
+
+- Registration must collect the member's correct full legal name, including at least a first and last name.
+- Members should use the same name shown on the bank account they intend to use for their Ajo group's contribution destination.
+- When an owner adds or changes group payment details, the account holder name must match the owner's saved AjoCircle full name. The check is enforced in the form and service layer.
+- Name matching is a consistency check, not proof of bank-account ownership. A bank-account name enquiry through a supported payment provider is required before displaying a verified-account status.
+
+## 5. Admin review and email
 
 Use the existing protected Django Admin as the first owner-request review surface rather than building a second administration system.
 
-- Email active platform superusers when a new request is committed. The message includes the applicant's contact details, reason, experience, submission time and a protected admin review link.
+- Email active platform superusers when a new request is committed. The message includes the applicant's contact details, reason, experience, submission time and a direct protected admin review link.
+- Send the applicant an immediate receipt email after submission, then a separate decision email after approval or rejection.
 - The email should include applicant identity, phone, reason/experience, submission time, and a direct link to the admin request record.
 - Do not expose approval through a public or token-only email link. The administrator must authenticate to the admin panel and explicitly approve/reject.
 - Keep the request and decision history in the database.
 - Email dispatch should happen after transaction commit. Email failure must not roll back a valid request; it must be logged and visible for operational follow-up.
 - If no active superuser email is configured, log a clear error rather than silently pretending an email was sent.
 
-## 5. Dashboard information architecture
+## 6. Dashboard information architecture
 
 ### Member view
 - Welcome/profile summary.
@@ -62,7 +70,7 @@ Use the existing protected Django Admin as the first owner-request review surfac
 - Send active platform superusers an email when a new request arrives.
 - Do not build a second admin dashboard for this first version.
 
-## 6. Database and query-efficiency principles
+## 7. Database and query-efficiency principles
 
 - Store durable business facts (owner requests, status, reviewer and timestamps); do not store duplicate dashboard task rows that can become stale.
 - Derive dashboard actions from the authoritative membership, contribution, payout and cycle records.
@@ -72,7 +80,7 @@ Use the existing protected Django Admin as the first owner-request review surfac
 - Do not combine unrelated one-to-many joins into a single aggregate if they multiply counts; use subqueries or separate focused aggregate queries where correctness requires it.
 - Add query-count regression tests for representative dashboards before setting a strict query budget.
 
-## 7. Implementation sequence
+## 8. Implementation sequence
 
 1. Add owner-access request model, status constraints, indexes and migration.
 2. Backfill approval for existing Ajo group owners and owner memberships.
@@ -85,13 +93,14 @@ Use the existing protected Django Admin as the first owner-request review surfac
 9. Add tests for permission bypasses, email, duplicate requests, approval/rejection, legacy-owner migration and dashboard query behaviour.
 10. Update the branch work log and product audit; run focused tests, migration checks, full suite and browser QA before opening/merging a PR.
 
-## 8. Acceptance criteria
+## 9. Acceptance criteria
 
 - A newly registered and email-verified user cannot create a group through either GET or POST until approved.
 - A normal member can still join existing groups and use member workflows.
 - A member can submit one pending request and sees its current status.
 - Duplicate pending requests are prevented by a transaction that locks the applicant's user row before checking for an existing pending request. There is no conditional unique database constraint because the project uses MySQL locally.
-- Active platform superusers receive a notification email after a request commits.
+- Active platform superusers receive a notification email after a request commits, and the applicant receives a receipt email.
+- The applicant receives a clear decision email after approval or rejection.
 - Only a platform superuser can approve/reject requests.
 - Approval grants group creation immediately; rejection does not.
 - Reviewer, decision timestamp and request details remain auditable.
@@ -99,7 +108,7 @@ Use the existing protected Django Admin as the first owner-request review surfac
 - Dashboard actions are role-specific, use simple language and link to the right workflow. The first version focuses on groups, join requests and owner-access status rather than trying to show every possible task.
 - Tests cover access control and query growth; no N+1 query behaviour is introduced.
 
-## 9. Out of scope for this branch unless separately agreed
+## 10. Out of scope for this branch unless separately agreed
 
 - Automated bank transfers, Paystack/Flutterwave integrations or custody of funds.
 - SMS notifications.
