@@ -141,3 +141,17 @@ This review is based on the current feature-branch source. It is a source-level 
 ### Verification status
 
 The implementation is committed to this feature branch, but it has not yet been executed in the user's local environment. Run the focused Action Centre suite, full Django test suite, system checks, migration check and diff check before considering the phase ready for merge. Browser testing remains a user-side verification step.
+
+
+### Current handoff status — implementation complete, verification pending
+
+The four agreed implementation items have now been added to the branch:
+
+1. Overdue contribution actions using the existing reminder overdue threshold and pending-plus-verified contribution accounting.
+2. Round progression prompts mirroring the existing advance-round eligibility gates without performing the transition.
+3. Record/cycle anchors and action-card context for affected member, group, cycle/round, amount and next operation.
+4. Regression tests for overdue balances, daily-frequency policy, round schedule gating, final-round completion eligibility, owner-only visibility and action context/navigation.
+
+The earlier "Remaining gaps" list above describes the state at the time of that review and is superseded by this implementation section.
+
+**Not yet verified:** no local test execution has been performed after these changes. The feature branch must be pulled and tested by the project owner before PR creation or merge. No merge has been performed.
