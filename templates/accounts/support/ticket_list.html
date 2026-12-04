@@ -1,22 +1,26 @@
 {% extends "base.html" %}
 {% block title %}Help & Support | AjoCircle{% endblock %}
 {% block content %}
-<div class="container-fluid py-4">
-  <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
-    <div><p class="text-uppercase small text-success fw-semibold mb-1">Help centre</p><h1 class="h3 mb-1">Your support requests</h1><p class="text-muted mb-0">Create a request and follow the conversation here.</p></div>
-    <a class="btn btn-brand" href="{% url 'accounts:support_ticket_create' %}">New support request</a>
+<style>
+.support-shell{max-width:1120px;margin:0 auto;padding:2rem 1rem 3.5rem}.support-heading{background:linear-gradient(125deg,#092d26,#116143);border-radius:20px;padding:2rem;color:#fff}.support-heading p{color:#d5e5dc}.support-panel{background:#fff;border:1px solid #e5ebe7;border-radius:16px;overflow:hidden}.support-panel .table{--bs-table-bg:transparent}.support-panel th{font-size:.75rem;text-transform:uppercase;letter-spacing:.08em;color:#718078;background:#f7f9f7;padding:1rem}.support-panel td{padding:1rem;color:#344d41}.support-empty{background:#fff;border:1px dashed #cbd8cf;border-radius:16px;padding:3rem 1.5rem;text-align:center}.support-empty-mark{width:54px;height:54px;border-radius:16px;background:#edf5ef;color:#08784b;display:grid;place-items:center;font-size:1.5rem;margin:0 auto 1rem}.support-link{font-weight:700;color:#08784b;text-decoration:none}.support-link:hover{text-decoration:underline}
+</style>
+<div class="support-shell">
+  <div class="support-heading d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+    <div><div class="small text-uppercase fw-bold mb-2" style="letter-spacing:.13em;color:#e5c46b">AjoCircle help centre</div><h1 class="h2 fw-bold mb-2">Your support requests</h1><p class="mb-0">Track updates and replies from Alphix Solution Limited's support team.</p></div>
+    <a class="btn btn-light fw-semibold px-4 py-2" href="{% url 'accounts:support_ticket_create' %}">＋ New request</a>
   </div>
   {% if tickets %}
-    <div class="table-responsive bg-white rounded-3 border">
+    <div class="support-panel table-responsive">
       <table class="table align-middle mb-0">
         <thead><tr><th>Reference</th><th>Subject</th><th>Status</th><th>Last updated</th><th></th></tr></thead>
         <tbody>{% for ticket in tickets %}
-          <tr><td><span class="font-monospace">{{ ticket.reference|slice:":8"|upper }}</span></td><td>{{ ticket.subject }}</td><td><span class="badge text-bg-light">{{ ticket.get_status_display }}</span></td><td>{{ ticket.updated_at|date:"M j, Y · g:i A" }}</td><td><a href="{% url 'accounts:support_ticket_detail' ticket.reference %}">View</a></td></tr>
+          <tr><td><span class="font-monospace small">{{ ticket.reference|slice:":8"|upper }}</span></td><td class="fw-semibold">{{ ticket.subject }}</td><td><span class="badge rounded-pill text-bg-light px-3 py-2">{{ ticket.get_status_display }}</span></td><td class="small text-muted">{{ ticket.updated_at|date:"M j, Y · g:i A" }}</td><td><a class="support-link" href="{% url 'accounts:support_ticket_detail' ticket.reference %}">Open →</a></td></tr>
         {% endfor %}</tbody>
       </table>
     </div>
   {% else %}
-    <div class="bg-white border rounded-3 p-5 text-center"><h2 class="h5">No support requests yet</h2><p class="text-muted">If something is not working as expected, send us a message.</p><a class="btn btn-brand" href="{% url 'accounts:support_ticket_create' %}">Contact support</a></div>
+    <div class="support-empty"><div class="support-empty-mark">✉</div><h2 class="h5 fw-bold">Nothing here yet</h2><p class="text-muted mb-4">When you need a hand, create a support request. We'll keep every reply together here.</p><a class="btn btn-brand px-4" href="{% url 'accounts:support_ticket_create' %}">Create support request</a></div>
   {% endif %}
+  <p class="small text-muted mt-4 mb-0">Support for AjoCircle, operated by Alphix Solution Limited.</p>
 </div>
 {% endblock %}
