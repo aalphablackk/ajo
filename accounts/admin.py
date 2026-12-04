@@ -183,3 +183,57 @@ class AjoOwnerAccessRequestAdmin(admin.ModelAdmin):
                 )
                 reviewed += 1
         self.message_user(request, f"{reviewed} request(s) rejected.")
+
+
+from django.forms.models import BaseInlineFormSet
+from .models import SupportTicket, SupportMessage
+
+
+class SupportMessageInlineFormSet(BaseInlineFormSet):
+    def save_new(self, form, commit=True):
+        obj = super().save_new(form, commit=False)
+        obj.author = self.request.user
+        obj.is_staff_reply = True
+        obj.is_internal = False
+        if commit:
+            obj.save()
+        return obj
+
+    def save_existing(self, form, instance, commit=True):
+        instance.author = self.request.user
+        instance.is_staff_reply = True
+        instance.is_internal = False
+        return super().save_existing(form, instance, commit=commit)
+
+
+class SupportMessageInline(admin.TabularInline):
+    model = SupportMessage
+    formset = SupportMessageInlineFormSet
+    extra = 1
+    fields = ("message", "is_internal", "author", "is_staff_reply", "created_at")
+    readonly_fields = ("author", "is_staff_reply", "created_at")
+
+
+@admin.register(SupportTicket)
+class SupportTicketAdmin(admin.ModelAdmin):
+    list_display = ("reference_short", "subject", "requester", "category", "status", "priority", "assigned_to", "updated_at")
+    list_filter = ("status", "priority", "category", "created_at")
+    search_fields = ("subject", "requester__email", "requester__full_name", "reference")
+    list_select_related = ("requester", "assigned_to")
+    readonly_fields = ("reference", "requester", "subject", "category", "description", "created_at", "updated_at")
+    fields = ("reference", "requester", "subject", "category", "description", "status", "priority", "assigned_to", "created_at", "updated_at")
+    inlines = (SupportMessageInline,)
+    ordering = ("status", "-priority", "-updated_at")
+
+    def reference_short(self, obj):
+        return str(obj.reference)[:8].upper()
+    reference_short.short_description = "Reference"
+
+    def save_formset(self, request, form, formset, change):
+        formset.request = request
+        super().save_formset(request, form, formset, change)
+        if formset.model is SupportMessage:
+            ticket = form.instance
+            if ticket.status not in (SupportTicket.Status.RESOLVED, SupportTicket.Status.CLOSED):
+                ticket.status = SupportTicket.Status.WAITING_USER
+                ticket.save(update_fields=("status", "updated_at"))
