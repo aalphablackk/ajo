@@ -79,7 +79,7 @@
                                 Review contribution
                             {% elif notification.notification_type == "contribution_verified" or notification.notification_type == "contribution_rejected" %}
                                 View contribution
-                            {% elif notification.notification_type == "round_activated" or notification.notification_type == "payout_recorded" or notification.notification_type == "payout_confirmed" or notification.notification_type == "payout_disputed" %}
+                            {% elif notification.notification_type == "round_activated" or notification.notification_type == "payout_recorded" or notification.notification_type == "payout_confirmed" or notification.notification_type == "payout_disputed" or notification.notification_type == "payout_failed" or notification.notification_type == "payout_reversed" %}
                                 View payout
                             {% elif notification.notification_type == "membership_rejected" or notification.notification_type == "member_removed" %}
                                 View My Groups
