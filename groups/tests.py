@@ -5043,7 +5043,7 @@ class ContributionServiceTests(GroupTestBase):
             group_id=foreign_group.id,
             actor=self.other_user,
             bank_name="Foreign Test Bank",
-            account_name="Other Ajo Group",
+            account_name=self.other_user.full_name,
             account_number="9876543210",
             reason="Initial payment account setup",
         )
