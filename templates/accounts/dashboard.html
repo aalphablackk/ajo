@@ -69,9 +69,18 @@
                         </div>
                         <h3>{{ action.label }}</h3>
                         <p>{{ action.description }}</p>
+                        {% if action.member_name %}
+                            <p class="small mb-1"><strong>Person:</strong> {{ action.member_name }}</p>
+                        {% endif %}
+                        {% if action.cycle_number and action.round_number %}
+                            <p class="small mb-1">Cycle {{ action.cycle_number }} · Round {{ action.round_number }}</p>
+                        {% endif %}
+                        {% if action.detail %}
+                            <p class="small mb-1">{{ action.detail }}</p>
+                        {% endif %}
                         <div class="dashboard-group-card-footer">
                             <span>{{ action.group_name }}</span>
-                            <strong>Review →</strong>
+                            <strong>{{ action.cta|default:"Review" }} →</strong>
                         </div>
                     </a>
                 {% endfor %}
