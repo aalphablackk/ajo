@@ -6,6 +6,7 @@ from django.urls import reverse
 
 from accounts.models import AjoOwnerAccessRequest
 from accounts.services import submit_ajo_owner_request
+from accounts.notifications import notify_owner_request_decision
 
 User = get_user_model()
 
@@ -53,6 +54,10 @@ class OwnerAccessRequestTests(TestCase):
         self.assertIn("secure ajocircle admin area", admin_email.body.lower())
         self.assertIn("received your ajocircle owner request", applicant_email.subject.lower())
         self.assertIn("waiting for review", applicant_email.body.lower())
+        self.assertTrue(applicant_email.alternatives)
+        self.assertIn("APPLICATION RECEIVED", applicant_email.alternatives[0][0])
+        self.assertTrue(admin_email.alternatives)
+        self.assertIn("ACTION REQUIRED", admin_email.alternatives[0][0])
 
     def test_unverified_member_cannot_request_owner_access(self):
         self.user.email_verified = False
@@ -209,6 +214,48 @@ class OwnerAccessRequestTests(TestCase):
         self.assertEqual(len(mail.outbox), 1)
         self.assertEqual(mail.outbox[0].to, [self.user.email])
         self.assertIn("approved", mail.outbox[0].subject.lower())
+        self.assertTrue(mail.outbox[0].alternatives)
+        self.assertIn("REQUEST APPROVED", mail.outbox[0].alternatives[0][0])
+
+    def test_approved_decision_email_has_branded_html_and_dashboard_link(self):
+        owner_request = AjoOwnerAccessRequest.objects.create(
+            user=self.user,
+            full_name=self.user.full_name,
+            email=self.user.email,
+            phone_number=self.user.phone_number,
+            reason="Please approve my request.",
+            status=AjoOwnerAccessRequest.Status.APPROVED,
+        )
+
+        self.assertTrue(notify_owner_request_decision(owner_request.pk))
+
+        self.assertEqual(len(mail.outbox), 1)
+        message = mail.outbox[0]
+        self.assertIn("approved", message.subject.lower())
+        self.assertTrue(message.alternatives)
+        self.assertIn("REQUEST APPROVED", message.alternatives[0][0])
+        self.assertIn("https://ajocircle.example", message.body)
+
+    def test_rejected_decision_email_includes_review_note_in_html_and_text(self):
+        owner_request = AjoOwnerAccessRequest.objects.create(
+            user=self.user,
+            full_name=self.user.full_name,
+            email=self.user.email,
+            phone_number=self.user.phone_number,
+            reason="Please review my request.",
+            status=AjoOwnerAccessRequest.Status.REJECTED,
+            admin_note="Please provide more details about your group plan.",
+        )
+
+        self.assertTrue(notify_owner_request_decision(owner_request.pk))
+
+        self.assertEqual(len(mail.outbox), 1)
+        message = mail.outbox[0]
+        self.assertIn("unable to approve", message.body.lower())
+        self.assertIn("Please provide more details", message.body)
+        self.assertTrue(message.alternatives)
+        self.assertIn("Review note", message.alternatives[0][0])
+        self.assertIn("Please provide more details", message.alternatives[0][0])
 
     def test_admin_can_reject_request(self):
         owner_request = AjoOwnerAccessRequest.objects.create(
