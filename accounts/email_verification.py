@@ -36,7 +36,7 @@ def send_email_verification(user):
     }
 
     try:
-        send_mail(
+        sent_count = send_mail(
             subject="Verify your AjoCircle email address",
             message=render_to_string("emails/email_verification.txt", context),
             from_email=settings.DEFAULT_FROM_EMAIL,
@@ -44,11 +44,19 @@ def send_email_verification(user):
             html_message=render_to_string("emails/email_verification.html", context),
             fail_silently=False,
         )
+        if sent_count != 1:
+            logger.error(
+                "Email verification backend did not accept message (user_id=%s)",
+                user.pk,
+            )
+            return False
+        return True
     except Exception:
         logger.exception(
             "Unable to send AjoCircle email verification (user_id=%s)",
             user.pk,
         )
+        return False
 
 
 def queue_email_verification(user):
