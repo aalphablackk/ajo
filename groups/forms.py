@@ -292,7 +292,15 @@ class GroupPaymentDetailsForm(forms.Form):
         return self.cleaned_data["bank_name"].strip()
 
     def clean_account_name(self):
-        return self.cleaned_data["account_name"].strip()
+        account_name = " ".join(self.cleaned_data["account_name"].split())
+        if self.user:
+            expected_name = " ".join(self.user.full_name.split())
+            if account_name.casefold() != expected_name.casefold():
+                raise forms.ValidationError(
+                    "The bank account name must match your AjoCircle full name. "
+                    "Update your profile name first if it is incorrect."
+                )
+        return account_name
 
     def clean_reason(self):
         return self.cleaned_data["reason"].strip()
