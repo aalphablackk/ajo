@@ -1,7 +1,11 @@
 
-from django.test import TestCase
+from django.test import TestCase, override_settings
 from django.urls import reverse
 from django.contrib.auth import get_user_model
+from django.contrib.auth.tokens import default_token_generator
+from django.utils.encoding import force_bytes
+from django.utils.http import urlsafe_base64_encode
+from django.core import mail
 
 from .forms import RegistrationForm
 
@@ -64,6 +68,21 @@ class RegistrationTests(TestCase):
         self.assertTrue(
             User.objects.filter(email="james@example.com").exists()
         )
+
+    @override_settings(
+        EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend",
+        DEFAULT_FROM_EMAIL="AjoCircle <no-reply@example.com>",
+        SITE_URL="https://ajocircle.example",
+    )
+    def test_registration_sends_email_verification_link(self):
+        response = self.client.post(self.register_url, self.user_data)
+
+        self.assertRedirects(response, reverse("accounts:login"))
+        user = User.objects.get(email="james@example.com")
+        self.assertFalse(user.email_verified)
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertEqual(mail.outbox[0].to, [user.email])
+        self.assertIn("/accounts/verify-email/", mail.outbox[0].body)
 
     def test_password_is_hashed(self):
         self.client.post(self.register_url, self.user_data)
@@ -386,3 +405,64 @@ class PasswordRecoveryTests(TestCase):
         )
         self.user.refresh_from_db()
         self.assertTrue(self.user.check_password("NewStrongPassword!2026"))
+
+
+@override_settings(
+    EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend",
+    DEFAULT_FROM_EMAIL="AjoCircle <no-reply@example.com>",
+    SITE_URL="https://ajocircle.example",
+)
+class EmailVerificationTests(TestCase):
+
+    def setUp(self):
+        self.user = User.objects.create_user(
+            email="verify@example.com",
+            full_name="Verify User",
+            password="StrongPassword!2026",
+        )
+
+    def verification_url(self):
+        uidb64 = urlsafe_base64_encode(force_bytes(self.user.pk))
+        token = default_token_generator.make_token(self.user)
+        return reverse(
+            "accounts:verify_email",
+            kwargs={"uidb64": uidb64, "token": token},
+        )
+
+    def test_valid_verification_token_marks_email_verified(self):
+        response = self.client.get(self.verification_url())
+
+        self.assertRedirects(response, reverse("accounts:login"))
+        self.user.refresh_from_db()
+        self.assertTrue(self.user.email_verified)
+
+    def test_invalid_verification_token_does_not_verify_email(self):
+        uidb64 = urlsafe_base64_encode(force_bytes(self.user.pk))
+        response = self.client.get(
+            reverse(
+                "accounts:verify_email",
+                kwargs={"uidb64": uidb64, "token": "invalid-token"},
+            )
+        )
+
+        self.assertRedirects(response, reverse("accounts:login"))
+        self.user.refresh_from_db()
+        self.assertFalse(self.user.email_verified)
+
+    def test_unverified_user_can_resend_verification_email(self):
+        self.client.force_login(self.user)
+
+        response = self.client.post(
+            reverse("accounts:resend_email_verification")
+        )
+
+        self.assertRedirects(response, reverse("accounts:profile_edit"))
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertIn("/accounts/verify-email/", mail.outbox[0].body)
+
+    def test_resend_verification_requires_login(self):
+        response = self.client.post(
+            reverse("accounts:resend_email_verification")
+        )
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(len(mail.outbox), 0)
