@@ -19,7 +19,7 @@
 
 - Added public Privacy Policy and Terms of Service pages.
 - Added links to both pages in the public footer and registration form.
-- Redesigned both pages with a responsive AjoCircle visual system, clear typography, section navigation, readable content cards and branded hero sections.
+- Redesigned both pages with a responsive AjoCircle visual system, clear typography, readable content cards and branded hero sections. The Privacy Policy uses a single full-width content column without a right-hand sidebar or section-navigation menu.
 - The Privacy Policy describes account, group, financial-record, evidence, support and technical information; purposes and lawful bases; sharing; retention; data-subject rights; security and complaint routes.
 - The Terms explain the current manual contribution and payout model: AjoCircle records user-submitted and user-confirmed activity but does not receive, hold, safeguard or transfer group funds.
 - Public copy identifies Alphix Solution Limited as operator and removes the former unregistered-product notice and internal draft/legal-review disclaimers.
@@ -79,7 +79,7 @@ The initial implementation was pulled and tested locally on 4 December 2026:
 - `git diff --check` — clean.
 - `python manage.py test` — 573 tests passed.
 
-The visual refinements, Alphix identity updates and published contact email were pulled and locally verified by the user: `python manage.py check` clean, 8 focused legal/support tests passed, full suite 573 tests passed, and `git diff --check` clean. Browser QA remains outstanding.
+The visual refinements, Alphix identity updates and published contact email were pulled and locally verified by the user: `python manage.py check` clean, 8 focused legal/support tests passed, full suite 573 tests passed, and `git diff --check` clean. The subsequent privacy-page layout change removing the right-hand sidebar and section-navigation menu is committed separately and still requires local verification. Browser QA remains outstanding.
 
 ## 7. Production accuracy checklist
 
