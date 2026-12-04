@@ -2,7 +2,7 @@
 
 **Branch:** `feature/owner-approval-dashboard-workflow`  
 **Base:** `master`  
-**Status:** Core owner-access flow and dashboard simplification implemented; local verification pending  
+**Status:** Core implementation and local automated verification complete; browser and live email acceptance pending  
 **Created:** 4 December 2026
 
 ## 1. Product objective
@@ -63,7 +63,7 @@ Use the existing protected Django Admin as the first owner-request review surfac
 ### Approved owner view
 - Show the groups the owner manages and a clear group-creation action.
 - Show how many people are waiting to join.
-- Keep contribution reviews, payout issues and cycle setup inside each group's workspace for now. We should only add dashboard shortcuts for these after confirming the exact actions owners need most.
+- Keep contribution reviews, payout issues and cycle setup inside each group's workspace for now. Add dashboard shortcuts only after confirming the exact actions owners need most.
 
 ### Platform administrator view
 - Use the protected Django Admin request list to review applications.
@@ -78,20 +78,20 @@ Use the existing protected Django Admin as the first owner-request review surfac
 - Avoid per-card/per-row queries and repeated `.count()` calls when a single aggregate can provide the same result.
 - Keep each role's dashboard query scoped to the signed-in user and only load action types relevant to that role.
 - Do not combine unrelated one-to-many joins into a single aggregate if they multiply counts; use subqueries or separate focused aggregate queries where correctness requires it.
-- Add query-count regression tests for representative dashboards before setting a strict query budget.
+- Strict query-count regression budgets are deferred for this first version; add them when dashboard action requirements and representative data volumes are defined.
 
-## 8. Implementation sequence
+## 8. Implementation sequence and status
 
-1. Add owner-access request model, status constraints, indexes and migration.
-2. Backfill approval for existing Ajo group owners and owner memberships.
-3. Add request form, member submission/status page, duplicate-pending protection and email notification.
-4. Add superuser-only Django Admin review actions with reviewer/timestamp audit fields.
-5. Enforce approved-owner permission on group creation and hide/replace create-group links for members.
-6. Add the **Become an Ajo Owner** sidebar and dashboard panel.
-7. Refactor dashboard data loading into role-scoped, query-efficient selectors.
-8. Add actionable owner/member task sections using authoritative records, direct links and deduplication.
-9. Add tests for permission bypasses, email, duplicate requests, approval/rejection, legacy-owner migration and dashboard query behaviour.
-10. Update the branch work log and product audit; run focused tests, migration checks, full suite and browser QA before opening/merging a PR.
+1. Add owner-access request model, status constraints, indexes and migration — implemented.
+2. Backfill approval for existing Ajo group owners and owner memberships — implemented in the migration; target-environment browser/data verification remains.
+3. Add request form, member submission/status page, duplicate-pending protection and email notification — implemented; live provider delivery remains to be verified.
+4. Add superuser-only Django Admin review actions with reviewer/timestamp audit fields — implemented; browser verification remains.
+5. Enforce approved-owner permission on group creation and hide/replace create-group links for members — implemented; browser verification remains.
+6. Add the **Become an Ajo Owner** sidebar and dashboard panel — implemented.
+7. Refactor dashboard data loading into role-scoped, query-efficient selectors — implemented to the agreed lightweight dashboard scope.
+8. Add broad dashboard task sections using authoritative records, direct links and deduplication — deferred; not part of this branch's agreed first-version scope.
+9. Add tests for permission bypasses, email, duplicate requests, approval/rejection, legacy-owner migration and dashboard query behaviour — automated suite passes locally (549 tests); strict query-count regression coverage is deferred.
+10. Update the branch work log and product audit; run focused tests, migration checks, full suite and browser QA before opening/merging a PR — documentation and local automated checks updated; browser QA and live email delivery remain.
 
 ## 9. Acceptance criteria
 
@@ -106,7 +106,8 @@ Use the existing protected Django Admin as the first owner-request review surfac
 - Reviewer, decision timestamp and request details remain auditable.
 - Existing group owners retain the ability to create/manage groups after migration.
 - Dashboard actions are role-specific, use simple language and link to the right workflow. The first version focuses on groups, join requests and owner-access status rather than trying to show every possible task.
-- Tests cover access control and query growth; no N+1 query behaviour is introduced.
+- Local automated tests and Django/migration checks pass. Browser permission/workflow checks and real email delivery must be completed before merge.
+- Strict dashboard query-count regression budgets are deferred; avoid claiming they are covered by the current test suite.
 
 ## 10. Out of scope for this branch unless separately agreed
 
@@ -114,3 +115,19 @@ Use the existing protected Django Admin as the first owner-request review surfac
 - SMS notifications.
 - Public self-service admin registration or emailed approval links that bypass admin authentication.
 - Replacing all existing group lifecycle workflows or introducing a general-purpose workflow engine before the real action requirements are mapped.
+- Broad dashboard task aggregation and strict query-count regression budgets.
+
+## 11. Local verification record
+
+Developer-reported local results on 4 December 2026:
+
+- `python manage.py test accounts.tests.DashboardSimplificationTests` — 2 passed.
+- `python manage.py test groups.tests.GroupCreationParticipationTests` — 2 passed.
+- `python manage.py test` — 549 passed in 46.947 seconds.
+- `python manage.py check` — no issues (0 silenced).
+- `python manage.py makemigrations --check --dry-run` — no changes detected.
+- `python manage.py migrate --plan` — no planned migration operations.
+- `git diff --check` — no whitespace errors reported.
+- `git status` — clean; branch up to date with origin.
+
+These are local results, not GitHub Actions results. Browser acceptance and live Gmail/Google Workspace delivery remain outstanding.
