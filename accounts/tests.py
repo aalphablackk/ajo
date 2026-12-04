@@ -11,6 +11,8 @@ from unittest.mock import patch
 
 from accounts.email_verification import email_verification_token
 
+from groups.models import AjoGroup, GroupMembership, GroupNotification
+
 from .forms import RegistrationForm
 
 User = get_user_model()
@@ -543,3 +545,70 @@ class ErrorPageTests(TestCase):
         self.assertEqual(response.status_code, 404)
         self.assertTemplateUsed(response, "404.html")
         self.assertContains(response, "We can't find that page", status_code=404)
+
+
+
+class DashboardGroupAttentionBadgeTests(TestCase):
+    def setUp(self):
+        self.user = User.objects.create_user(
+            email="dashboard-attention@example.com",
+            full_name="Dashboard Attention User",
+            password="StrongPassword!2026",
+        )
+        self.other_user = User.objects.create_user(
+            email="other-dashboard@example.com",
+            full_name="Other Dashboard User",
+            password="StrongPassword!2026",
+        )
+        self.group = AjoGroup.objects.create(
+            owner=self.user,
+            name="Dashboard Attention Ajo",
+            contribution_amount="5000.00",
+            frequency=AjoGroup.Frequency.MONTHLY,
+            max_members=5,
+            payout_method=AjoGroup.PayoutMethod.MANUAL,
+            status=AjoGroup.Status.OPEN,
+        )
+        GroupMembership.objects.create(
+            group=self.group,
+            user=self.user,
+            role=GroupMembership.Role.OWNER,
+            status=GroupMembership.Status.APPROVED,
+        )
+        self.client.force_login(self.user)
+
+    def test_dashboard_shows_unread_notification_count_for_group(self):
+        GroupNotification.objects.create(
+            group=self.group,
+            recipient=self.user,
+            notification_type=GroupNotification.NotificationType.CYCLE_ACTIVATED,
+            title="Cycle activated",
+            message="Your cycle is now active.",
+        )
+
+        response = self.client.get(reverse("accounts:dashboard"))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(
+            response.context["recent_groups"][0].unread_notification_count,
+            1,
+        )
+        self.assertContains(response, "1 needs attention")
+
+    def test_dashboard_does_not_count_another_users_notifications(self):
+        GroupNotification.objects.create(
+            group=self.group,
+            recipient=self.other_user,
+            notification_type=GroupNotification.NotificationType.CYCLE_ACTIVATED,
+            title="Cycle activated",
+            message="This notification belongs to another user.",
+        )
+
+        response = self.client.get(reverse("accounts:dashboard"))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(
+            response.context["recent_groups"][0].unread_notification_count,
+            0,
+        )
+        self.assertNotContains(response, "needs attention")
