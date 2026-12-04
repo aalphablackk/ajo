@@ -74,6 +74,21 @@ def require_group_owner(group, user):
         raise PermissionDenied("Only the group owner can perform this action.")
 
 
+def require_cycle_access(group, cycle_id, user):
+    """
+    Owners can inspect every cycle in their group. Members can inspect only
+    cycles in which they are active participants.
+    """
+    cycles = group.cycles.all()
+    if group.owner_id != user.pk:
+        cycles = cycles.filter(
+            participants__membership__user=user,
+            participants__membership__status=GroupMembership.Status.APPROVED,
+            participants__status=CycleParticipant.Status.ACTIVE,
+        )
+    return get_object_or_404(cycles.distinct(), pk=cycle_id)
+
+
 class GroupListView(InternalAPIView):
     def get(self, request):
         groups = accessible_groups(request.user).select_related("owner")
@@ -101,7 +116,14 @@ class GroupMembershipListView(InternalAPIView):
 class CycleListView(InternalAPIView):
     def get(self, request, group_id):
         group = require_group_access(group_id, request.user)
-        cycles = group.cycles.all().prefetch_related("participants__membership__user")
+        cycles = group.cycles.all()
+        if group.owner_id != request.user.pk:
+            cycles = cycles.filter(
+                participants__membership__user=request.user,
+                participants__membership__status=GroupMembership.Status.APPROVED,
+                participants__status=CycleParticipant.Status.ACTIVE,
+            )
+        cycles = cycles.distinct().prefetch_related("participants__membership__user")
         data = CycleSerializer(cycles, many=True).data
         return Response({"data": data})
 
@@ -109,7 +131,7 @@ class CycleListView(InternalAPIView):
 class CycleDetailView(InternalAPIView):
     def get(self, request, group_id, cycle_id):
         group = require_group_access(group_id, request.user)
-        cycle = get_object_or_404(AjoCycle, pk=cycle_id, group=group)
+        cycle = require_cycle_access(group, cycle_id, request.user)
         participants = cycle.participants.select_related("membership__user")
         return Response({
             "data": CycleSerializer(cycle).data,
@@ -120,7 +142,7 @@ class CycleDetailView(InternalAPIView):
 class RoundListView(InternalAPIView):
     def get(self, request, group_id, cycle_id):
         group = require_group_access(group_id, request.user)
-        cycle = get_object_or_404(AjoCycle, pk=cycle_id, group=group)
+        cycle = require_cycle_access(group, cycle_id, request.user)
         rounds = cycle.rounds.select_related("participant__membership__user")
         return Response({"data": RoundSerializer(rounds, many=True).data})
 
