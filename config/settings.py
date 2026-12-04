@@ -128,6 +128,7 @@ INSTALLED_APPS = [
 
     'accounts',
     'groups',
+    'api',
 
     'rest_framework',
     'cloudinary',
@@ -330,3 +331,13 @@ AUTH_USER_MODEL = 'accounts.User'
 
 CRISPY_ALLOWED_TEMPLATE_PACKS = "bootstrap5"
 CRISPY_TEMPLATE_PACK = "bootstrap5"
+
+# Internal API defaults. Public/external-client authentication is not enabled.
+REST_FRAMEWORK = {
+    "DEFAULT_AUTHENTICATION_CLASSES": [
+        "rest_framework.authentication.SessionAuthentication",
+    ],
+    "DEFAULT_PERMISSION_CLASSES": [
+        "rest_framework.permissions.IsAuthenticated",
+    ],
+}
