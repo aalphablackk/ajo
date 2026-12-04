@@ -3,7 +3,7 @@
 **Branch:** `feature/owner-approval-dashboard-workflow`  
 **Base:** `master`  
 **Started:** 4 December 2026  
-**Status:** Core implementation committed; local verification pending.
+**Status:** Implementation committed; local automated verification passed; browser and live email acceptance pending.
 
 ## 1. Owner access requests
 
@@ -51,6 +51,7 @@
 - Updated labels and instructions to use shorter, more familiar English.
 - Added a simple owner-access request page and a sidebar link for members who are not yet approved.
 - The My Groups page now shows owner actions only to approved owners.
+- Contribution reviews, payouts, cycle actions and detailed notifications remain inside the relevant group workspace in this version.
 
 ## 6. Files changed
 
@@ -77,39 +78,49 @@
 - `templates/groups/my_groups.html`
 - `docs/DASHBOARD_AND_OWNER_ACCESS_PLAN.md`
 
-## 7. Verification still required
+## 7. Local automated verification
 
-The code has been committed to this branch through GitHub. It has **not** been run in the developer's local environment yet. Do not treat the tests below as passed until their output is checked.
+The developer ran the following checks locally on 4 December 2026 after pulling the latest branch commit:
 
-Run these commands from `C:\\ajo` after pulling:
+| Command | Result |
+|---|---|
+| `python manage.py test accounts.tests.DashboardSimplificationTests` | 2 tests passed |
+| `python manage.py test groups.tests.GroupCreationParticipationTests` | 2 tests passed |
+| `python manage.py test` | 549 tests passed in 46.947 seconds |
+| `python manage.py check` | No issues (0 silenced) |
+| `python manage.py makemigrations --check --dry-run` | No changes detected |
+| `python manage.py migrate --plan` | No planned migration operations |
+| `git diff --check` | No whitespace errors reported |
+| `git status` | Working tree clean; branch up to date with origin |
 
-```bash
-python manage.py check
-python manage.py makemigrations --check --dry-run
-python manage.py test accounts.test_owner_access
-python manage.py test accounts.tests
-python manage.py test groups.tests
-python manage.py test
-git diff --check
-git status
-```
+The full test run also reported no Django system-check issues. These are developer-reported local results; no GitHub Actions run has been recorded for this branch.
 
-Also verify manually:
+## 8. Browser and operational acceptance still required
 
-1. A normal member cannot open or POST to `/groups/create/`.
-2. The member can still join an existing group using an invitation link.
-3. The member can submit an owner request after verifying their email.
-4. The active platform admin receives the request email.
-5. A non-superuser staff account cannot review owner requests in Django Admin.
+Before opening a merge request, verify these workflows in a local or staging browser using test accounts:
+
+1. A new member sees **Become an Ajo Owner**.
+2. A member cannot create a group by opening the URL directly or submitting a direct POST.
+3. A member can submit an owner request and sees its pending status.
+4. An active platform superuser receives the request email, with a working protected admin link.
+5. A staff account that is not a superuser cannot review owner requests.
 6. A superuser can approve and reject requests.
-7. The member receives the decision email.
-8. Approval allows group creation; rejection does not.
-9. Existing group owners can still manage their groups after migration.
-10. Dashboard and My Groups pages show the correct actions on mobile and desktop.
+7. The applicant receives the corresponding approval or rejection email.
+8. An approved member can create a group; a rejected or pending member cannot.
+9. Existing group owners retain their access after the migration is applied in the target environment.
+10. Existing invitation-based joining still works.
+11. Dashboard, owner-request and My Groups pages work on desktop and mobile.
 
-Do not merge until migration checks, focused tests, full tests and browser checks are complete. Record the exact command output and any failures here before requesting review.
+Confirm actual Gmail/Google Workspace delivery for the applicant receipt, admin notification, approval and rejection messages. Check spam folders and links. The automated tests do not prove live provider delivery.
 
-## Full-suite compatibility follow-up
+## 9. Scope decisions and deferred work
+
+- The dashboard intentionally stays lightweight: it shows group membership and high-level owner information, while contribution reviews, join requests, payout actions, cycle actions and notification details remain inside the relevant group workspace.
+- Dashboard-wide actionable task sections and strict query-count regression budgets are deferred until the most useful owner actions are confirmed. Do not describe these as completed in this branch.
+- A name match against the saved legal name is not bank-account ownership verification. Provider-based account-name enquiry remains future work.
+- No GitHub Actions run has been recorded for this branch. Local test results must not be described as CI results.
+
+## 10. Full-suite compatibility follow-up
 
 The dashboard intentionally stays lightweight: it shows group membership and high-level owner information, while contribution reviews, join requests, payout actions, and notification details remain inside the relevant group workspace. Tests that expected dashboard-level unread-notification badges and a `groups_needing_attention` collection were stale relative to this approved design and have been replaced with checks that detailed notification content is not exposed on the dashboard.
 
