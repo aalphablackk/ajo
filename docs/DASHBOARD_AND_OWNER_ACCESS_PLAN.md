@@ -53,16 +53,14 @@ Use the existing protected Django Admin as the first owner-request review surfac
 - Existing group activity and member actions.
 
 ### Approved owner view
-- Owner-specific group portfolio and group-creation action.
-- Pending membership approvals.
-- Contribution submissions awaiting review.
-- Payout disputes or confirmations requiring owner action.
-- Cycle setup/progression actions.
-- Member activity and notifications, without duplicating the same underlying action.
+- Show the groups the owner manages and a clear group-creation action.
+- Show how many people are waiting to join.
+- Keep contribution reviews, payout issues and cycle setup inside each group's workspace for now. We should only add dashboard shortcuts for these after confirming the exact actions owners need most.
 
 ### Platform administrator view
-- Pending owner-access request count and a link to Django Admin.
-- Platform-only controls remain separate from normal owner/member actions.
+- Use the protected Django Admin request list to review applications.
+- Send active platform superusers an email when a new request arrives.
+- Do not build a second admin dashboard for this first version.
 
 ## 6. Database and query-efficiency principles
 
@@ -98,7 +96,7 @@ Use the existing protected Django Admin as the first owner-request review surfac
 - Approval grants group creation immediately; rejection does not.
 - Reviewer, decision timestamp and request details remain auditable.
 - Existing group owners retain the ability to create/manage groups after migration.
-- Dashboard actions are role-specific, point to the exact workflow and do not duplicate counts because of notification joins.
+- Dashboard actions are role-specific, use simple language and link to the right workflow. The first version focuses on groups, join requests and owner-access status rather than trying to show every possible task.
 - Tests cover access control and query growth; no N+1 query behaviour is introduced.
 
 ## 9. Out of scope for this branch unless separately agreed
