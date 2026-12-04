@@ -46,3 +46,23 @@ The developer should run the focused checks and full suite locally after pulling
 6. Production readiness evidence: private persistent storage, backups, scheduler, SMTP, CI and staging checks.
 
 Do not merge until the test, manual QA and security acceptance gates in `FUNCTIONAL_UX_SECURITY_AUDIT.md` have been reviewed.
+
+
+## Follow-up refinement — photographic hero and landing-page CSS
+
+- Restored the existing community photograph at `static/images/landing/hero-community.jpg` in the first/hero section, matching the visual approach used by the previous landing page.
+- Kept the new guided-tour message and call-to-action on the left, with the photo on the right on larger screens.
+- Added two small floating labels over the photo to preview the group setup and round-tracking journey.
+- Added an accessible image description, high fetch priority for the above-the-fold image, asynchronous decoding and a styled fallback if the image cannot load.
+- Added responsive hero image, overlay, floating-card and caption rules to `static/css/landing-tour.css`.
+- Confirmed that `templates/public_base.html` loads this dedicated stylesheet after the shared application and responsive stylesheets. The landing-page CSS is therefore included on the public homepage without adding page-specific rules to the global application stylesheet.
+- Kept the image asset unchanged; it was already referenced by the pre-phase homepage at the baseline commit.
+
+### Follow-up commits
+
+- `4f7a62a` — feat(landing): restore community hero image in guided tour
+- `9158b5a` — style(landing): add responsive photographic hero layout
+
+### Verification status
+
+The source edits are committed and pushed. The image path was confirmed from the pre-phase homepage source, but the image has not yet been visually checked in a browser on this branch. Run Django checks and inspect the homepage at desktop, tablet and mobile sizes before treating the visual work as verified.
