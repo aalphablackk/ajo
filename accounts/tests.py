@@ -8,10 +8,6 @@ from django.utils.http import urlsafe_base64_encode
 from django.core.cache import cache
 
 from accounts.email_verification import email_verification_token
-from accounts.email_verification import email_verification_token
-from django.utils.encoding import force_bytes
-from django.utils.http import urlsafe_base64_encode
-from django.core import mail
 
 from .forms import RegistrationForm
 
