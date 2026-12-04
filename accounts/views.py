@@ -79,7 +79,7 @@ def register_view(request):
     else:
         form = RegistrationForm()
 
-    return render(request, "accounts/register.html", {"form": form})
+    return render(request, "accounts/register.html", {"form": form, "next": next_url})
 
 
 
