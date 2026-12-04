@@ -109,3 +109,8 @@ The template and stylesheet updates are committed and pushed to the active featu
 ### Verification status
 
 The implementation and regression tests are committed and pushed. The tests have not yet been executed locally or in CI for this branch. Manual browser/email verification is also outstanding.
+
+### Invitation redirect test assertion correction
+- The focused auth test and full suite exposed a test-only failure: Django's `assertRedirects` followed a placeholder invitation URL and expected HTTP 200, although the test's purpose is to verify the login redirect target.
+- Updated the test to use `fetch_redirect_response=False`, retaining assertions for the redirect response and exact destination without requiring a real invitation record.
+- Local verification pending after pulling this commit; this is not evidence that the tests pass.
