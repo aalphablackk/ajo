@@ -1,0 +1,104 @@
+# AjoCircle Functional, Security and Experience Audit
+
+- Branch: `feature/functional-audit-ui-ux-polish`
+- Baseline commit: `ab6c0ba8c2a40b51885d149026921907ee138632`
+- Audit method: source review of the repository tree and selected Django settings, root URLs, account/group/API views and routes, core models/services, public templates, shared styles, and existing product audit/work log.
+- This is a source-level review. It is not a penetration test, a full line-by-line review of every module, browser QA, load test, live email test, or production deployment verification.
+
+## Product experience target
+
+A first-time visitor should be able to understand, without assistance:
+
+1. AjoCircle helps a group organise its rotational savings activity and records.
+2. The group itself agrees on its rules and handles all transfers directly.
+3. Owners set up the group, membership, cycle, participant list, payout order and dates.
+4. Members follow the schedule, submit payment details/evidence and receive updates.
+5. Owners review contributions and record payouts; recipients confirm receipt or raise a dispute.
+6. Existing groups can start tracking from now. Importing detailed history is optional.
+7. AjoCircle does not receive, hold, safeguard or transfer group funds.
+
+## Existing capabilities confirmed in source
+
+- Custom account model and account registration/login, email verification, password reset/change and profile management.
+- Group creation, invitations, membership approval/removal/re-addition and membership history.
+- Cycle setup, participant selection, rotation generation/confirmation, activation and scheduled rounds.
+- Optional existing-Ajo onboarding, including start-tracking and basic migration paths, plus a more detailed historical import/review/dispute workflow.
+- Group payment instructions with owner-controlled changes and version history.
+- Contribution submission, evidence upload, owner review and contribution status history.
+- Manual payout recording, recipient confirmation/dispute and owner dispute resolution.
+- In-app notifications, email notification paths and scheduled contribution reminder management command.
+- Role-scoped group reports and a session-authenticated versioned API.
+- Public privacy, terms and support routes/templates.
+- Existing automated Django test coverage is substantial; the developer separately reported 607 passing tests on the merged API baseline. That is a prior local result, not verification of this branch.
+
+## Findings and work priorities
+
+### P0 — Security and data integrity
+
+- **Object-level permission audit:** test every group-scoped route with a user from another group, a removed member, a pending member, an unverified account and a non-owner. Verify both read and write access. Existing views often scope objects to group/owner/member, but this must be checked systematically.
+- **Payout and contribution service invariants:** confirm every UI and API mutation uses the same service-layer rules, including idempotency, amount limits, valid status transitions and actor permissions.
+- **Concurrency:** inspect locking and transaction boundaries for contribution verification, payout recording/confirmation/dispute resolution, round advancement, member removal and cycle changes. Test concurrent requests against the production database engine.
+- **Evidence uploads:** validate actual file content, not only filename/extension; enforce file size and safe storage; test malformed and oversized uploads; ensure evidence download remains private and scoped to the right owner/submitter/recipient.
+- **Sensitive data:** review bank details, payment references, personal data and uploaded evidence in templates, API serializers, logs and admin screens. Avoid exposing another member's private data to ordinary members.
+- **Session/CSRF/security settings:** verify production HTTPS, secure cookies, CSRF trusted origins, host validation, proxy configuration, HSTS and debug-off behaviour using actual deployment configuration.
+
+### P1 — Workflow completion and reliability
+
+- **Authoritative task centre:** the existing dashboard attention logic includes pending membership requests and unread notifications. It must also derive open tasks from underlying records, so reading a notification does not hide a pending contribution review, payout confirmation/dispute, or historical review.
+- **End-to-end workflow tests:** cover registration through completed cycle, existing-Ajo onboarding, partial contributions, rejected/re-submitted contributions, payout dispute/reversal/replacement and round progression.
+- **Notification reliability:** reminder creation is scheduled through a management command. Deployment must schedule it and monitor results. Group notification email failures are logged; a persistent retry/outbox process remains a reliability improvement.
+- **Error recovery:** ensure form validation, permission denial, missing evidence, invalid state and email delivery failures produce clear user messages without losing submitted data.
+- **Workflow discoverability:** every pending item should have a direct route to the correct group tab/record; every important action should explain what happens next.
+
+### P1 — Performance
+
+- Inspect dashboard, group workspace, report and notification queries for N+1 access and repeated counts.
+- Add pagination to potentially unbounded group, member, contribution, payout, notification and historical-record lists where needed.
+- Add indexes only after checking actual filters/orderings and query plans; avoid speculative indexes.
+- Measure page response/query counts with realistic groups and records before introducing caching.
+- Check static asset size, image dimensions, third-party CDN dependence and production static manifest behaviour.
+
+### P1 — UI/UX consistency
+
+- Establish a consistent page heading, action hierarchy, form help/error pattern, status labels, confirmation pattern and empty state.
+- Ensure mobile navigation, tables, modals, upload controls and long group names work on narrow screens.
+- Use plain English and explain Ajo terms the first time they appear.
+- Clearly distinguish pending, verified, rejected, disputed, confirmed, failed and historical records.
+- Keep financial-use disclosures visible at onboarding and around contribution/payout actions.
+- Test keyboard focus, labels, contrast, reduced motion and screen-reader names.
+
+### P2 — Operational readiness
+
+- Select persistent production storage for profile images and private evidence; test backup and restore.
+- Define database/media backup frequency, encryption, retention and recovery objectives.
+- Verify production scheduler, SMTP, DNS/domain, monitoring, error reporting and deployment rollback.
+- Add CI checks for dependencies, Django checks, migration drift and full test suite; add browser smoke tests.
+- Perform dependency vulnerability review and establish a reproducible lock/deployment process.
+
+## Landing page tour delivered in this phase
+
+The homepage is being reshaped as a guided tour rather than a generic marketing page. It now explains:
+- the visitor's first step and the group lifecycle;
+- which actions belong to owners, members and payout recipients;
+- the existing-Ajo options, explicitly describing detailed history as optional;
+- direct group-to-group payment handling and AjoCircle's record-keeping role;
+- clear navigation to the tour, role guide, features and account entry points.
+
+The landing page must be manually checked at phone, tablet and desktop widths, including all links, static assets, keyboard navigation and authenticated/anonymous states.
+
+## Acceptance gates before this branch is considered complete
+
+- [ ] All routes inventoried and classified by authentication, role and object scope.
+- [ ] Cross-group and cross-role authorization tests added for sensitive endpoints.
+- [ ] Contribution, payout and round transition invariants verified in services and APIs.
+- [ ] Critical lifecycle workflows covered by integration tests.
+- [ ] Query hotspots measured and high-impact N+1/pagination issues addressed.
+- [ ] All public and authenticated templates checked for consistent language, responsive behaviour and accessible controls.
+- [ ] No dead links, non-functional buttons, missing templates or broken form submissions in manual browser QA.
+- [ ] Production configuration, private media, backups, scheduler and SMTP verified in a staging environment.
+- [ ] Django checks, migration drift check, focused tests and full test suite pass on the final branch head.
+- [ ] Work log and release notes distinguish local test results, CI results and manual/production checks.
+
+## Known limitation
+
+No source review can establish that the application is "perfect" or guarantee that it has no defects. Completion requires local test execution, browser/device testing and staging/production checks. Items not tested must remain explicitly marked as unverified.
