@@ -10,6 +10,7 @@ For the full list of settings and their values, see
 https://docs.djangoproject.com/en/6.1/ref/settings/
 """
 import sys
+from email.utils import parseaddr
 from pathlib import Path
 from decouple import config, Csv
 from django.core.exceptions import ImproperlyConfigured
@@ -298,6 +299,22 @@ SITE_URL = config("SITE_URL", default="http://localhost:8000")
 
 if EMAIL_USE_TLS and EMAIL_USE_SSL:
     raise ImproperlyConfigured("EMAIL_USE_TLS and EMAIL_USE_SSL cannot both be enabled.")
+
+# Gmail SMTP requires an authenticated Google account and an App Password
+# when 2-Step Verification is enabled. The visible From address must match
+# the authenticated Gmail account to avoid sender-identity misalignment.
+if EMAIL_HOST.lower() == "smtp.gmail.com":
+    if not EMAIL_HOST_USER or not EMAIL_HOST_PASSWORD:
+        raise ImproperlyConfigured(
+            "Gmail SMTP requires EMAIL_HOST_USER and an App Password in EMAIL_HOST_PASSWORD."
+        )
+    sender_address = parseaddr(DEFAULT_FROM_EMAIL)[1].lower()
+    if sender_address != EMAIL_HOST_USER.strip().lower():
+        raise ImproperlyConfigured(
+            "For Gmail SMTP, DEFAULT_FROM_EMAIL must use the authenticated EMAIL_HOST_USER address."
+        )
+
+SERVER_EMAIL = DEFAULT_FROM_EMAIL
 
 if ENVIRONMENT == "production":
     if EMAIL_BACKEND.endswith("smtp.EmailBackend") and not EMAIL_HOST:
