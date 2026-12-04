@@ -1,4 +1,3 @@
-from django.conf import settings
 from django.db import migrations, models
 import django.db.models.deletion
 from django.utils import timezone
@@ -7,7 +6,7 @@ from django.utils import timezone
 def approve_existing_group_owners(apps, schema_editor):
     OwnerRequest = apps.get_model("accounts", "AjoOwnerAccessRequest")
     AjoGroup = apps.get_model("groups", "AjoGroup")
-    User = apps.get_model(*settings.AUTH_USER_MODEL.split("."))
+    User = apps.get_model("accounts", "User")
 
     owner_ids = AjoGroup.objects.values_list("owner_id", flat=True).distinct()
     users = User.objects.filter(pk__in=owner_ids)
