@@ -1,0 +1,60 @@
+{% extends "public_base.html" %}
+{% block title %}Privacy Policy | AjoCircle{% endblock %}
+{% block content %}
+<section class="py-5">
+  <div class="container" style="max-width: 900px;">
+    <p class="text-uppercase small fw-semibold text-success mb-2">Your information matters</p>
+    <h1 class="mb-2">Privacy Policy</h1>
+    <p class="text-muted">Last updated: 4 December 2026</p>
+    <div class="alert alert-info">AjoCircle is currently an unregistered product operating under the name “AjoCircle”. This notice identifies the service by that operating name; it does not represent that AjoCircle is an incorporated company. Formal operator and contact details must be updated when the operating entity is established.</div>
+
+    <h2 class="h4 mt-4">1. Who is responsible for your information?</h2>
+    <p>For this service, “AjoCircle”, “we”, “us” and “our” refer to the person or team currently operating the AjoCircle platform under that name. AjoCircle is not currently registered as a separate company. You can contact the service about privacy matters through the <a href="{% url 'accounts:support_tickets' %}">in-app support area</a> when signed in. If you cannot sign in, use the support contact published on the official AjoCircle website.</p>
+
+    <h2 class="h4 mt-4">2. Information we collect</h2>
+    <p>Depending on how you use AjoCircle, we may process:</p>
+    <ul>
+      <li>Account details such as your full name, email address, phone number, password hash and profile image.</li>
+      <li>Group information such as group names, membership, invitations, contribution schedules, payout order and group activity.</li>
+      <li>Financial activity records such as contribution amounts, payment references, payout records, bank account details supplied by a group owner, and evidence files uploaded by users.</li>
+      <li>Support conversations, owner-access requests, verification records and messages sent through the platform.</li>
+      <li>Technical and security information such as log events, IP-related security signals and session information needed to operate and protect the service.</li>
+    </ul>
+    <p>Please do not upload passwords, PINs, one-time passcodes, full payment-card details or information that is not needed to resolve your issue.</p>
+
+    <h2 class="h4 mt-4">3. Why we use information</h2>
+    <p>We use information to create and secure accounts; operate Ajo groups; record contributions and payout activity; support member and owner workflows; send service, verification and reminder messages; investigate disputes and support requests; maintain platform security; prevent misuse; and meet applicable legal obligations.</p>
+    <p>Depending on the processing activity, the applicable lawful basis may include performing the service you request, our legitimate interests in operating and securing the platform, compliance with a legal obligation, or your consent where consent is required. Where we rely on consent, you may withdraw it; this does not affect processing already carried out lawfully.</p>
+
+    <h2 class="h4 mt-4">4. When information is shared</h2>
+    <p>Information is shared only where needed for the purposes described in this notice. For example:</p>
+    <ul>
+      <li>Members of the same Ajo group can see group information and financial records that the platform makes available to them for group participation.</li>
+      <li>Group owners can access records needed to manage membership, contributions, payouts and disputes.</li>
+      <li>Service providers may process information to provide hosting, database, email delivery, file storage, security or technical services.</li>
+      <li>Information may be disclosed where required by law, a valid legal process or to protect users and the platform.</li>
+    </ul>
+    <p>We do not sell personal information. Provider locations and technical arrangements may mean information is processed outside Nigeria. We will use applicable safeguards where cross-border transfers are involved.</p>
+
+    <h2 class="h4 mt-4">5. Financial information and evidence</h2>
+    <p>AjoCircle is a record-keeping and group-coordination platform. Under the current workflow, members transfer money through arrangements made by their group, and group owners or recipients manually confirm activity. AjoCircle does not receive, hold, safeguard or transfer group funds on behalf of members through this workflow. Bank details, payment references and uploaded evidence are used to support group administration and record keeping. Access to financial evidence is restricted by account and group permissions.</p>
+
+    <h2 class="h4 mt-4">6. Retention</h2>
+    <p>We keep information for as long as it is reasonably necessary for the purposes for which it was collected, including operating accounts and groups, preserving contribution and payout histories, resolving disputes, maintaining security and meeting legal obligations. Retention depends on the type of record and the circumstances. We will review information that is no longer needed and delete or anonymise it where appropriate, subject to lawful retention requirements and legitimate claims.</p>
+
+    <h2 class="h4 mt-4">7. Your rights</h2>
+    <p>Subject to applicable law, you may request access to your personal information, ask for inaccurate information to be corrected, request erasure or restriction of processing, object to certain processing, withdraw consent where consent is the basis, and exercise applicable data portability rights. Some records may need to be retained where the law permits or requires it, or where they are needed to establish, exercise or defend legal claims.</p>
+    <p>To make a request, open a support ticket and choose “Privacy or personal data”. We may need to verify your identity before acting. You may also lodge a complaint with the Nigeria Data Protection Commission (NDPC).</p>
+
+    <h2 class="h4 mt-4">8. Security</h2>
+    <p>We use access controls and technical and organisational measures intended to protect information. No online service can guarantee absolute security. Please keep your password private, sign out of shared devices and report suspected account compromise promptly.</p>
+
+    <h2 class="h4 mt-4">9. Children</h2>
+    <p>AjoCircle is intended for adults who can participate in group savings arrangements. Do not create an account or submit another person's information if you are not authorised to do so.</p>
+
+    <h2 class="h4 mt-4">10. Changes and contact</h2>
+    <p>We may update this notice as the service, its providers or applicable requirements change. Material changes will be reflected on this page. For questions or privacy requests, use the <a href="{% url 'accounts:support_tickets' %}">support area</a> or the official contact route published on AjoCircle's website.</p>
+    <p class="small text-muted mt-5">This page is a product privacy notice draft and is not a substitute for review by a Nigerian data-protection lawyer. Before public launch, the operator identity, actual provider list, processing locations, retention schedule and privacy contact route must be confirmed against the live deployment.</p>
+  </div>
+</section>
+{% endblock %}
