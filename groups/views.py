@@ -67,10 +67,13 @@ from .services import (
 )
 from django.db.models import Count, Q, Sum, Max, Exists, OuterRef
 import random
+import logging
 from django.core.exceptions import ValidationError
 from .services import activate_new_cycle, update_group_payment_details, create_group_notification,notify_cycle_participants, submit_contribution
 from django.http import JsonResponse, Http404, FileResponse
 from .reports import build_group_report
+
+logger = logging.getLogger(__name__)
 
 
 @login_required
@@ -1021,7 +1024,6 @@ def group_workspace(request, group_id):
             not is_owner
             and not group.cycles.filter(
                 status__in=[
-                    AjoCycle.Status.READY,
                     AjoCycle.Status.ACTIVE,
                     AjoCycle.Status.PAUSED,
                 ]
@@ -1371,15 +1373,11 @@ def delete_group(request, group_id):
         )
         return redirect("groups:my_groups")
 
-    except ProtectedError as exc:
-        print("\n=== GROUP DELETION BLOCKED ===")
-        for obj in exc.protected_objects:
-            print(
-                f"Model: {obj._meta.label} | "
-                f"ID: {obj.pk} | "
-                f"Object: {obj}"
-            )
-        print("=== END ===\n")
+    except ProtectedError:
+        logger.warning(
+            "Group deletion blocked by protected records (group_id=%s)",
+            group_id,
+        )
 
         messages.error(
             request,
