@@ -1,51 +1,88 @@
 # AjoCircle API (Internal)
 
-## Status
+## Status and access boundary
 
-The versioned API is an internal implementation capability. It is not a
-public integration, and no external-client access or public availability
-is promised by this documentation.
+This is a private, internal API implementation. It is not a public integration
+or an announcement of external API availability. It currently uses Django
+session authentication only. Do not issue API credentials or expose these
+routes to external clients.
 
-## Version 1 foundation
+All endpoints require an authenticated, active account with a verified email
+address. Session-authenticated unsafe requests remain protected by DRF/Django
+CSRF checks.
 
 Base path: `/api/v1/`
 
-### Current-user profile
+## Endpoints
 
-- `GET /api/v1/me/`
-- Requires an authenticated, active account with a verified email address.
-- Uses Django session authentication in this initial internal foundation.
-- Returns only the authenticated user's ID, email, full name and email
-  verification status.
+| Method | Endpoint | Access |
+|---|---|---|
+| GET | `me/` | Authenticated user; own safe profile |
+| GET | `groups/` | Owned groups and groups with approved membership |
+| GET | `groups/{group_id}/` | Owner or approved member |
+| GET | `groups/{group_id}/memberships/` | Owner sees group memberships; member sees only own approved membership |
+| GET | `groups/{group_id}/cycles/` | Owner or approved member |
+| GET | `groups/{group_id}/cycles/{cycle_id}/` | Cycle and participant summary; owner or approved member |
+| GET | `groups/{group_id}/cycles/{cycle_id}/rounds/` | Owner or approved member |
+| GET, POST | `groups/{group_id}/contributions/` | Owner lists all; member lists own; active participant submits own contribution |
+| POST | `groups/{group_id}/contributions/{submission_id}/verify/` | Group owner |
+| POST | `groups/{group_id}/contributions/{submission_id}/reject/` | Group owner; body includes `reason` |
+| GET, POST | `groups/{group_id}/payouts/` | Owner lists/records; recipient lists own payout |
+| POST | `groups/{group_id}/payouts/{payout_id}/confirm/` | Designated recipient |
+| POST | `groups/{group_id}/payouts/{payout_id}/dispute/` | Designated recipient; body includes `reason` |
+| POST | `groups/{group_id}/payouts/{payout_id}/resolve/` | Group owner; body includes `outcome` (`failed` or `reversed`) and `resolution_note` |
 
-## Security boundaries
+### Contribution submission
 
-- Anonymous requests are rejected.
-- Inactive and email-unverified accounts are rejected.
-- The endpoint does not accept a user ID and cannot be used to retrieve
-  another user's profile.
-- Passwords, authentication secrets and private account fields are never
-  serialized.
-- Session-authenticated unsafe requests remain subject to Django REST
-  Framework's CSRF protection.
+Send `round_id`, `amount`, and `payment_reference`; `evidence` is optional.
+Use multipart form data when uploading evidence. The participant is resolved
+from the authenticated user and the selected round; clients cannot submit on
+behalf of another participant.
 
-## Development
+### Payout recording
 
-Run the focused API tests:
+Send `round_id`, `amount`, `transfer_reference`, and `payout_date`;
+`evidence` is optional. The existing `record_payout` service validates the
+round, full funding, amount, transfer reference and payout state.
+
+## Business and security rules
+
+- API writes call existing `groups.services` functions. They do not implement
+  a parallel contribution or payout workflow.
+- Group visibility is limited to the owner and approved members.
+- Members can only retrieve their own contribution submissions and payouts.
+- Contribution submission is limited to the authenticated active participant.
+- Only the owner can verify/reject contributions or record/resolve payouts.
+- Only the designated recipient can confirm or dispute a payout.
+- Historical imports are not exposed as live contribution or payout records.
+- Private evidence files are accepted for authorized submissions but their
+  storage URLs and file paths are never serialized.
+- AjoCircle records manually performed contributions and payouts. It does not
+  receive, hold, safeguard or transfer group funds.
+
+## Development and verification
+
+Run focused tests:
 
 ```cmd
 python manage.py test api
 ```
 
-Run the full project test suite before merging.
+Run the full project suite before merging:
 
-## Not yet implemented
+```cmd
+python manage.py test
+```
 
-Group, membership, cycle, round, contribution and payout endpoints are
-not available yet. They will be added only after each operation is mapped
-to the existing group services and access rules. Contribution and payout
-operations remain manual records; AjoCircle does not receive, hold or
-transfer group funds.
+Check URL registration and Django configuration:
 
-External-client authentication, rate limiting policy, API version support
-policy and any public exposure require separate design and approval.
+```cmd
+python manage.py check
+```
+
+## Not enabled
+
+External-client authentication, API keys/tokens, public rate-limit policy,
+public API documentation hosting, external integration onboarding and public
+exposure are deliberately out of scope. These require separate security and
+product approval after the API implementation and production-readiness audit.
