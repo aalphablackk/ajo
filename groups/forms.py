@@ -404,6 +404,25 @@ class ContributionRejectionForm(forms.Form):
             )
         return reason
 
+class PayoutDisputeResolutionForm(forms.Form):
+    outcome = forms.ChoiceField(
+        choices=[
+            (Payout.Status.FAILED, "Transfer failed"),
+            (Payout.Status.REVERSED, "Transfer was reversed"),
+        ],
+        widget=forms.Select(attrs={"class": "form-select"}),
+    )
+    resolution_note = forms.CharField(
+        min_length=5,
+        max_length=1000,
+        widget=forms.Textarea(attrs={
+            "class": "form-control",
+            "rows": 3,
+            "placeholder": "Explain what happened and what the member should expect next.",
+        }),
+    )
+
+
 class PayoutRecordForm(forms.Form):
 
     amount = forms.DecimalField(
