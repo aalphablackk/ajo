@@ -224,3 +224,29 @@ The audit reviewed the repository tree, key Django models/services/views/routes,
 
 ---
 **Audit conclusion:** The core rotational Ajo lifecycle is substantially implemented in source and has strong Django test coverage. The most important next product improvement is a true role-aware task engine; the most important launch risks are production operations/storage, privacy/legal disclosures, and external/browser verification.
+
+## 9. Reminder and email delivery update — 4 December 2026
+
+### Implemented in source on the working branch; verification pending
+- Gmail SMTP configuration now validates that the authenticated account and visible From address match when `smtp.gmail.com` is selected.
+- The example environment file documents Gmail SMTP on port 587 with TLS and a Google App Password.
+- Contribution reminders are persisted in a dedicated model with a unique round/participant/stage constraint.
+- Daily cycles have a single scheduled-date reminder. Weekly, biweekly and monthly cycles have reminders two days before, on the scheduled date and once three days after.
+- Reminders are created only for active participants with approved memberships in active cycles and active/upcoming platform rounds whose contribution window remains open.
+- A member with pending plus verified submissions equal to or above the per-member contribution amount is not reminded.
+- A management command is available: `python manage.py send_contribution_reminders`. It should be scheduled daily for 8:00 PM in `Africa/Lagos`.
+- The command does not automatically create a cloud scheduler, Windows Task Scheduler task or cron entry. Deployment configuration remains an operator responsibility.
+
+### Deliverability limitations
+- SMTP acceptance and successful delivery to a mailbox do not guarantee inbox placement.
+- A consumer `gmail.com` address is not a DNS domain controlled by the application owner. SPF, DKIM and DMARC records cannot be edited for `gmail.com`.
+- For a custom domain, authenticate the sending domain with the selected provider and publish the provider-issued SPF/DKIM records; introduce DMARC carefully after alignment is confirmed.
+- Gmail App Password SMTP is suitable for an initial low-volume setup but does not guarantee inbox placement or provide the full bounce/complaint telemetry of a transactional email provider.
+- Real Gmail SMTP authentication, inbox/spam placement, scheduled execution and retry/monitoring behaviour still require operational verification.
+
+### Outstanding verification before merge
+- Run the reminder tests and full Django suite.
+- Apply migration 0030 and verify `makemigrations --check --dry-run`.
+- Verify Gmail SMTP credentials using a dedicated test recipient and inspect both inbox and spam.
+- Configure and test the daily 8:00 PM scheduler in the target deployment environment.
+- Confirm log monitoring and operational alerting for failed scheduled command runs.
