@@ -8,7 +8,6 @@ from django.views.decorators.http import require_POST
 from django.core.cache import cache
 from django.conf import settings
 from django.contrib.auth import get_user_model
-from django.contrib.auth.tokens import default_token_generator
 from django.utils.encoding import force_str
 from django.utils.http import urlsafe_base64_decode
 import hashlib
@@ -18,7 +17,7 @@ from django.db.models import Count, Q
 from groups.models import AjoGroup, GroupMembership, CycleParticipant, AjoCycle
 
 from .forms import RegistrationForm, ProfileEditForm
-from .email_verification import queue_email_verification
+from .email_verification import queue_email_verification, email_verification_token
 
 
 
@@ -106,7 +105,7 @@ def verify_email(request, uidb64, token):
     except (TypeError, ValueError, OverflowError, UserModel.DoesNotExist):
         user = None
 
-    if user and default_token_generator.check_token(user, token):
+    if user and email_verification_token.check_token(user, token):
         if not user.email_verified:
             user.email_verified = True
             user.save(update_fields=["email_verified"])
