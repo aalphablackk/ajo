@@ -29,6 +29,19 @@
         </div>
     </div>
 
+    {% if not request.user.email_verified %}
+        <div class="workspace-notice workspace-notice-warning mb-4">
+            <div>
+                <strong>Verify your email address</strong>
+                <p>Confirm your email so AjoCircle can send account and group updates to the right inbox.</p>
+            </div>
+            <form method="post" action="{% url 'accounts:resend_email_verification' %}">
+                {% csrf_token %}
+                <button type="submit" class="btn btn-sm btn-outline-brand">Resend verification email</button>
+            </form>
+        </div>
+    {% endif %}
+
     <div class="dashboard-metrics-grid">
 
         <article class="dashboard-metric-card">
