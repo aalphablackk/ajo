@@ -39,6 +39,7 @@ from .services import (
     advance_round,
     confirm_payout,
     dispute_payout,
+    resolve_payout_dispute,
     record_historical_payout,
     request_historical_record_review,
     submit_historical_record_review,
@@ -5330,6 +5331,63 @@ class PayoutFundingServiceTests(ContributionServiceTests):
                 payout_date=timezone.localdate(),
             )
 
+    def test_disputed_payout_must_be_resolved_before_replacement(self):
+        first_payout = self.create_fully_funded_payout()
+        dispute_payout(
+            payout_id=first_payout.id,
+            actor=self.member,
+            reason="The transfer has not reflected in my account.",
+        )
+
+        with self.assertRaises(ValidationError):
+            record_payout(
+                round_id=self.ajo_round.id,
+                actor=self.owner,
+                amount=Decimal("20000.00"),
+                transfer_reference="PAYOUT-REPLACEMENT-BEFORE-RESOLUTION",
+                payout_date=timezone.localdate(),
+            )
+
+    def test_only_owner_can_resolve_payout_dispute(self):
+        payout = self.create_fully_funded_payout()
+        dispute_payout(
+            payout_id=payout.id,
+            actor=self.member,
+            reason="The transfer has not reflected in my account.",
+        )
+
+        with self.assertRaises(ValidationError):
+            resolve_payout_dispute(
+                payout_id=payout.id,
+                actor=self.member,
+                outcome=Payout.Status.FAILED,
+                resolution_note="This should not be permitted.",
+            )
+
+    def test_owner_can_mark_disputed_transfer_as_failed(self):
+        payout = self.create_fully_funded_payout()
+        dispute_payout(
+            payout_id=payout.id,
+            actor=self.member,
+            reason="The transfer has not reflected in my account.",
+        )
+
+        resolved = resolve_payout_dispute(
+            payout_id=payout.id,
+            actor=self.owner,
+            outcome=Payout.Status.FAILED,
+            resolution_note="The bank confirmed that the transfer failed.",
+        )
+
+        self.assertEqual(resolved.status, Payout.Status.FAILED)
+        self.assertIsNotNone(resolved.resolved_at)
+        self.assertTrue(
+            PayoutReviewEvent.objects.filter(
+                payout=payout,
+                action=PayoutReviewEvent.Action.FAILED,
+            ).exists()
+        )
+
     def test_owner_can_record_replacement_after_payout_is_disputed(self):
         first_payout = self.create_fully_funded_payout()
 
@@ -5337,6 +5395,12 @@ class PayoutFundingServiceTests(ContributionServiceTests):
             payout_id=first_payout.id,
             actor=self.member,
             reason="The transfer has not reflected in my account.",
+        )
+        resolve_payout_dispute(
+            payout_id=first_payout.id,
+            actor=self.owner,
+            outcome=Payout.Status.FAILED,
+            resolution_note="The bank confirmed that the transfer failed.",
         )
 
         replacement = record_payout(
@@ -5379,6 +5443,12 @@ class PayoutFundingServiceTests(ContributionServiceTests):
             actor=self.member,
             reason=dispute_reason,
         )
+        resolve_payout_dispute(
+            payout_id=first_payout.id,
+            actor=self.owner,
+            outcome=Payout.Status.REVERSED,
+            resolution_note="The bank reversed the original transfer.",
+        )
 
         original_reference = first_payout.transfer_reference
 
@@ -5403,7 +5473,7 @@ class PayoutFundingServiceTests(ContributionServiceTests):
 
         self.assertEqual(
             first_payout.status,
-            Payout.Status.DISPUTED,
+            Payout.Status.REVERSED,
         )
 
         self.assertTrue(
@@ -5412,6 +5482,13 @@ class PayoutFundingServiceTests(ContributionServiceTests):
                 action=PayoutReviewEvent.Action.DISPUTED,
                 performed_by=self.member,
                 reason=dispute_reason,
+            ).exists()
+        )
+        self.assertTrue(
+            PayoutReviewEvent.objects.filter(
+                payout=first_payout,
+                action=PayoutReviewEvent.Action.REVERSED,
+                performed_by=self.owner,
             ).exists()
         )
 
