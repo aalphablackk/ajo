@@ -1,0 +1,17 @@
+AjoCircle
+Community savings, made clearer.
+
+Hello {{ recipient.full_name }},
+
+{{ notification.title }}
+
+{{ notification.message }}
+
+Group: {{ group.name }}
+
+View your notifications:
+{{ notification_url }}
+
+You received this message because you have an AjoCircle account.
+
+AjoCircle
