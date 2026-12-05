@@ -278,3 +278,22 @@ The next phases must explicitly assure the entire workflow works from group crea
 For each transition, document actor/role, preconditions, authoritative service, state changes, balance/recipient invariants, notification/audit side effects, idempotency/retry behaviour and negative cases. Build full lifecycle integration tests across multiple rounds; test critical concurrency/transaction behaviour on MySQL; walk through owner/member/recipient accounts in browsers; verify email and scheduled reminders in staging. A cycle must never advance early, skip or duplicate a round, pay the wrong recipient, remain stuck after valid settlement, or finish without the required evidence/confirmations. The final round must reach a stable completed state with no phantom next round.
 
 A passing unit/full Django suite alone is not proof of 100% operational readiness. No 100% claim or release sign-off until the lifecycle acceptance matrix, integration tests, MySQL concurrency checks, role-based browser walkthroughs and staging operations checks are all evidenced. Document any remaining blocker explicitly.
+
+
+## Group workspace payout funding-summary batching — implementation (2026-12-05)
+
+### Source findings
+- The payouts tab called `get_round_funding_summary` once per displayed round. Each call queried active participant count and separately aggregated verified and pending contributions.
+- The view prefetched payout attempts and review events, but calling `.order_by()` on the related manager for every round caused a new query instead of consuming the prefetched cache.
+
+### Changes
+- Added a multi-round summary service that groups active participant counts by cycle and contribution totals by round/status. Only verified contributions count toward available payout funds; pending totals and outstanding balance semantics are unchanged.
+- Kept the existing single-round service function and response shape for other callers.
+- The payouts tab now batches summaries for all visible rounds and uses an ordered `Prefetch` for payout attempts plus review events.
+- Added a regression test comparing owner payouts-tab query counts at one and five rounds, with explicit financial summary assertions for all five rounds.
+
+### Verification boundary
+- Source and test changes are committed on `feature/functional-audit-ui-ux-polish`: `955af93`, `265cd0b`, `da11b5e`.
+- Local test execution has not yet been reported. Focused test, full suite, Django check, migration drift check and `git diff --check` remain required.
+- The test asserts constant query count but does not print exact query counts unless it fails; record measured totals only if explicitly captured.
+- End-to-end group-to-cycle lifecycle assurance remains a P0 release gate and is not satisfied by this optimization.
