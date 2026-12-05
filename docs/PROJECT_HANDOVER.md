@@ -1,0 +1,88 @@
+# AjoCircle — Project Handover
+
+Last updated: 2026-12-05
+
+## Product and architecture
+AjoCircle is a Nigerian-first digital rotational savings record-keeping platform. It helps groups organise memberships, cycles, contribution rounds, contribution evidence/reviews, manual payouts, historical records, notifications and reports. Group members transfer money directly; AjoCircle does not receive or hold group funds.
+
+- Repository: https://github.com/aalphablackk/ajo
+- Local Windows checkout: `C:\ajo`
+- Framework: Django / Python
+- Local database: MySQL
+- Branch for all ongoing work: `feature/functional-audit-ui-ux-polish`
+- Protected branches: never switch to, commit to, merge into, or push to `master` or `main`.
+
+## Latest inspected repository checkpoint
+- Last confirmed commit before documentation updates: `c3a50ccd3e60eba40d91389633290ef045817756`.
+- Documentation commits on the authorized branch:
+  - `e65d64a96dcbd28c1ad010373d71944c1e215c34` — record reporting verification and dashboard source audit.
+  - `e4707e7a00a8098e39a1f3193f906b6b7072f532` — close reporting verification and document dashboard performance findings.
+- Latest inspected branch name: `feature/functional-audit-ui-ux-polish`.
+- A fresh local `git status` and `git log` have not been run in this session. Pull with fast-forward-only and verify before continuing.
+
+## Current implementation status
+### Verified by user's local test report
+Reporting performance optimization in `groups/reports.py`:
+- Batched active-round data loading and contribution totals.
+- Batched owner round and member contribution aggregates.
+- Batched payout-round existence lookup.
+- Regression test: `test_owner_report_query_count_does_not_grow_with_approved_members`.
+- User-reported focused tests: `python manage.py test groups.tests.ContributionServiceTests` — 38 passed.
+- User-reported full suite: `python manage.py test` — 628 passed.
+- User-reported `python manage.py check` — clean.
+- User-reported `python manage.py makemigrations --check --dry-run` — no changes.
+- User-reported `git diff --check` — clean and working tree clean at that checkpoint.
+- Actual before/after query counts were not emitted; do not claim a numerical reduction.
+
+### Source-audited, not yet implemented
+Dashboard action aggregation in `accounts/dashboard_actions.py`:
+1. Overdue-round loop executes per-round contribution aggregation and participant retrieval.
+2. Active-cycle progression loop executes current-round and next-round queries per cycle.
+These are source-confirmed query-growth risks. Runtime query counts are not yet measured.
+
+### Other outstanding audit areas
+- Historical import management view: repeated payout checks and nested contribution lookups.
+- Group workspace payout tab: funding summary calculated separately for each displayed round.
+- Notification email: synchronous best-effort send after commit; no durable retry/outbox or delivery state.
+- Production private media persistence, backups and serving strategy.
+- CDN integrity/self-hosting decision; production static configuration.
+- No GitHub Actions workflow was found in the earlier source review.
+- Complete route/object authorization matrix and financial invariant/concurrency review.
+- Remaining templates, JavaScript, responsive and accessibility QA.
+- End-to-end browser and staging verification.
+
+## Key business-rule constraints
+- Do not change contribution or payout financial semantics without explicit approval.
+- Preserve contribution status handling, historical confirmation/review rules, permissions, round eligibility, payout transitions and idempotency.
+- Dashboard overdue calculations include pending and verified submissions; rejected submissions do not reduce outstanding amounts.
+- Dashboard overdue reminders use the existing three-day threshold; daily cycles are intentionally excluded from overdue follow-ups.
+- Dashboard action aggregation is read-only.
+- Historical detailed import is optional; users can start tracking without importing full history.
+- AjoCircle records activity; group-to-group transfers occur outside the platform.
+
+## Required documentation
+Maintain these documents on the authorized branch:
+- `docs/PROJECT_HANDOVER.md` — this document.
+- `docs/PROJECT_PHASE_TRACKER.md` — phase acceptance and status.
+- `docs/FUNCTIONAL_UX_SECURITY_AUDIT.md` — findings and risks.
+- `docs/FUNCTIONAL_UX_POLISH_WORKLOG.md` — chronological work and verification.
+
+Never mark code complete solely because it was written. Distinguish source-reviewed, implemented, user-tested, CI-tested, browser-tested and production-verified.
+
+## Safe continuation procedure
+1. Run `git branch --show-current`, `git status`, and `git log -5 --oneline`.
+2. Confirm branch is exactly `feature/functional-audit-ui-ux-polish`.
+3. Run `git pull --ff-only origin feature/functional-audit-ui-ux-polish`.
+4. Read this handover, phase tracker, audit and worklog before editing.
+5. Inspect actual current code and tests; do not assume this document replaces repository inspection.
+6. Implement one bounded change at a time, add meaningful regression tests, run focused tests, then the full suite for major milestones.
+7. Update all relevant documentation and keep changes on this branch.
+8. Push only to `origin feature/functional-audit-ui-ux-polish`. Do not merge.
+
+## Exact next actions
+1. Implement batched overdue contribution and round-progression loading in `accounts/dashboard_actions.py`.
+2. Add query-growth and business-rule regression tests for overdue actions and progression.
+3. Run focused dashboard tests, then the full Django suite and system/migration/diff checks locally.
+4. Record measured query counts if captured; update worklog, audit and phase tracker.
+5. Audit historical import query patterns, then payout funding summary batching.
+6. Continue authorization, financial invariants, notification reliability, UI/accessibility and production readiness checks.
