@@ -4406,6 +4406,48 @@ class ContributionServiceTests(GroupTestBase):
         )
         self.assertEqual(len(response.context["open_round_rows"]), 2)
 
+    def test_owner_report_query_count_does_not_grow_with_approved_members(self):
+        report_url = reverse("groups:group_report", args=[self.group.id])
+
+        with CaptureQueriesContext(connection) as baseline_queries:
+            baseline_response = self.client.get(report_url)
+        self.assertEqual(baseline_response.status_code, 200)
+
+        for index in range(3):
+            user = User.objects.create_user(
+                email=f"report-member-{index}@example.com",
+                full_name=f"Report Member {index}",
+                password="StrongPassword123!",
+            )
+            membership = GroupMembership.objects.create(
+                group=self.group,
+                user=user,
+                role=GroupMembership.Role.MEMBER,
+                status=GroupMembership.Status.APPROVED,
+                reviewed_by=self.owner,
+                reviewed_at=timezone.now(),
+            )
+            CycleParticipant.objects.create(
+                cycle=self.cycle,
+                membership=membership,
+                status=CycleParticipant.Status.ACTIVE,
+            )
+
+        with CaptureQueriesContext(connection) as expanded_queries:
+            expanded_response = self.client.get(report_url)
+        self.assertEqual(expanded_response.status_code, 200)
+
+        self.assertLessEqual(
+            len(expanded_queries),
+            len(baseline_queries) + 2,
+            msg=(
+                "Owner report query count should remain effectively constant "
+                "as approved members are added; "
+                f"baseline={len(baseline_queries)}, "
+                f"expanded={len(expanded_queries)}."
+            ),
+        )
+
     def test_unrelated_user_cannot_open_group_report(self):
         self.client.force_login(self.other_user)
 
