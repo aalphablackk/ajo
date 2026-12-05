@@ -172,3 +172,13 @@ Next implementation slice: create the multi-round lifecycle integration test har
 **Policy confirmed:** rounds may progress while individual members have arrears, but a member cannot submit to a later round until all earlier-round obligations in the same cycle are fully owner-verified. Pending/rejected submissions do not settle obligations; verified partial payments aggregate. This is enforced in `groups/services.py:submit_contribution`, with regression tests in `PriorRoundContributionEligibilityTests`.
 
 Detailed historical imports with reviewed records are included; basic migration is excluded because it contains no per-member contribution amounts. Focused and full local verification are pending. Keep this item in progress until test output is supplied.
+
+
+### Implementation checkpoint and verification handoff — 2026-12-05
+
+- Service implementation: `1c3d4f6343319c296c9de574248607c505b7f4cb`.
+- Eligibility regression tests: `543b7ea1f5b51a090ff4979ad6adba76c6f102b6` (with fixture-isolation and multi-round setup commits immediately preceding it).
+- The live-only path avoids querying historical import state when the cycle has no historical rounds.
+- Added explicit coverage for reviewed detailed historical records counting toward settlement, unpaid detailed historical rounds blocking later contributions, and basic migration not inventing contribution debt.
+- Local test execution has not been performed by this assistant. Focused tests, full suite, Django system check, migration check and diff check remain pending user-side verification.
+- The repository returned no push-triggered workflow runs for the service checkpoint; do not infer CI success.
