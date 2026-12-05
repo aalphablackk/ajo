@@ -123,3 +123,24 @@ The implementation and regression tests are committed and pushed. The tests have
 - Added source-review findings to FUNCTIONAL_UX_SECURITY_AUDIT.md: historical date validation inconsistency, dashboard/historical-import/workspace query hotspots, synchronous best-effort email delivery, production media storage requirements and missing repository CI workflow.
 - The new code and regression test have not yet been run locally. Do not treat this work as accepted until focused and full-suite checks pass.
 - Audit remains in progress. Remaining source areas include a complete route-by-route authorization matrix, all model/service invariants and constraints, the remaining templates/static JavaScript and accessibility/responsive checks, query-count measurements, deployment/security configuration, dependency review and end-to-end browser/staging verification.
+
+
+## Reporting query-growth optimization — 2026-12-05
+
+### Scope
+- Targeted `groups/reports.py`, the report tests in `groups/tests.py`, and this worklog plus the security audit.
+- All changes are confined to `feature/functional-audit-ui-ux-polish`. Do not switch to or modify `master` or `main`.
+
+### Implementation
+- Added a shared batched active-round data loader using `select_related`, filtered `Prefetch`, and grouped contribution aggregates. It supports both one-member and owner-wide report contexts.
+- Batched owner open-round verified/pending contribution totals.
+- Batched owner member verified/pending/rejected totals and confirmed historical contribution totals by membership.
+- Batched payout-round existence lookup for the not-recorded payout count.
+- Added `test_owner_report_query_count_does_not_grow_with_approved_members`, which compares query counts before and after adding three approved active members.
+
+### Verification and next steps
+- GitHub source updates are present on the authorized feature branch.
+- Local execution has **not** yet been performed. No claim of passing tests or measured query reduction is made.
+- Pull the latest feature branch, run the focused report tests first, inspect the query-count assertion and exact output totals, then run the full test suite and Django/migration/diff checks.
+- If the query-count test fails, diagnose the SQL captured by `CaptureQueriesContext` before relaxing the threshold. Do not weaken the test merely to make it pass.
+- Record actual baseline/expanded query counts and the focused/full-suite results here after local verification.
