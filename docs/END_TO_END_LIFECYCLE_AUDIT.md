@@ -91,3 +91,13 @@ Implementation added to `groups/services.py`:
 Regression coverage added in `PriorRoundContributionEligibilityTests`: pending does not clear debt, rejected does not clear debt, owner verification clears debt, multiple verified partial payments aggregate, one member's debt does not block another, and an unpaid earlier round blocks a later round.
 
 Verification is pending local execution. Do not mark the lifecycle gate complete until focused tests, the full suite, system/migration checks, and the wider lifecycle acceptance evidence are recorded.
+
+
+### Implementation checkpoint and verification handoff — 2026-12-05
+
+- Service implementation: `1c3d4f6343319c296c9de574248607c505b7f4cb`.
+- Eligibility regression tests: `543b7ea1f5b51a090ff4979ad6adba76c6f102b6` (with fixture-isolation and multi-round setup commits immediately preceding it).
+- The live-only path avoids querying historical import state when the cycle has no historical rounds.
+- Added explicit coverage for reviewed detailed historical records counting toward settlement, unpaid detailed historical rounds blocking later contributions, and basic migration not inventing contribution debt.
+- Local test execution has not been performed by this assistant. Focused tests, full suite, Django system check, migration check and diff check remain pending user-side verification.
+- The repository returned no push-triggered workflow runs for the service checkpoint; do not infer CI success.
