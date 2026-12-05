@@ -50,11 +50,12 @@ Dashboard action aggregation in `accounts/dashboard_actions.py`:
 - Query-growth assertion passed, but exact SQL query totals were not printed. This is user-reported local test evidence, not CI, browser, load or production verification.
 
 ### Other outstanding audit areas
-### Historical import batching implemented; verification pending
+### Historical import batching verified by user-reported local results
 - groups/views.py now batches historical payout and contribution loading for the workspace, reuses participant select choices across forms, and batches review-readiness checks.
 - groups/services.py now rejects future historical payout/contribution dates consistently with the forms and correction services.
 - Added GET and POST query-growth tests comparing one and five historical rounds, plus future-date service tests.
-- Local focused/full test execution is pending. Do not mark this slice verified until the user supplies results.
+- User ran the focused historical test set: 20 passed in 3.956s; full suite: 636 passed in 369.172s. Django check, migration drift check and diff check were clean; working tree clean and branch synchronized.
+- Query-growth tests passed, but exact SQL query counts were not printed. This is local test evidence, not browser, MySQL concurrency or production verification.
 
 ### Other outstanding audit areas
 - Group workspace payout tab: funding summary calculated separately for each displayed round.
@@ -94,10 +95,19 @@ Never mark code complete solely because it was written. Distinguish source-revie
 7. Update all relevant documentation and keep changes on this branch.
 8. Push only to `origin feature/functional-audit-ui-ux-polish`. Do not merge.
 
-## Exact next actions
-1. Pull the latest feature branch with fast-forward-only.
-2. Run `python manage.py test groups.tests.HistoricalContributionServiceTests groups.tests.HistoricalPayoutServiceTests groups.tests.HistoricalImportViewQueryGrowthTests`.
-3. If focused tests pass, run `python manage.py test`, `python manage.py check`, `python manage.py makemigrations --check --dry-run` and `git diff --check`.
-4. If query-growth tests fail, inspect SQL and form rendering before changing assertions; capture one-round/five-round counts.
-5. After verification, audit and batch the group workspace payout funding-summary path.
-6. Continue authorization, financial invariants, notification reliability, UI/accessibility and production readiness checks.
+## Exact next actions — payout optimization plus complete lifecycle assurance
+1. Audit and optimize group workspace payout funding-summary queries, with regression coverage and no changes to financial semantics.
+2. Treat full end-to-end operational verification as a release-critical workstream running alongside every remaining phase.
+3. Create a lifecycle acceptance matrix that traces new-user registration through group creation, membership, cycle setup, round generation, contribution collection/review/re-submission, payout evidence/recipient confirmation/dispute resolution, progression through every round and final cycle completion.
+4. Add integration tests that execute the entire lifecycle across multiple rounds and assert correct state, recipient, balances, permissions, audit history, notifications and final terminal state.
+5. Cover optional existing-Ajo start-tracking and basic migration paths; do not force detailed history import.
+6. Test critical state transitions and retries for idempotency, transaction safety and concurrency on MySQL; especially contribution verification, payout recording/confirmation, disputes and round advancement.
+7. Perform owner/member/recipient browser walkthroughs at mobile, tablet and desktop sizes; verify email delivery and scheduled reminders in staging.
+8. Re-run the full suite and system/migration/diff checks after code changes. Maintain a release-blocker list and do not claim 100% operational readiness until every lifecycle and production gate has verifiable evidence.
+
+
+## Required end-to-end operational outcome
+
+The acceptance target is not merely that each page or service works independently. AjoCircle must work as one complete group-savings lifecycle: a user registers, creates a group, brings members in, configures and activates a cycle, and the platform correctly manages every round through contributions, evidence review, payout recording, recipient confirmation or dispute resolution, progression and final completion. Every round must have the right participants, dates, recipient, status and balances. The final round must close the cycle without creating an invalid next round. All state changes must respect role permissions, be transaction-safe and idempotent, retain audit history and produce the expected notifications.
+
+The lifecycle must be demonstrated through automated integration tests, real MySQL transaction/concurrency tests, role-based browser walkthroughs and staging checks for email/scheduler/media. The 636 passing Django tests are strong regression evidence, but they do not alone prove the complete workflow is 100% operational. Do not make that claim or approve release until the full acceptance matrix is passed and documented. Existing-Ajo start-tracking/basic migration must also work; detailed historical import stays optional.
