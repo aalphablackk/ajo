@@ -37,11 +37,13 @@ Reporting performance optimization in `groups/reports.py`:
 - User-reported `git diff --check` — clean and working tree clean at that checkpoint.
 - Actual before/after query counts were not emitted; do not claim a numerical reduction.
 
-### Source-audited, not yet implemented
+### Dashboard batching implemented; verification pending
 Dashboard action aggregation in `accounts/dashboard_actions.py`:
-1. Overdue-round loop executes per-round contribution aggregation and participant retrieval.
-2. Active-cycle progression loop executes current-round and next-round queries per cycle.
-These are source-confirmed query-growth risks. Runtime query counts are not yet measured.
+- Overdue platform rounds are loaded in one query; approved active participants across those cycles are loaded in one query; pending/verified submission totals are grouped by round and participant in one aggregate query.
+- Daily cycles remain excluded and the three-day overdue cutoff is retained.
+- Active owner cycles are loaded once; active/upcoming platform rounds for those cycles are loaded once with participant/user relations.
+- Added regression tests for overdue threshold, daily exclusion, participant eligibility, future next-round gate and query-count stability as active cycles increase from one to five.
+- These changes are committed on the authorized feature branch. Local execution and measured query totals are still pending; do not mark accepted until focused and full-suite tests pass.
 
 ### Other outstanding audit areas
 - Historical import management view: repeated payout checks and nested contribution lookups.
@@ -83,9 +85,9 @@ Never mark code complete solely because it was written. Distinguish source-revie
 8. Push only to `origin feature/functional-audit-ui-ux-polish`. Do not merge.
 
 ## Exact next actions
-1. Implement batched overdue contribution and round-progression loading in `accounts/dashboard_actions.py`.
-2. Add query-growth and business-rule regression tests for overdue actions and progression.
-3. Run focused dashboard tests, then the full Django suite and system/migration/diff checks locally.
-4. Record measured query counts if captured; update worklog, audit and phase tracker.
+1. Pull the latest feature branch with fast-forward-only.
+2. Run `python manage.py test accounts.test_dashboard_actions`; fix any failures without weakening assertions.
+3. If focused tests pass, run `python manage.py test`, `python manage.py check`, `python manage.py makemigrations --check --dry-run` and `git diff --check`.
+4. Record actual baseline/expanded query counts from the regression test and update the verification status.
 5. Audit historical import query patterns, then payout funding summary batching.
 6. Continue authorization, financial invariants, notification reliability, UI/accessibility and production readiness checks.
