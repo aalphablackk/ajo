@@ -5212,6 +5212,23 @@ class PayoutFundingServiceTests(ContributionServiceTests):
         visible_cycle_ids = {cycle.id for cycle in response.context["cycles"]}
         self.assertNotIn(other_cycle.id, visible_cycle_ids)
 
+    def test_member_cycle_overview_hides_cycles_after_withdrawal(self):
+        participant = CycleParticipant.objects.get(
+            cycle=self.cycle,
+            membership=self.member_membership,
+        )
+        participant.status = CycleParticipant.Status.WITHDRAWN
+        participant.save(update_fields=["status"])
+
+        self.client.force_login(self.member)
+        response = self.client.get(
+            reverse("groups:cycle_overview", args=[self.group.id])
+        )
+
+        self.assertEqual(response.status_code, 200)
+        visible_cycle_ids = {cycle.id for cycle in response.context["cycles"]}
+        self.assertNotIn(self.cycle.id, visible_cycle_ids)
+
     def test_member_payout_tab_does_not_expose_unrelated_cycles(self):
         other_membership = GroupMembership.objects.create(
             group=self.group,
