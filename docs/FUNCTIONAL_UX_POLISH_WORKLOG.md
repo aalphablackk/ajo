@@ -144,3 +144,32 @@ The implementation and regression tests are committed and pushed. The tests have
 - Pull the latest feature branch, run the focused report tests first, inspect the query-count assertion and exact output totals, then run the full test suite and Django/migration/diff checks.
 - If the query-count test fails, diagnose the SQL captured by `CaptureQueriesContext` before relaxing the threshold. Do not weaken the test merely to make it pass.
 - Record actual baseline/expanded query counts and the focused/full-suite results here after local verification.
+
+
+## Reporting verification closure and dashboard performance audit — 2026-12-05
+
+### Reporting verification (user-executed local results)
+- User confirmed the focused command `python manage.py test groups.tests.ContributionServiceTests`: 38 tests passed in 9.863s; Django system check reported no issues.
+- User confirmed `python manage.py test`: 628 tests passed in 203.652s; Django system check reported no issues.
+- User confirmed `python manage.py check`: no issues.
+- User confirmed `python manage.py makemigrations --check --dry-run`: no changes detected.
+- User confirmed `git diff --check`: clean.
+- User confirmed the local branch was up to date with `origin/feature/functional-audit-ui-ux-polish` and the working tree was clean at the checkpoint.
+- The query-growth regression test is present in `groups/tests.py` and was included in the reported 628-test suite. The test compares baseline and expanded query counts after adding three approved active participants, with a maximum allowance of two additional queries.
+- Actual baseline and expanded query counts were not printed or separately captured in the supplied test output. No numeric query reduction is claimed.
+- These are user-executed results, not tests run by the remote GitHub editing session.
+
+### Dashboard performance source audit
+- Inspected `accounts/dashboard_actions.py`, `accounts/views.py`, and the relevant group view paths on the authorized feature branch.
+- Confirmed two query-growth hotspots in `get_dashboard_actions(user)`:
+  1. The overdue-round loop runs one grouped contribution aggregate and one approved-active-participant query for each overdue round, then iterates those participants.
+  2. The active-cycle progression loop retrieves the current active round and next upcoming round separately for each active cycle.
+- These patterns are source-confirmed N+1 risks. Runtime query counts and performance impact have not yet been measured.
+- Next implementation: batch overdue-round contribution totals by round/participant, load approved active participants for all overdue cycles in one query, and prefetch active/upcoming platform rounds for all active cycles. Preserve the three-day overdue rule, daily-frequency exclusion, contribution status inclusion, participant eligibility, cycle status, round ordering and read-only behaviour.
+- Add query-growth regression coverage before considering the dashboard performance item complete.
+
+### Current verification boundary
+- Reporting optimization: implementation present and included in the user's reported passing 628-test suite; query-count test passed by inclusion, but exact query totals remain unmeasured.
+- Dashboard optimization: source audit complete; implementation and regression tests not yet applied.
+- GitHub source inspection checkpoint: `c3a50ccd3e60eba40d91389633290ef045817756`.
+- Branch remains `feature/functional-audit-ui-ux-polish`. No merge or protected-branch operation performed.
