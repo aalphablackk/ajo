@@ -297,3 +297,25 @@ A passing unit/full Django suite alone is not proof of 100% operational readines
 - Local test execution has not yet been reported. Focused test, full suite, Django check, migration drift check and `git diff --check` remain required.
 - The test asserts constant query count but does not print exact query counts unless it fails; record measured totals only if explicitly captured.
 - End-to-end group-to-cycle lifecycle assurance remains a P0 release gate and is not satisfied by this optimization.
+
+
+## Test runtime audit and shared-fixture optimization — implementation (2026-12-05)
+
+### Baseline supplied by user
+- `python manage.py test groups.tests.PayoutFundingServiceTests`: 56 tests in 16.771s.
+- `python manage.py test`: 637 tests in 532.773s.
+- `python manage.py check`: no issues.
+- `python manage.py makemigrations --check --dry-run`: no changes detected.
+- `git diff --check`: clean.
+
+### Findings and changes
+- The shared `GroupTestBase` fixture created three users, a group, two memberships, a cycle and an owner participant in `setUp()` for every test method in more than 40 derived group test classes.
+- The contribution workflow base additionally created an approved participant, active round and payment destination in `setUp()` for every test in its own and inherited test classes.
+- Moved both stable fixture layers to Django `TestCase.setUpTestData()`. The client login remains per test. Django deep-copies class-level TestCase data onto each test instance, preserving normal mutation isolation and rollback semantics.
+- No test methods were removed or skipped, no assertions were relaxed, and no production code was changed.
+
+### Verification boundary
+- Implementation committed on `feature/functional-audit-ui-ux-polish`; focused and full test execution is pending.
+- Compare full-suite runtime against the 532.773s user-reported baseline. Do not claim a speedup until measured.
+- If the move changes callback behaviour, leaks mutable state, or fails tests, investigate and correct it.
+- Consider Django `--timing` for database-setup/runtime breakdown and benchmark `--parallel 4` separately; do not enable parallel execution by default until the MySQL test database supports cloning and the run is stable.
