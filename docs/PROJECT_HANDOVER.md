@@ -121,3 +121,17 @@ The payout workspace funding-summary N+1 hotspot has been addressed on the autho
 ### Test runtime optimization checkpoint
 
 The user's latest full-suite baseline is 637 tests in 532.773 seconds. Shared test fixtures in `GroupTestBase` and `ContributionServiceTests` have been moved from per-test `setUp()` into Django `setUpTestData()` to avoid recreating the same users/group/cycle/round/payment destination for every method. Per-test login remains. No tests were removed and production code was not changed. Run focused and full tests and compare actual duration before marking this optimization verified.
+### Test runtime optimization — verified results and next diagnostic
+
+The user has verified the shared-fixture optimization locally on feature/functional-audit-ui-ux-polish:
+- 276 focused group/contribution/payout/round-progression tests passed in 64.943s.
+- Full suite: 637/637 passed in 222.105s, down from the comparable 637-test baseline of 532.773s (58.3% faster on that machine).
+- Django check, migration drift check and git diff --check passed; working tree was clean and branch synchronized.
+- No tests were removed, skipped or weakened; no production runtime code changed.
+
+The optional parallel test run failed before test execution while Django attempted to clone the MySQL test database; Windows reported FileNotFoundError: [WinError 2] for the MySQL clone executable. Keep serial execution as the verified configuration until the executable/PATH issue is fixed.
+
+An opt-in per-test profiling runner now exists at config/test_runner.py (commit 09ea282). It prints the 20 slowest test classes and 30 slowest methods. It has not yet been run locally. Next command:
+python manage.py test --testrunner=config.test_runner.ProfilingDiscoverRunner
+
+Use the resulting measurements to choose the next bottleneck. Current verified full-suite baseline: 222.105s.
