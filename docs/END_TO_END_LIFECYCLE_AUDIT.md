@@ -111,3 +111,11 @@ The first local run of `PriorRoundContributionEligibilityTests` reported 6 error
 ### Contribution arrears verification result — 2026-12-05
 
 The user-reported local verification is complete: `groups.tests.PriorRoundContributionEligibilityTests` passed 9/9; `ContributionServiceTests` plus `RoundAdvancementServiceTests` passed 82/82; full serial Django suite passed 646/646 (73.219s test execution). Python compilation, Django system check, migration check, `git diff --check`, and clean/synced branch status also passed. The earlier pending-verification note above is superseded for this arrears policy slice. This does not close the overall lifecycle audit: end-to-end multi-round acceptance, actual MySQL concurrency, browser walkthroughs, and staging/production operational evidence are still required.
+
+## Connected multi-round lifecycle harness — implementation checkpoint (2026-12-05)
+
+Added `groups/test_lifecycle_integration.py` with two connected integration tests. The primary scenario activates a three-participant, three-round cycle; exercises rejected contribution resubmission and verified partial payments; validates per-member prior-round eligibility; funds each round; records a disputed payout, owner resolution and replacement; confirms recipient payouts; advances all rounds; and asserts the terminal cycle state, funding summaries, payout/review history and notifications. A second test covers wrong-actor contribution submission and duplicate transaction references.
+
+Added `docs/MULTI_ROUND_LIFECYCLE_TEST_HARNESS.md` with the scenario, commands and verification boundary.
+
+**Status: implementation committed; local verification pending.** Do not count these tests as passing until the user runs the focused module and full suite. Expected full-suite discovery count is 648 (646 previously reported + 2 new tests), subject to confirmation. Real MySQL concurrency, browser role walkthroughs and staging/production operational evidence remain open release gates.
