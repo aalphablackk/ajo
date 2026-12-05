@@ -63,12 +63,13 @@ from .services import (
     verify_contribution_submission,
     reject_contribution_submission,
     get_round_funding_summary,
+    get_round_funding_summaries,
     record_payout,
     confirm_payout,
     dispute_payout,
     resolve_payout_dispute,
 )
-from django.db.models import Count, Q, Sum, Max, Exists, OuterRef
+from django.db.models import Count, Q, Sum, Max, Exists, OuterRef, Prefetch
 import random
 import logging
 from django.core.exceptions import ValidationError
@@ -730,27 +731,31 @@ def group_workspace(request, group_id):
                 cycle__participants__status=CycleParticipant.Status.ACTIVE,
             )
 
-        payout_rounds = (
+        payout_rounds = list(
             payout_rounds
             .select_related(
                 "cycle",
                 "participant__membership__user",
             )
-            .prefetch_related("payout_attempts__review_events")
+            .prefetch_related(
+                Prefetch(
+                    "payout_attempts",
+                    queryset=(
+                        Payout.objects
+                        .order_by("-recorded_at", "-pk")
+                        .prefetch_related("review_events")
+                    ),
+                )
+            )
             .order_by("-cycle__cycle_number", "round_number")
+        )
+        funding_summaries = get_round_funding_summaries(
+            rounds=payout_rounds,
         )
 
         for ajo_round in payout_rounds:
-            funding = get_round_funding_summary(
-                round_id=ajo_round.id,
-            )
-
-            payout_attempts = list(
-                ajo_round.payout_attempts.all().order_by(
-                    "-recorded_at",
-                    "-pk",
-                )
-            )
+            funding = funding_summaries[ajo_round.id]
+            payout_attempts = list(ajo_round.payout_attempts.all())
 
             latest_payout = payout_attempts[0] if payout_attempts else None
 
