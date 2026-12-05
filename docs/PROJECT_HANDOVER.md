@@ -187,3 +187,8 @@ Detailed historical imports with reviewed records are included; basic migration 
 ### Focused-test harness correction — 2026-12-05
 
 The first local run of `PriorRoundContributionEligibilityTests` reported 6 errors because the new test class used `self.submit()` without defining that helper after being based directly on `GroupTestBase`. This was a test-harness error; the existing 82 contribution/round-advancement tests passed in the separate run (user-reported). Added the missing helper in `groups/tests.py` (commit `ef3b6c241ab18294f01e61594415cae01a10409e`). The nine focused tests must be rerun before treating the policy implementation as verified. No claim of full-suite verification is made.
+
+
+### Verification update — contribution arrears — 2026-12-05
+
+The user has now confirmed the corrected test module compiles and the full local serial Django suite passes: 646/646. Focused arrears tests pass 9/9; contribution service and round advancement tests pass 82/82. Django system check, migration check, whitespace diff check, and clean/synced branch status also pass. This supersedes the earlier pending-verification notes for this implementation. Continue on `feature/functional-audit-ui-ux-polish`; do not switch to `master`/`main`. The broader lifecycle, MySQL concurrency, browser, staging, and production-readiness gates remain open.
