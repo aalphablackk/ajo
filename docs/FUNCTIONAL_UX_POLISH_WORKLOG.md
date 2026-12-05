@@ -182,3 +182,36 @@ The implementation and regression tests are committed and pushed. The tests have
 - Updated the security audit and worklog to supersede the stale reporting-verification-pending note with the user's later 628-test verification.
 - Dashboard source audit identified overdue-round and active-cycle progression query-growth patterns. No dashboard code has been changed and no dashboard tests have been run in this documentation pass.
 - All GitHub writes targeted `feature/functional-audit-ui-ux-polish`; no protected branch was modified and no merge was performed.
+
+
+## Dashboard action query batching — implementation and regression coverage — 2026-12-05
+
+### Implementation
+- Updated `accounts/dashboard_actions.py` to batch overdue contribution data:
+  - Fetch overdue platform rounds for active owner cycles in one query.
+  - Exclude daily-frequency cycles and apply the existing three-day threshold in the database filter.
+  - Fetch all approved active participants across overdue cycles in one query.
+  - Group pending and verified submission totals by round and participant in one aggregate query.
+  - Preserve outstanding balance calculation, action payload fields, priorities and workspace destinations.
+- Updated round progression preview:
+  - Fetch active owner cycles with their groups in one query.
+  - Fetch active/upcoming platform rounds for those cycles in one query with participant/user relations selected.
+  - Preserve the first active round, first upcoming round after it, scheduled-date gate, final-round label and read-only behaviour.
+- No financial mutation, reminder sending, payout processing or round advancement was introduced.
+
+### Regression coverage added
+- Added tests in `accounts/test_dashboard_actions.py` for:
+  - Three-day overdue boundary and a two-day-not-yet-overdue case.
+  - Daily-frequency exclusion.
+  - Approved active participant inclusion and withdrawn participant exclusion.
+  - Future next-round scheduled-date gate.
+  - Stable dashboard query count when active cycles grow from one to five, while confirming five progression and five overdue actions are still produced.
+- Existing action-centre tests continue to cover pending/verified submission balance semantics, member/owner visibility and final-round behaviour.
+
+### Verification boundary
+- GitHub implementation and tests are committed on `feature/functional-audit-ui-ux-polish`.
+- The code has not been executed in the user's local Windows environment in this session.
+- Focused dashboard tests, full suite, Django system check, migration drift check and `git diff --check` are still required before acceptance.
+- The query-growth test asserts a constant total query count between one and five active cycles. Actual baseline/expanded counts will be recorded only after the user runs the test output.
+- Implementation checkpoint: `ab827a48110620c733cc3f2fccb9058b2160ce85`.
+- Regression test commits: `096985cd1700c3afd6cf41a4985bf4796dbdd494`, `9f5b390547468951076d74d4d769f219b8c4e2a7`.
