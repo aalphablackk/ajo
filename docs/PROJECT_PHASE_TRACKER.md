@@ -9,7 +9,7 @@ Authorized branch: `feature/functional-audit-ui-ux-polish`
 | Reporting performance optimization | Verified (user-reported) | Batched implementation and query-growth test present; user reports 628/628 full suite and 38/38 focused tests passed. Exact query counts not separately recorded. |
 | Dashboard action performance | Verified (user-reported) | 18/18 focused dashboard tests and 632/632 full-suite tests passed locally; Django check, migration drift check and diff check clean; working tree clean and branch synchronized. Query-growth assertion passed, but exact SQL query totals were not printed. |
 | Historical import performance and validation | Verified (user-reported) | 20/20 focused historical tests and 636/636 full-suite tests passed locally; Django system check, migration drift check and diff check clean; working tree clean and branch synchronized. Query-growth tests passed, but exact SQL counts were not printed. |
-| Group workspace and payout funding performance | Not started | Inspect per-round funding summary calls; batch where justified and add query-growth tests. |
+| Group workspace and payout funding performance | Verified (user-reported) | Batched funding summaries, ordered prefetch and one-versus-five-round query-growth regression test are committed; user reports focused 56 tests and full 637 tests passed, with checks clean. |
 | Notification and email reliability | In progress | Reminder behaviour exists; synchronous best-effort email path needs failure visibility, retry/outbox assessment and deployment scheduler verification. |
 | Financial invariants and concurrency | Not started | Verify contribution, payout, round progression, membership and cycle mutations; transaction/locking tests against production DB. |
 | Security and authorization | In progress | Cycle visibility fixes and evidence access controls exist; full route/role/object-scope matrix, upload validation and deployment settings remain. |
@@ -31,15 +31,15 @@ The following were reported by the user as executed locally at the 2026-12-05 ch
 These results apply to the user's reported checkout at that time. Re-run relevant checks after subsequent code changes. Remote documentation-only commits have not been locally tested in this session.
 
 ## Immediate next milestone
-Group workspace payout funding performance and end-to-end lifecycle assurance:
-1. Audit and batch the group workspace payout funding-summary queries; add query-growth regression tests and preserve all financial calculations.
-2. Build a traceable lifecycle acceptance matrix from account registration through group creation, membership, cycle setup/activation, each round, contribution submission/review/re-submission, payout recording/confirmation/dispute, round advancement and final cycle completion.
-3. For every transition, identify the authoritative service/view, required actor/role, preconditions, state changes, notifications, audit records, idempotency behaviour, failure/retry behaviour and tests.
-4. Add end-to-end integration tests that execute the full lifecycle, including multiple rounds and the final-round terminal state. Cover partial contributions, rejected/re-submitted evidence, payout confirmation and disputes, and ensure a cycle cannot advance or complete prematurely.
-5. Add alternate-path coverage for existing Ajo start-tracking and basic migration; detailed history import remains optional.
-6. Verify the journey in real browsers at mobile/tablet/desktop widths and with owner/member/recipient accounts. Verify email and scheduled reminders in staging.
-7. Run transaction/concurrency tests against MySQL (not SQLite alone), especially for duplicate submissions, payout recording/confirmation and round advancement.
-8. Re-run focused tests, the full suite, Django checks, migration drift and diff checks. Keep a gap list; do not describe the product as 100% operational until every release-critical acceptance gate has evidence.
+End-to-end lifecycle assurance (release-critical):
+1. Confirm the product rule for the distinction between rotation completion and financial settlement. Current tests explicitly allow progression with an underfunded round and final cycle completion without payout settlement.
+2. Build the connected multi-round integration test using the existing service and fixture contracts; cover owner/member/recipient roles, partial contributions, rejection/re-submission, verification, payout recording, confirmation, dispute/resolution, advancement and terminal reporting.
+3. Assert all round identities/order/recipients/dates/statuses, financial totals, outstanding balances, payout uniqueness, review history, notifications and final state.
+4. Add negative-path and retry/idempotency assertions for cross-group objects, unauthorized actors, removed/pending members, duplicate references and premature transitions.
+5. Add alternate-path integration coverage for existing-Ajo start-tracking and basic migration; detailed history import remains optional.
+6. Verify browser journeys at mobile/tablet/desktop widths as owner, member and payout recipient.
+7. Verify real MySQL transaction/concurrency behaviour and staging email, scheduler, private evidence access and failure recovery.
+8. Re-run focused tests, the full suite, Django checks, migration drift and diff checks. Keep release blocked until evidence is recorded; do not claim 100% operational readiness.
 
 
 ## Dashboard action performance verification — 2026-12-05
@@ -161,3 +161,13 @@ The 222.105s result is the current verified full-suite baseline. Per-class hotsp
 - Standard checks reported clean: `python manage.py check`; `python manage.py makemigrations --check --dry-run` (no changes); `git diff --check`; clean working tree on `feature/functional-audit-ui-ux-polish`.
 - Updated profile leaders: `PayoutFundingServiceTests` 21.23s/56 tests; `RoundProgressionNotificationTests` 12.51s/40; `RoundProgressionEndpointTests` 12.13s/40; `RoundAdvancementServiceTests` 11.01s/44; `PayoutReviewServiceTests` 10.46s/48. Slowest individual method was `NotificationCentreTests.test_notification_list_shows_only_current_users_notifications` at 1.26s. No single remaining test method dominates the suite; avoid speculative fixture or production-code changes without a measured cause.
 - The shared API and dashboard fixture optimization is now locally verified. No tests were removed, skipped, or weakened, and no production code was changed for this optimization.
+
+
+## End-to-end lifecycle source audit — 2026-12-05
+
+- Added `docs/END_TO_END_LIFECYCLE_AUDIT.md` at source-review checkpoint `c0ce64f121cc38b386db53fe6bcb76d1923ceebc`.
+- Mapped the account/group/membership/cycle/rotation/activation/contribution/payout/advancement/existing-Ajo/notification/report paths to their source entry points and existing test classes.
+- The repository has broad isolated service, view, endpoint and API coverage. The inspected test index does not identify one connected multi-round, multi-actor lifecycle integration test; this is an evidence gap, not proof the flow is broken.
+- Flagged a material product policy decision: the current code intentionally permits underfunded round advancement and marks the final cycle complete without payout settlement. Existing tests assert this. Do not change financial semantics until the intended meaning of cycle completion is confirmed.
+- Persistent notification retry/outbox, deployed reminder scheduler, real MySQL concurrency, browser walkthroughs and staging evidence remain unverified.
+- No application code or tests were changed in this source-audit checkpoint. The next implementation slice is the connected lifecycle integration test harness.
