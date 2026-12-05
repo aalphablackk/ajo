@@ -2858,9 +2858,7 @@ def manage_historical_import(request, group_id, cycle_id):
                 if (ajo_round.id, participant.id) not in recorded_pairs
             ]
             recorded_payout_round_ids = set(
-                batch.payouts.filter(
-                    ajo_round_id__in=completed_round_ids
-                ).values_list("ajo_round_id", flat=True)
+                batch.payouts.values_list("ajo_round_id", flat=True)
             )
             if len(completed_rounds) != len(recorded_payout_round_ids):
                 messages.error(request, "Record the actual payout amount and date for every completed historical round before requesting member review.")
