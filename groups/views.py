@@ -2833,22 +2833,36 @@ def manage_historical_import(request, group_id, cycle_id):
                     return redirect("groups:manage_historical_import", group_id=group.id, cycle_id=cycle.id)
 
         elif action == "request_review" and batch:
-            completed_rounds = batch.cycle.rounds.filter(
-                record_source=AjoRound.RecordSource.HISTORICAL,
-                status=AjoRound.Status.COMPLETED,
+            completed_rounds = list(
+                batch.cycle.rounds.filter(
+                    record_source=AjoRound.RecordSource.HISTORICAL,
+                    status=AjoRound.Status.COMPLETED,
+                ).only("id", "round_number")
+            )
+            completed_round_ids = [item.id for item in completed_rounds]
+            active_participants = list(
+                cycle.participants.filter(
+                    status=CycleParticipant.Status.ACTIVE
+                ).only("id", "payout_position")
+            )
+            recorded_pairs = set(
+                batch.contributions.filter(
+                    ajo_round_id__in=completed_round_ids,
+                    participant_id__in=[item.id for item in active_participants],
+                ).values_list("ajo_round_id", "participant_id")
             )
             missing_contributions = [
                 (ajo_round.round_number, participant.payout_position)
                 for ajo_round in completed_rounds
-                for participant in cycle.participants.filter(
-                    status=CycleParticipant.Status.ACTIVE
-                )
-                if not batch.contributions.filter(
-                    ajo_round=ajo_round,
-                    participant=participant,
-                ).exists()
+                for participant in active_participants
+                if (ajo_round.id, participant.id) not in recorded_pairs
             ]
-            if completed_rounds.count() != batch.payouts.count():
+            recorded_payout_round_ids = set(
+                batch.payouts.filter(
+                    ajo_round_id__in=completed_round_ids
+                ).values_list("ajo_round_id", flat=True)
+            )
+            if len(completed_rounds) != len(recorded_payout_round_ids):
                 messages.error(request, "Record the actual payout amount and date for every completed historical round before requesting member review.")
             elif missing_contributions:
                 messages.error(
@@ -2873,13 +2887,54 @@ def manage_historical_import(request, group_id, cycle_id):
                     return redirect("groups:cycle_overview", group_id=group.id)
 
     rounds = []
+    payout_count = 0
     if batch:
-        for ajo_round in batch.cycle.rounds.filter(
-            record_source=AjoRound.RecordSource.HISTORICAL
-        ).select_related("participant__membership__user").order_by("round_number"):
+        historical_rounds = list(
+            batch.cycle.rounds.filter(
+                record_source=AjoRound.RecordSource.HISTORICAL
+            ).select_related(
+                "participant__membership__user"
+            ).order_by("round_number")
+        )
+        historical_round_ids = [item.id for item in historical_rounds]
+
+        payouts = list(
+            batch.payouts.filter(
+                ajo_round_id__in=historical_round_ids
+            )
+        )
+        payouts_by_round = {
+            payout.ajo_round_id: payout
+            for payout in payouts
+        }
+        payout_count = batch.payouts.count()
+
+        contributions_by_round = {}
+        contributions = batch.contributions.filter(
+            ajo_round_id__in=historical_round_ids
+        ).select_related("participant__membership__user")
+        for contribution in contributions:
+            contributions_by_round.setdefault(
+                contribution.ajo_round_id, []
+            ).append(contribution)
+
+        participant_choice_form = HistoricalContributionForm(cycle=cycle)
+        participant_choices = list(
+            participant_choice_form.fields["participant"].choices
+        )
+        if submitted_contribution_form is not None:
+            submitted_contribution_form.fields["participant"].choices = (
+                participant_choices
+            )
+
+        for ajo_round in historical_rounds:
+            payout = payouts_by_round.get(ajo_round.id)
+            round_contributions = contributions_by_round.get(
+                ajo_round.id, []
+            )
             rounds.append({
                 "round": ajo_round,
-                "payout": batch.payouts.filter(ajo_round=ajo_round).first(),
+                "payout": payout,
                 "payout_edit_form": (
                     submitted_payout_form
                     if submitted_round_id == str(ajo_round.id)
@@ -2887,13 +2942,12 @@ def manage_historical_import(request, group_id, cycle_id):
                     and request.POST.get("payout_id")
                     else HistoricalPayoutForm(
                         initial={
-                            "amount": batch.payouts.filter(ajo_round=ajo_round).first().amount,
-                            "payout_date": batch.payouts.filter(ajo_round=ajo_round).first().payout_date,
-                            "reference": batch.payouts.filter(ajo_round=ajo_round).first().reference,
-                            "notes": batch.payouts.filter(ajo_round=ajo_round).first().notes,
+                            "amount": payout.amount,
+                            "payout_date": payout.payout_date,
+                            "reference": payout.reference,
+                            "notes": payout.notes,
                         }
-                    ) if batch.payouts.filter(ajo_round=ajo_round).exists()
-                    else None
+                    ) if payout else None
                 ),
                 "form": (
                     submitted_payout_form
@@ -2905,7 +2959,10 @@ def manage_historical_import(request, group_id, cycle_id):
                     submitted_contribution_form
                     if submitted_round_id == str(ajo_round.id)
                     and submitted_contribution_form is not None
-                    else HistoricalContributionForm(cycle=cycle)
+                    else HistoricalContributionForm(
+                        cycle=cycle,
+                        participant_choices=participant_choices,
+                    )
                 ),
                 "contributions": [
                     {
@@ -2917,6 +2974,7 @@ def manage_historical_import(request, group_id, cycle_id):
                             and request.POST.get("contribution_id") == str(contribution.id)
                             else HistoricalContributionForm(
                                 cycle=cycle,
+                                participant_choices=participant_choices,
                                 initial={
                                     "participant": contribution.participant_id,
                                     "amount": contribution.amount,
@@ -2927,9 +2985,7 @@ def manage_historical_import(request, group_id, cycle_id):
                             )
                         ),
                     }
-                    for contribution in batch.contributions.filter(
-                        ajo_round=ajo_round
-                    ).select_related("participant__membership__user")
+                    for contribution in round_contributions
                 ],
             })
 
@@ -2942,7 +2998,7 @@ def manage_historical_import(request, group_id, cycle_id):
             "batch": batch,
             "form": form,
             "rounds": rounds,
-            "payout_count": batch.payouts.count() if batch else 0,
+            "payout_count": payout_count,
         },
     )
 
