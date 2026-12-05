@@ -571,6 +571,9 @@ class DashboardActionBatchingRegressionTests(TestCase):
             status=GroupMembership.Status.APPROVED,
         )
         cycle, _ = self.create_active_cycle(1)
+        boundary_round = cycle.rounds.get(round_number=1)
+        boundary_round.scheduled_date = self.today - timedelta(days=3)
+        boundary_round.save(update_fields=["scheduled_date"])
         CycleParticipant.objects.create(
             cycle=cycle,
             membership=member_membership,
@@ -611,6 +614,20 @@ class DashboardActionBatchingRegressionTests(TestCase):
                 action["cycle_number"] == daily_cycle.cycle_number
                 for action in overdue
             )
+        )
+
+
+    def test_round_two_days_past_due_is_not_yet_an_overdue_action(self):
+        cycle, _ = self.create_active_cycle(1)
+        ajo_round = cycle.rounds.get(round_number=1)
+        ajo_round.scheduled_date = self.today - timedelta(days=2)
+        ajo_round.save(update_fields=["scheduled_date"])
+
+        with patch("accounts.dashboard_actions.timezone.localdate", return_value=self.today):
+            actions = get_dashboard_actions(self.owner)
+
+        self.assertFalse(
+            any(action["key"] == "overdue_contributions" for action in actions)
         )
 
     def test_dashboard_query_count_does_not_grow_with_active_cycles(self):
