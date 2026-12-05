@@ -7606,8 +7606,43 @@ class HistoricalImportViewQueryGrowthTests(GroupTestBase):
         )
 
 
-class PriorRoundContributionEligibilityTests(ContributionServiceTests):
+class PriorRoundContributionEligibilityTests(GroupTestBase):
     """A member must settle earlier rounds before paying into a later round."""
+
+    @classmethod
+    def setUpTestData(cls):
+        super().setUpTestData()
+        cls.member_membership.status = GroupMembership.Status.APPROVED
+        cls.member_membership.reviewed_by = cls.owner
+        cls.member_membership.reviewed_at = timezone.now()
+        cls.member_membership.save(
+            update_fields=["status", "reviewed_by", "reviewed_at"]
+        )
+        cls.member_participant = CycleParticipant.objects.create(
+            cycle=cls.cycle,
+            membership=cls.member_membership,
+            status=CycleParticipant.Status.ACTIVE,
+        )
+        cls.owner_participant = CycleParticipant.objects.get(
+            cycle=cls.cycle,
+            membership=cls.owner_membership,
+        )
+        cls.cycle.status = AjoCycle.Status.ACTIVE
+        cls.cycle.save(update_fields=["status"])
+        cls.ajo_round = AjoRound.objects.create(
+            cycle=cls.cycle,
+            round_number=1,
+            participant=cls.owner_participant,
+            status=AjoRound.Status.ACTIVE,
+        )
+        update_group_payment_details(
+            group_id=cls.group.id,
+            actor=cls.owner,
+            bank_name="Test Bank",
+            account_name=cls.owner.full_name,
+            account_number="1234567890",
+            reason="Initial payment account setup",
+        )
 
     def create_current_round(self, round_number=2):
         self.ajo_round.status = AjoRound.Status.COMPLETED
