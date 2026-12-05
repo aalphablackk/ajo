@@ -171,3 +171,10 @@ The 222.105s result is the current verified full-suite baseline. Per-class hotsp
 - Flagged a material product policy decision: the current code intentionally permits underfunded round advancement and marks the final cycle complete without payout settlement. Existing tests assert this. Do not change financial semantics until the intended meaning of cycle completion is confirmed.
 - Persistent notification retry/outbox, deployed reminder scheduler, real MySQL concurrency, browser walkthroughs and staging evidence remain unverified.
 - No application code or tests were changed in this source-audit checkpoint. The next implementation slice is the connected lifecycle integration test harness.
+
+
+## Contribution arrears gate — 2026-12-05
+
+**Policy confirmed:** rounds may progress while individual members have arrears, but a member cannot submit to a later round until all earlier-round obligations in the same cycle are fully owner-verified. Pending/rejected submissions do not settle obligations; verified partial payments aggregate. This is enforced in `groups/services.py:submit_contribution`, with regression tests in `PriorRoundContributionEligibilityTests`.
+
+Detailed historical imports with reviewed records are included; basic migration is excluded because it contains no per-member contribution amounts. Focused and full local verification are pending. Keep this item in progress until test output is supplied.
