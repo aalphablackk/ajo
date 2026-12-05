@@ -198,3 +198,22 @@ Inspected `accounts/dashboard_actions.py` and `accounts/views.py` on `feature/fu
 - Query-count regression tests: pending.
 - Runtime query measurements: pending.
 - Do not mark dashboard performance resolved until batching, tests and local verification are complete.
+
+
+## Dashboard action batching implementation update — 2026-12-05
+
+The earlier status stating that implementation and regression tests were pending is superseded.
+
+### Changes now present
+- `accounts/dashboard_actions.py` batches overdue-round loading, approved active participant loading and grouped pending/verified contribution totals.
+- Daily cycles remain excluded from overdue owner follow-ups; the database cutoff preserves the three-day threshold.
+- Active-cycle progression now loads active cycles once and their relevant active/upcoming platform rounds once, selecting participant and user relations.
+- Existing action keys, copy, priorities, group/member data, links, scheduled-date gate and read-only semantics are retained.
+- Regression coverage added in `accounts/test_dashboard_actions.py` includes the threshold boundary, two-day exclusion, daily exclusion, withdrawn-member exclusion, future next-round gate and query-count stability from one to five active cycles.
+
+### Updated status
+- Source audit: complete for the two identified dashboard hotspots.
+- Implementation: present on the authorized feature branch.
+- Regression tests: present; **execution pending**.
+- Runtime query counts: **not yet measured**.
+- Acceptance: pending local focused tests and full-suite verification. Do not describe this optimization as test-passed until the user reports successful execution.
