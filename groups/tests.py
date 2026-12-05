@@ -7644,6 +7644,15 @@ class PriorRoundContributionEligibilityTests(GroupTestBase):
             reason="Initial payment account setup",
         )
 
+    def submit(self, amount="10000.00", reference="TXN-001"):
+        return submit_contribution(
+            round_id=self.ajo_round.id,
+            participant_id=self.member_participant.id,
+            actor=self.member,
+            amount=Decimal(amount),
+            payment_reference=reference,
+        )
+
     def create_current_round(self, round_number=2):
         self.ajo_round.status = AjoRound.Status.COMPLETED
         self.ajo_round.contributions_open = True
