@@ -11,7 +11,6 @@ from django.db.models import Count, Exists, OuterRef, Sum
 from django.utils import timezone
 from django.urls import reverse
 
-from groups.reminders import reminder_stage_for_round
 from groups.models import (
     AjoCycle,
     AjoRound,
@@ -300,58 +299,69 @@ def get_dashboard_actions(user):
     )
 
     # Overdue owner follow-ups use the same three-day overdue threshold as reminders.
-    # Daily cycles intentionally have no overdue reminder stage.
+    # Daily cycles intentionally have no overdue reminder stage. Select all overdue
+    # rounds first, then batch participant and contribution data across those rounds.
     today = timezone.localdate()
-    overdue_rounds = (
+    overdue_rounds = list(
         AjoRound.objects
         .select_related("cycle", "cycle__group")
         .filter(
             cycle__group__owner=user,
             cycle__status=AjoCycle.Status.ACTIVE,
+            cycle__frequency__in=[
+                AjoCycle.Frequency.WEEKLY,
+                AjoCycle.Frequency.BIWEEKLY,
+                AjoCycle.Frequency.MONTHLY,
+            ],
             status__in=[AjoRound.Status.UPCOMING, AjoRound.Status.ACTIVE],
             record_source=AjoRound.RecordSource.PLATFORM,
             contributions_open=True,
-            scheduled_date__isnull=False,
+            scheduled_date__lte=today - timedelta(days=3),
         )
     )
-    for ajo_round in overdue_rounds:
-        overdue_threshold = ajo_round.scheduled_date + timedelta(days=3)
-        overdue_stage = reminder_stage_for_round(
-            frequency=ajo_round.cycle.frequency,
-            scheduled_date=ajo_round.scheduled_date,
-            today=overdue_threshold,
-        )
-        if overdue_stage != "overdue" or today < overdue_threshold:
-            continue
 
-        submitted_totals = {
-            row["participant_id"]: row["total"] or 0
-            for row in (
-                ContributionSubmission.objects
-                .filter(
-                    ajo_round=ajo_round,
-                    status__in=[
-                        ContributionSubmission.Status.PENDING,
-                        ContributionSubmission.Status.VERIFIED,
-                    ],
-                )
-                .values("participant_id")
-                .annotate(total=Sum("amount"))
-            )
-        }
-        participants = (
+    overdue_cycle_ids = {ajo_round.cycle_id for ajo_round in overdue_rounds}
+    participants_by_cycle = {}
+    submitted_totals_by_round = {}
+
+    if overdue_cycle_ids:
+        overdue_participants = (
             CycleParticipant.objects
             .filter(
-                cycle=ajo_round.cycle,
+                cycle_id__in=overdue_cycle_ids,
                 status=CycleParticipant.Status.ACTIVE,
                 membership__status=GroupMembership.Status.APPROVED,
             )
             .select_related("membership__user")
         )
-        for participant in participants:
+        for participant in overdue_participants:
+            participants_by_cycle.setdefault(participant.cycle_id, []).append(
+                participant
+            )
+
+        submitted_totals = (
+            ContributionSubmission.objects
+            .filter(
+                ajo_round_id__in=[item.pk for item in overdue_rounds],
+                status__in=[
+                    ContributionSubmission.Status.PENDING,
+                    ContributionSubmission.Status.VERIFIED,
+                ],
+            )
+            .values("ajo_round_id", "participant_id")
+            .annotate(total=Sum("amount"))
+        )
+        for row in submitted_totals:
+            submitted_totals_by_round.setdefault(
+                row["ajo_round_id"], {}
+            )[row["participant_id"]] = row["total"] or 0
+
+    for ajo_round in overdue_rounds:
+        round_totals = submitted_totals_by_round.get(ajo_round.pk, {})
+        for participant in participants_by_cycle.get(ajo_round.cycle_id, []):
             outstanding = max(
                 ajo_round.cycle.contribution_amount
-                - submitted_totals.get(participant.pk, 0),
+                - round_totals.get(participant.pk, 0),
                 0,
             )
             if outstanding <= 0:
@@ -384,32 +394,48 @@ def get_dashboard_actions(user):
             })
 
     # Preview the existing advance_round() preconditions without changing state.
-    active_cycles = (
+    # Fetch all active cycles and their relevant platform rounds in two bounded
+    # queries rather than querying current/next rounds separately for each cycle.
+    active_cycles = list(
         AjoCycle.objects
         .filter(group__owner=user, status=AjoCycle.Status.ACTIVE)
         .select_related("group")
     )
-    for cycle in active_cycles:
-        current_round = (
-            cycle.rounds
+    rounds_by_cycle = {}
+    if active_cycles:
+        cycle_rounds = (
+            AjoRound.objects
             .filter(
-                status=AjoRound.Status.ACTIVE,
+                cycle_id__in=[cycle.pk for cycle in active_cycles],
+                status__in=[AjoRound.Status.ACTIVE, AjoRound.Status.UPCOMING],
                 record_source=AjoRound.RecordSource.PLATFORM,
             )
-            .order_by("round_number")
-            .first()
+            .select_related("participant__membership__user")
+            .order_by("cycle_id", "round_number")
+        )
+        for ajo_round in cycle_rounds:
+            rounds_by_cycle.setdefault(ajo_round.cycle_id, []).append(
+                ajo_round
+            )
+
+    for cycle in active_cycles:
+        cycle_rounds = rounds_by_cycle.get(cycle.pk, [])
+        current_round = next(
+            (
+                item for item in cycle_rounds
+                if item.status == AjoRound.Status.ACTIVE
+            ),
+            None,
         )
         if not current_round:
             continue
-        next_round = (
-            cycle.rounds
-            .filter(
-                round_number__gt=current_round.round_number,
-                status=AjoRound.Status.UPCOMING,
-                record_source=AjoRound.RecordSource.PLATFORM,
-            )
-            .order_by("round_number")
-            .first()
+        next_round = next(
+            (
+                item for item in cycle_rounds
+                if item.status == AjoRound.Status.UPCOMING
+                and item.round_number > current_round.round_number
+            ),
+            None,
         )
         if next_round and next_round.scheduled_date and next_round.scheduled_date > today:
             continue
