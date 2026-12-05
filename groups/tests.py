@@ -7509,3 +7509,34 @@ class HistoricalImportViewQueryGrowthTests(GroupTestBase):
                 f"five={five_round_queries}."
             ),
         )
+
+    def capture_review_post_query_count(self):
+        with CaptureQueriesContext(connection) as queries:
+            response = self.client.post(
+                reverse(
+                    "groups:manage_historical_import",
+                    args=[self.group.id, self.cycle.id],
+                ),
+                {"action": "request_review"},
+            )
+        self.assertEqual(response.status_code, 200)
+        return len(queries)
+
+    def test_review_readiness_query_count_does_not_grow_with_rounds(self):
+        self.add_historical_round(1)
+        one_round_queries = self.capture_review_post_query_count()
+
+        for round_number in range(2, 6):
+            self.add_historical_round(round_number)
+
+        five_round_queries = self.capture_review_post_query_count()
+
+        self.assertLessEqual(
+            five_round_queries,
+            one_round_queries + 1,
+            msg=(
+                "Historical review-readiness queries should remain batched "
+                f"as rounds grow: one={one_round_queries}, "
+                f"five={five_round_queries}."
+            ),
+        )
