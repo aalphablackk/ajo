@@ -2541,6 +2541,19 @@ class HistoricalContributionServiceTests(GroupTestBase):
             contribution.amount,
             Decimal("5000.00"),
         )
+        self.assertEqual(
+            contribution.participant,
+            self.member_participant,
+        )
+        self.assertEqual(
+            contribution.ajo_round,
+            self.historical_round,
+        )
+        self.assertEqual(contribution.batch, self.batch)
+        self.assertEqual(
+            contribution.reference,
+            "BANK-TRANSFER-001",
+        )
 
     def test_future_contribution_date_is_rejected_by_service(self):
         data = self.contribution_data.copy()
@@ -2550,23 +2563,6 @@ class HistoricalContributionServiceTests(GroupTestBase):
             create_historical_contribution(**data)
 
         self.assertEqual(HistoricalContribution.objects.count(), 0)
-
-
-        self.assertEqual(
-            contribution.participant,
-            self.member_participant,
-        )
-
-        self.assertEqual(
-            contribution.ajo_round,
-            self.historical_round,
-        )
-
-        self.assertEqual(contribution.batch, self.batch)
-        self.assertEqual(
-            contribution.reference,
-            "BANK-TRANSFER-001",
-        )
 
     def test_multiple_partial_contributions_are_allowed(self):
         first_payment = create_historical_contribution(
