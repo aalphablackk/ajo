@@ -1099,7 +1099,8 @@ def cycle_overview(request, group_id):
     # Ordinary members can only see cycles they participate in.
     if membership.role != GroupMembership.Role.OWNER:
         cycles = cycles.filter(
-            participants__membership=membership
+            participants__membership=membership,
+            participants__status=CycleParticipant.Status.ACTIVE,
         )
 
     cycles = (
