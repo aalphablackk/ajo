@@ -106,3 +106,8 @@ Verification is pending local execution. Do not mark the lifecycle gate complete
 ### Focused-test harness correction — 2026-12-05
 
 The first local run of `PriorRoundContributionEligibilityTests` reported 6 errors because the new test class used `self.submit()` without defining that helper after being based directly on `GroupTestBase`. This was a test-harness error; the existing 82 contribution/round-advancement tests passed in the separate run (user-reported). Added the missing helper in `groups/tests.py` (commit `ef3b6c241ab18294f01e61594415cae01a10409e`). The nine focused tests must be rerun before treating the policy implementation as verified. No claim of full-suite verification is made.
+
+
+### Contribution arrears verification result — 2026-12-05
+
+The user-reported local verification is complete: `groups.tests.PriorRoundContributionEligibilityTests` passed 9/9; `ContributionServiceTests` plus `RoundAdvancementServiceTests` passed 82/82; full serial Django suite passed 646/646 (73.219s test execution). Python compilation, Django system check, migration check, `git diff --check`, and clean/synced branch status also passed. The earlier pending-verification note above is superseded for this arrears policy slice. This does not close the overall lifecycle audit: end-to-end multi-round acceptance, actual MySQL concurrency, browser walkthroughs, and staging/production operational evidence are still required.
