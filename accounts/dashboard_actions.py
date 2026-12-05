@@ -13,6 +13,7 @@ from django.urls import reverse
 
 from groups.models import (
     AjoCycle,
+    AjoGroup,
     AjoRound,
     ContributionSubmission,
     CycleParticipant,
@@ -308,16 +309,12 @@ def get_dashboard_actions(user):
         .filter(
             cycle__group__owner=user,
             cycle__status=AjoCycle.Status.ACTIVE,
-            cycle__frequency__in=[
-                AjoCycle.Frequency.WEEKLY,
-                AjoCycle.Frequency.BIWEEKLY,
-                AjoCycle.Frequency.MONTHLY,
-            ],
             status__in=[AjoRound.Status.UPCOMING, AjoRound.Status.ACTIVE],
             record_source=AjoRound.RecordSource.PLATFORM,
             contributions_open=True,
             scheduled_date__lte=today - timedelta(days=3),
         )
+        .exclude(cycle__frequency=AjoGroup.Frequency.DAILY)
     )
 
     overdue_cycle_ids = {ajo_round.cycle_id for ajo_round in overdue_rounds}
