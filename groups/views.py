@@ -2898,11 +2898,7 @@ def manage_historical_import(request, group_id, cycle_id):
         )
         historical_round_ids = [item.id for item in historical_rounds]
 
-        payouts = list(
-            batch.payouts.filter(
-                ajo_round_id__in=historical_round_ids
-            )
-        )
+        payouts = list(batch.payouts.all())
         payouts_by_round = {
             payout.ajo_round_id: payout
             for payout in payouts
