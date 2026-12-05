@@ -258,3 +258,32 @@ Regression coverage added:
 - Direct service calls reject future historical payout and contribution dates and persist no records.
 
 Verification status: implementation and tests are committed, but local execution is pending. The previous source finding that creation services accepted future dates is superseded by the new service-level guards; keep the item unverified until the focused tests and full suite pass. Preserve historical import permissions, partial contributions, payout uniqueness, transaction boundaries, duplicate prevention and review/dispute event history.
+
+
+## End-to-end operational assurance — mandatory P0 release gate
+
+The desired acceptance outcome is a complete, reliable AjoCircle lifecycle from group creation to successful completion of the final cycle round. Do not infer this from isolated unit tests or from the current 636-test suite alone.
+
+### Lifecycle path to prove
+1. **Account and group:** registration, email verification, login, profile; group creation; owner permissions; invitations/join requests; member approval and participant eligibility.
+2. **Cycle setup:** contribution amount and frequency, schedule/deadlines, participant list, payout order, rotation generation and confirmation, cycle activation.
+3. **Round generation:** all rounds exist exactly once, in the right order, with correct recipient, scheduled date and state. Active/upcoming/completed transitions must be consistent.
+4. **Contribution operations:** each eligible member can submit the correct amount and evidence; partial contributions are handled as designed; owner review, rejection reasons and re-submission work; verified totals and outstanding balances remain correct.
+5. **Payout operations:** owner records the correct payout and evidence; only the intended recipient can confirm or dispute; owner resolves disputes; all events and evidence access are permission-scoped and auditable.
+6. **Progression:** the next round becomes actionable only after its actual business preconditions are met. Concurrent/retried requests cannot duplicate payouts, skip rounds, advance early or corrupt balances.
+7. **Cycle completion:** the last round settles, the cycle reaches a stable completed terminal state, no phantom next round is created, and all roles see consistent history/reports.
+8. **Existing groups:** start tracking from now and basic migration both work without requiring detailed historical import. The detailed history workflow remains optional.
+9. **Operational support:** task-centre actions remain visible until the underlying task is resolved, reminders and email/in-app notifications behave as expected, private media is protected, and failures are diagnosable/recoverable.
+
+### Required evidence before calling the platform fully operational
+- A requirements-to-test acceptance matrix covering every state transition and role, including negative/unauthorized paths.
+- Full integration tests that create a group, add/approve members, configure/activate a cycle, complete at least two rounds, exercise rejected/re-submitted contribution evidence, payout confirmation and dispute resolution, and complete the final round.
+- Explicit assertions for round count/order/recipient/date/status, contribution totals/outstanding amounts, payout uniqueness, cycle status, event/audit records and notification creation.
+- Tests proving a cycle cannot advance or complete while required contributions/payout confirmations/disputes remain unresolved, and that it completes exactly once when all conditions are satisfied.
+- Transaction and concurrency tests against MySQL, not SQLite alone, for critical mutations and simultaneous requests.
+- Browser walkthroughs using separate owner, member and recipient accounts at mobile, tablet and desktop widths; keyboard/accessibility checks included.
+- Staging verification of SMTP/email, scheduled reminder runner, persistent private media, backups/restore, logs/monitoring and production settings.
+- A documented list of any manual steps and known limitations. A workflow requiring direct database repair is not accepted as operational.
+
+### Release rule
+A passing Django test suite is necessary but not sufficient. Do not describe AjoCircle as 100% operational, complete or release-ready until every required lifecycle gate above has passed with evidence. Any missing transition, wrong round recipient/order, duplicate/early advancement, stuck cycle, inaccessible evidence, incorrect final state or unverified critical integration is a release blocker. The user-reported 636/636 suite is recorded as regression evidence only; it is not represented as end-to-end or production proof.
