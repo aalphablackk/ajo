@@ -37,13 +37,17 @@ Reporting performance optimization in `groups/reports.py`:
 - User-reported `git diff --check` — clean and working tree clean at that checkpoint.
 - Actual before/after query counts were not emitted; do not claim a numerical reduction.
 
-### Dashboard batching implemented; verification pending
+### Dashboard batching verified by user-reported local results
 Dashboard action aggregation in `accounts/dashboard_actions.py`:
 - Overdue platform rounds are loaded in one query; approved active participants across those cycles are loaded in one query; pending/verified submission totals are grouped by round and participant in one aggregate query.
 - Daily cycles remain excluded and the three-day overdue cutoff is retained.
 - Active owner cycles are loaded once; active/upcoming platform rounds for those cycles are loaded once with participant/user relations.
 - Added regression tests for overdue threshold, daily exclusion, participant eligibility, future next-round gate and query-count stability as active cycles increase from one to five.
-- These changes are committed on the authorized feature branch. Local execution and measured query totals are still pending; do not mark accepted until focused and full-suite tests pass.
+- User ran `python manage.py test accounts.test_dashboard_actions`: 18 passed in 4.051s.
+- User ran `python manage.py test`: 632 passed in 192.721s.
+- `python manage.py check`: clean; `python manage.py makemigrations --check --dry-run`: no changes; `git diff --check`: clean.
+- User confirmed the working tree is clean and branch is synchronized with origin.
+- Query-growth assertion passed, but exact SQL query totals were not printed. This is user-reported local test evidence, not CI, browser, load or production verification.
 
 ### Other outstanding audit areas
 - Historical import management view: repeated payout checks and nested contribution lookups.
@@ -85,9 +89,9 @@ Never mark code complete solely because it was written. Distinguish source-revie
 8. Push only to `origin feature/functional-audit-ui-ux-polish`. Do not merge.
 
 ## Exact next actions
-1. Pull the latest feature branch with fast-forward-only.
-2. Run `python manage.py test accounts.test_dashboard_actions`; fix any failures without weakening assertions.
-3. If focused tests pass, run `python manage.py test`, `python manage.py check`, `python manage.py makemigrations --check --dry-run` and `git diff --check`.
-4. Record actual baseline/expanded query counts from the regression test and update the verification status.
-5. Audit historical import query patterns, then payout funding summary batching.
+1. Audit the historical import management view and supporting forms, services, models and tests.
+2. Trace per-round payout and nested contribution lookups; add query-growth coverage before batching.
+3. Align historical date/amount validation across form, view and service boundaries, preserving permissions, transactions, duplicate prevention and immutable review events.
+4. Run focused historical-import tests, then the full suite and Django/migration/diff checks.
+5. Audit group workspace payout funding-summary queries and batch them where justified.
 6. Continue authorization, financial invariants, notification reliability, UI/accessibility and production readiness checks.
