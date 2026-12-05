@@ -1824,14 +1824,16 @@ def _get_prior_round_outstanding_obligation(*, cycle, participant, target_round)
         item.id for item in prior_rounds
         if item.record_source == AjoRound.RecordSource.HISTORICAL
     ]
-    detailed_import_is_reviewed = HistoricalImportBatch.objects.filter(
-        cycle=cycle,
-        migration_mode=HistoricalImportBatch.MigrationMode.DETAILED,
-        status__in=[
-            HistoricalImportBatch.Status.READY,
-            HistoricalImportBatch.Status.COMPLETED,
-        ],
-    ).exists()
+    detailed_import_is_reviewed = bool(historical_round_ids) and (
+        HistoricalImportBatch.objects.filter(
+            cycle=cycle,
+            migration_mode=HistoricalImportBatch.MigrationMode.DETAILED,
+            status__in=[
+                HistoricalImportBatch.Status.READY,
+                HistoricalImportBatch.Status.COMPLETED,
+            ],
+        ).exists()
+    )
     historical_totals = {}
     if historical_round_ids and detailed_import_is_reviewed:
         historical_totals = {
