@@ -1800,7 +1800,6 @@ def _get_prior_round_outstanding_obligation(*, cycle, participant, target_round)
     if not prior_rounds:
         return None
 
-    prior_round_ids = [item.id for item in prior_rounds]
     platform_round_ids = [
         item.id for item in prior_rounds
         if item.record_source == AjoRound.RecordSource.PLATFORM
