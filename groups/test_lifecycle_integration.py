@@ -460,6 +460,7 @@ class MultiRoundLifecycleIntegrationTests(GroupTestBase):
         self.assertEqual(
             GroupNotification.objects.filter(
                 group=self.group,
+                recipient=self.member,
                 notification_type=GroupNotification.NotificationType.ROUND_ACTIVATED,
             ).count(),
             2,
