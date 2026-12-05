@@ -124,3 +124,21 @@ Changes on the authorized feature branch:
 **Verification pending:** run the focused contribution/payout/round tests and the full suite. Compare the new full-suite duration against the 532.773s baseline. The exact speedup is not yet known. If tests expose shared-state leakage or on-commit differences, revert or refine the fixture move rather than weakening assertions.
 
 For diagnosis, also capture Django's `--timing` output and compare an optional `--parallel 4` run only after serial tests pass. Parallel mode is a measurement/CI option, not a default requirement; verify the configured test database supports cloned test databases before adopting it.
+## Test-suite runtime optimization — local verification closure (2026-12-05)
+
+User-reported local results after pulling the shared-fixture optimization:
+- Focused command covering group, membership, contribution, payout and round-progression classes: 276 tests passed in 64.943s.
+- Full suite: 637 tests passed in 222.105s (3m 42.105s), compared with the immediately preceding 637-test baseline of 532.773s (8m 52.773s). This is a measured 58.3% reduction in full-suite wall time on the user's machine.
+- python manage.py check: no issues.
+- python manage.py makemigrations --check --dry-run: no changes detected.
+- git diff --check: clean.
+- git status: clean working tree; branch synchronized with origin.
+- No tests were removed, skipped or weakened. No production runtime code changed in this optimization.
+
+Parallel benchmark attempt python manage.py test --parallel 4 --timing failed during MySQL test-database cloning, before tests ran, with Windows FileNotFoundError: [WinError 2] while Django attempted to launch the MySQL database clone executable. This is an environment/tooling failure, not a test failure. Keep serial execution as the verified path; do not enable parallel mode until the required MySQL client executable is available on PATH and cloning is verified.
+
+A dedicated optional serial profiling runner has been added at config/test_runner.py (commit 09ea28210c4c20a05ebbd12fbff786c1b8666b36). It reports the 20 slowest test classes and 30 slowest individual test methods. Profiling execution is pending; the next command is:
+
+    python manage.py test --testrunner=config.test_runner.ProfilingDiscoverRunner
+
+The 222.105s result is the current verified full-suite baseline. Per-class hotspots have not yet been measured; do not optimize further based on guesses.
