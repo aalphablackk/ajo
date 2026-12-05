@@ -114,3 +114,12 @@ The implementation and regression tests are committed and pushed. The tests have
 - The focused auth test and full suite exposed a test-only failure: Django's `assertRedirects` followed a placeholder invitation URL and expected HTTP 200, although the test's purpose is to verify the login redirect target.
 - Updated the test to use `fetch_redirect_response=False`, retaining assertions for the redirect response and exact destination without requiring a real invitation record.
 - Local verification pending after pulling this commit; this is not evidence that the tests pass.
+
+## Full source-audit pass — 2026-12-05
+
+- Confirmed latest previously tested baseline on the user's local checkout: 42 API tests and 621 full-suite tests passed; Django system check and migration drift check passed; git diff --check was clean. These results predate the new withdrawn-cycle visibility fix below.
+- Reviewed current branch settings/root URLs, group/account/API route inventories, group and account view paths, API serializers/permissions, major model constraints, contribution/payout services, historical import services, reminder scheduling, email notification handling, dashboard actions and selected templates.
+- Found and fixed a member-visibility inconsistency in cycle_overview: ordinary members must have an active cycle participation, not merely an approved group membership. Added a regression test for a withdrawn participant.
+- Added source-review findings to FUNCTIONAL_UX_SECURITY_AUDIT.md: historical date validation inconsistency, dashboard/historical-import/workspace query hotspots, synchronous best-effort email delivery, production media storage requirements and missing repository CI workflow.
+- The new code and regression test have not yet been run locally. Do not treat this work as accepted until focused and full-suite checks pass.
+- Audit remains in progress. Remaining source areas include a complete route-by-route authorization matrix, all model/service invariants and constraints, the remaining templates/static JavaScript and accessibility/responsive checks, query-count measurements, deployment/security configuration, dependency review and end-to-end browser/staging verification.
