@@ -7604,3 +7604,163 @@ class HistoricalImportViewQueryGrowthTests(GroupTestBase):
                 f"five={five_round_queries}."
             ),
         )
+
+
+class PriorRoundContributionEligibilityTests(ContributionServiceTests):
+    """A member must settle earlier rounds before paying into a later round."""
+
+    def create_current_round(self, round_number=2):
+        self.ajo_round.status = AjoRound.Status.COMPLETED
+        self.ajo_round.contributions_open = True
+        self.ajo_round.save(update_fields=["status", "contributions_open"])
+        return AjoRound.objects.create(
+            cycle=self.cycle,
+            round_number=round_number,
+            participant=self.owner_participant,
+            status=AjoRound.Status.ACTIVE,
+            contributions_open=True,
+        )
+
+    def submit_to_round(self, ajo_round, reference, amount="10000.00",
+                        participant=None, actor=None):
+        participant = participant or self.member_participant
+        actor = actor or self.member
+        return submit_contribution(
+            round_id=ajo_round.id,
+            participant_id=participant.id,
+            actor=actor,
+            amount=Decimal(amount),
+            payment_reference=reference,
+        )
+
+    def test_pending_prior_payment_does_not_clear_obligation(self):
+        current_round = self.create_current_round()
+        self.submit(
+            amount="10000.00",
+            reference="PRIOR-PENDING-001",
+        )
+
+        with self.assertRaisesMessage(
+            ValidationError,
+            "Only owner-verified payments count as settled.",
+        ):
+            self.submit_to_round(
+                current_round,
+                "CURRENT-BLOCKED-PENDING-001",
+            )
+
+    def test_rejected_prior_payment_does_not_clear_obligation(self):
+        current_round = self.create_current_round()
+        submission = self.submit(
+            amount="10000.00",
+            reference="PRIOR-REJECTED-001",
+        )
+        reject_contribution_submission(
+            submission_id=submission.id,
+            actor=self.owner,
+            reason="Evidence does not match the transfer.",
+        )
+
+        with self.assertRaisesMessage(
+            ValidationError,
+            "Only owner-verified payments count as settled.",
+        ):
+            self.submit_to_round(
+                current_round,
+                "CURRENT-BLOCKED-REJECTED-001",
+            )
+
+    def test_verified_prior_payment_clears_obligation_for_next_round(self):
+        current_round = self.create_current_round()
+        submission = self.submit(
+            amount="10000.00",
+            reference="PRIOR-VERIFIED-001",
+        )
+        verify_contribution_submission(
+            submission_id=submission.id,
+            actor=self.owner,
+        )
+
+        current_submission = self.submit_to_round(
+            current_round,
+            "CURRENT-AFTER-VERIFICATION-001",
+        )
+        self.assertEqual(
+            current_submission.status,
+            ContributionSubmission.Status.PENDING,
+        )
+
+    def test_multiple_verified_partial_payments_clear_prior_obligation(self):
+        current_round = self.create_current_round()
+        first = self.submit(
+            amount="4000.00",
+            reference="PRIOR-PARTIAL-001",
+        )
+        verify_contribution_submission(
+            submission_id=first.id,
+            actor=self.owner,
+        )
+        second = self.submit(
+            amount="6000.00",
+            reference="PRIOR-PARTIAL-002",
+        )
+        verify_contribution_submission(
+            submission_id=second.id,
+            actor=self.owner,
+        )
+
+        current_submission = self.submit_to_round(
+            current_round,
+            "CURRENT-AFTER-PARTIALS-001",
+        )
+        self.assertEqual(
+            current_submission.status,
+            ContributionSubmission.Status.PENDING,
+        )
+
+    def test_one_members_prior_debt_does_not_block_another_member(self):
+        current_round = self.create_current_round()
+        self.submit(
+            amount="10000.00",
+            reference="MEMBER-PRIOR-DEBT-001",
+        )
+
+        owner_submission = self.submit_to_round(
+            current_round,
+            "OWNER-CURRENT-NO-DEBT-001",
+            participant=self.owner_participant,
+            actor=self.owner,
+        )
+        self.assertEqual(
+            owner_submission.status,
+            ContributionSubmission.Status.PENDING,
+        )
+
+    def test_debt_in_any_earlier_round_blocks_later_round_submission(self):
+        current_round = self.create_current_round()
+        first_round_payment = self.submit(
+            amount="10000.00",
+            reference="EARLIER-ROUND-PAID-001",
+        )
+        verify_contribution_submission(
+            submission_id=first_round_payment.id,
+            actor=self.owner,
+        )
+        second_prior_round = AjoRound.objects.create(
+            cycle=self.cycle,
+            round_number=2,
+            participant=self.owner_participant,
+            status=AjoRound.Status.COMPLETED,
+            contributions_open=True,
+        )
+        current_round.round_number = 3
+        current_round.save(update_fields=["round_number"])
+
+        with self.assertRaisesMessage(
+            ValidationError,
+            "Round 2",
+        ):
+            self.submit_to_round(
+                current_round,
+                "CURRENT-BLOCKED-SECOND-PRIOR-001",
+            )
