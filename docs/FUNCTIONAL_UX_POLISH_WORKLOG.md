@@ -361,3 +361,16 @@ A passing unit/full Django suite alone is not proof of 100% operational readines
 - Standard checks reported clean: `python manage.py check`; `python manage.py makemigrations --check --dry-run` (no changes); `git diff --check`; clean working tree on `feature/functional-audit-ui-ux-polish`.
 - Updated profile leaders: `PayoutFundingServiceTests` 21.23s/56 tests; `RoundProgressionNotificationTests` 12.51s/40; `RoundProgressionEndpointTests` 12.13s/40; `RoundAdvancementServiceTests` 11.01s/44; `PayoutReviewServiceTests` 10.46s/48. Slowest individual method was `NotificationCentreTests.test_notification_list_shows_only_current_users_notifications` at 1.26s. No single remaining test method dominates the suite; avoid speculative fixture or production-code changes without a measured cause.
 - The shared API and dashboard fixture optimization is now locally verified. No tests were removed, skipped, or weakened, and no production code was changed for this optimization.
+
+
+## End-to-end lifecycle source audit — 2026-12-05
+
+Reviewed the current feature-branch source for account/group entry points, membership transitions, cycle creation and participant configuration, rotation confirmation, activation, contribution submission/review, payout recording/recipient review/dispute resolution, round advancement, existing-Ajo onboarding, notification email and scheduled reminders.
+
+The main lifecycle building blocks exist and have dedicated service/view/API test coverage. Coverage is currently distributed across test classes (including `GroupCreationParticipationTests`, `MembershipManagementTests`, `RotationManagementTests`, `NewCycleActivationTests`, `ContributionServiceTests`, `PayoutFundingServiceTests`, `PayoutReviewServiceTests`, `RoundAdvancementServiceTests`, `PayoutEndpointTests`, `ExistingAjoStartTrackingTests` and `BasicExistingAjoMigrationTests`). The inspected test index does not show one connected multi-round integration test spanning the complete lifecycle and final reports. This is an acceptance evidence gap; it does not establish that the application workflow is broken.
+
+Important product rule flagged for sign-off: `advance_round` explicitly permits advancing an underfunded round and allows outstanding contribution collection to remain open. The final scheduled round marks the cycle `COMPLETED` even if its payout remains unsettled. Existing tests assert these behaviours. The product must define whether “completed” means rotation completed or financially settled. No code change was made because changing this rule would alter financial workflow semantics.
+
+Operational follow-ups: notification email runs after commit and logs delivery exceptions, but no durable retry/outbox was identified in the inspected path; the reminder command documents a daily 8:00 PM Africa/Lagos schedule, but deployment scheduling is not proven by repository source. Real MySQL concurrency, browser role journeys, staging email/scheduler and private evidence checks remain outstanding.
+
+Detailed source mapping, existing test classes, policy decision and acceptance gates are recorded in `docs/END_TO_END_LIFECYCLE_AUDIT.md`. Next work: build the connected multi-round lifecycle integration test without weakening existing tests or changing financial semantics before policy sign-off.
