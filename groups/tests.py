@@ -7771,6 +7771,73 @@ class PriorRoundContributionEligibilityTests(GroupTestBase):
             ContributionSubmission.Status.PENDING,
         )
 
+    def create_reviewed_historical_import(self, mode, status):
+        batch = HistoricalImportBatch.objects.create(
+            cycle=self.cycle,
+            created_by=self.owner,
+            total_completed_rounds=1,
+            migration_mode=mode,
+            status=status,
+        )
+        self.ajo_round.record_source = AjoRound.RecordSource.HISTORICAL
+        self.ajo_round.save(update_fields=["record_source"])
+        return batch
+
+    def test_reviewed_detailed_historical_contribution_counts_as_settled(self):
+        batch = self.create_reviewed_historical_import(
+            HistoricalImportBatch.MigrationMode.DETAILED,
+            HistoricalImportBatch.Status.READY,
+        )
+        HistoricalContribution.objects.create(
+            batch=batch,
+            ajo_round=self.ajo_round,
+            participant=self.member_participant,
+            amount=Decimal("10000.00"),
+            contribution_date=timezone.localdate(),
+        )
+        current_round = self.create_current_round()
+
+        submission = self.submit_to_round(
+            current_round,
+            "CURRENT-AFTER-HISTORICAL-SETTLEMENT-001",
+        )
+        self.assertEqual(
+            submission.status,
+            ContributionSubmission.Status.PENDING,
+        )
+
+    def test_unpaid_reviewed_detailed_historical_round_blocks_next_round(self):
+        self.create_reviewed_historical_import(
+            HistoricalImportBatch.MigrationMode.DETAILED,
+            HistoricalImportBatch.Status.READY,
+        )
+        current_round = self.create_current_round()
+
+        with self.assertRaisesMessage(
+            ValidationError,
+            "Round 1",
+        ):
+            self.submit_to_round(
+                current_round,
+                "CURRENT-BLOCKED-HISTORICAL-001",
+            )
+
+    def test_basic_historical_migration_does_not_invent_contribution_debt(self):
+        self.create_reviewed_historical_import(
+            HistoricalImportBatch.MigrationMode.BASIC,
+            HistoricalImportBatch.Status.READY,
+        )
+        current_round = self.create_current_round()
+
+        submission = self.submit_to_round(
+            current_round,
+            "CURRENT-AFTER-BASIC-MIGRATION-001",
+        )
+        self.assertEqual(
+            submission.status,
+            ContributionSubmission.Status.PENDING,
+        )
+
     def test_debt_in_any_earlier_round_blocks_later_round_submission(self):
         current_round = self.create_current_round()
         first_round_payment = self.submit(
