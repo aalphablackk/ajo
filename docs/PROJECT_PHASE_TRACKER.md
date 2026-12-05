@@ -8,14 +8,14 @@ Authorized branch: `feature/functional-audit-ui-ux-polish`
 | Initial functional/security audit baseline | In progress | Baseline source audit exists; complete route/object permission matrix and remaining source review. |
 | Reporting performance optimization | Verified (user-reported) | Batched implementation and query-growth test present; user reports 628/628 full suite and 38/38 focused tests passed. Exact query counts not separately recorded. |
 | Dashboard action performance | Verified (user-reported) | 18/18 focused dashboard tests and 632/632 full-suite tests passed locally; Django check, migration drift check and diff check clean; working tree clean and branch synchronized. Query-growth assertion passed, but exact SQL query totals were not printed. |
-| Historical import performance and validation | Implemented; verification pending | Historical workspace payout/contribution lookups and review-readiness checks are batched; participant select choices are reused. Record services now reject future dates consistently with forms/correction services. Added GET/POST query-growth and future-date regression tests. Run focused tests and full suite locally. |
+| Historical import performance and validation | Verified (user-reported) | 20/20 focused historical tests and 636/636 full-suite tests passed locally; Django system check, migration drift check and diff check clean; working tree clean and branch synchronized. Query-growth tests passed, but exact SQL counts were not printed. |
 | Group workspace and payout funding performance | Not started | Inspect per-round funding summary calls; batch where justified and add query-growth tests. |
 | Notification and email reliability | In progress | Reminder behaviour exists; synchronous best-effort email path needs failure visibility, retry/outbox assessment and deployment scheduler verification. |
 | Financial invariants and concurrency | Not started | Verify contribution, payout, round progression, membership and cycle mutations; transaction/locking tests against production DB. |
 | Security and authorization | In progress | Cycle visibility fixes and evidence access controls exist; full route/role/object-scope matrix, upload validation and deployment settings remain. |
 | UI/UX consistency and responsive behaviour | In progress | Guided landing page exists; remaining templates, mobile layouts and authenticated/anonymous browser checks pending. |
 | Accessibility | Not started | Keyboard/focus, labels, contrast, reduced motion and screen-reader review. |
-| End-to-end workflow verification | Not started | Registration through completed cycle; optional existing-Ajo onboarding; disputes/re-submissions and round progression. |
+| End-to-end lifecycle verification | Not started — release-critical | Prove the complete owner/member lifecycle from account registration and group creation through setup, invitations/approval, cycle activation, every contribution round, contribution review/re-submission, payout evidence/recipient confirmation or dispute resolution, automatic/authorized progression, final-round closure and completed-cycle reporting. Cover existing-Ajo start-tracking and basic migration paths. Require browser walkthroughs, full lifecycle integration tests, MySQL transaction/concurrency tests and staging checks. No release/100% operational claim until all gates pass. |
 | Production readiness | Not started | Persistent private media, backup/restore, static assets, SMTP, scheduler, monitoring, CI and staging validation. |
 | Final acceptance and release review | Not started | All acceptance gates, tests, documentation and staging/browser checks must pass. |
 
@@ -31,13 +31,15 @@ The following were reported by the user as executed locally at the 2026-12-05 ch
 These results apply to the user's reported checkout at that time. Re-run relevant checks after subsequent code changes. Remote documentation-only commits have not been locally tested in this session.
 
 ## Immediate next milestone
-Historical import batching — local verification:
-1. Pull the latest feature branch with fast-forward-only.
-2. Run `python manage.py test groups.tests.HistoricalContributionServiceTests groups.tests.HistoricalPayoutServiceTests groups.tests.HistoricalImportViewQueryGrowthTests`.
-3. If focused tests pass, run `python manage.py test`.
-4. Run `python manage.py check`, `python manage.py makemigrations --check --dry-run` and `git diff --check`.
-5. If query-growth tests fail, inspect captured SQL and response rendering before changing thresholds. Do not weaken the assertions without a documented reason.
-6. Record the actual one-round/five-round query counts from the failure or a temporary diagnostic if available, then update this tracker, audit and worklog.
+Group workspace payout funding performance and end-to-end lifecycle assurance:
+1. Audit and batch the group workspace payout funding-summary queries; add query-growth regression tests and preserve all financial calculations.
+2. Build a traceable lifecycle acceptance matrix from account registration through group creation, membership, cycle setup/activation, each round, contribution submission/review/re-submission, payout recording/confirmation/dispute, round advancement and final cycle completion.
+3. For every transition, identify the authoritative service/view, required actor/role, preconditions, state changes, notifications, audit records, idempotency behaviour, failure/retry behaviour and tests.
+4. Add end-to-end integration tests that execute the full lifecycle, including multiple rounds and the final-round terminal state. Cover partial contributions, rejected/re-submitted evidence, payout confirmation and disputes, and ensure a cycle cannot advance or complete prematurely.
+5. Add alternate-path coverage for existing Ajo start-tracking and basic migration; detailed history import remains optional.
+6. Verify the journey in real browsers at mobile/tablet/desktop widths and with owner/member/recipient accounts. Verify email and scheduled reminders in staging.
+7. Run transaction/concurrency tests against MySQL (not SQLite alone), especially for duplicate submissions, payout recording/confirmation and round advancement.
+8. Re-run focused tests, the full suite, Django checks, migration drift and diff checks. Keep a gap list; do not describe the product as 100% operational until every release-critical acceptance gate has evidence.
 
 
 ## Dashboard action performance verification — 2026-12-05
@@ -61,3 +63,33 @@ User-reported local verification on the authorized feature branch:
 - `groups/services.py` now rejects future historical payout and contribution dates at the service boundary, matching the existing form and correction-service rules.
 - Added tests for future-date service rejection and query-count stability when the historical workspace/review gate grows from one to five rounds.
 - All implementation and test commits are on `feature/functional-audit-ui-ux-polish`. Local execution is pending; do not mark verified until the user runs the focused tests and full suite.
+
+
+## Historical import performance and validation verification — 2026-12-05
+
+User-reported local results on `feature/functional-audit-ui-ux-polish`:
+- `python manage.py test groups.tests.HistoricalContributionServiceTests groups.tests.HistoricalPayoutServiceTests groups.tests.HistoricalImportViewQueryGrowthTests` — 20 tests passed in 3.956s.
+- `python manage.py test` — 636 tests passed in 369.172s.
+- `python manage.py check` — no issues.
+- `python manage.py makemigrations --check --dry-run` — no changes detected.
+- `git diff --check` — clean.
+- `git status` — clean working tree; branch up to date with origin.
+- Both historical query-growth tests passed. The supplied output does not print the actual one-round/five-round SQL counts; no exact query totals or reduction are claimed.
+- These are user-reported local results, not independent CI, browser, MySQL concurrency or production/staging verification.
+
+## End-to-end operational acceptance — mandatory release gate
+
+AjoCircle must be demonstrated as one connected workflow, not merely a collection of passing unit tests. Acceptance starts with a new user registering and creating a group and ends only when the last scheduled round is correctly settled and the cycle is visibly and persistently marked complete. It must prove the full lifecycle for owner, member and payout recipient, including:
+
+1. Registration, email verification, login and profile readiness.
+2. Group creation, owner controls, invitations/join requests, approvals, removals/re-additions and correct participant eligibility.
+3. Cycle configuration: contribution amount/frequency, dates/deadlines, participant order, payout order, rules and activation/rotation confirmation.
+4. Correct creation and display of every scheduled round, with the correct recipient, due date and current state.
+5. Contributions from every eligible participant, including partial payments where supported, evidence submission, owner review, rejection with reason and re-submission, verification and outstanding-balance accuracy.
+6. Payout recording and evidence, recipient confirmation, dispute raising and resolution, with permissions and immutable history intact.
+7. Round advancement only when all required business conditions are met; no skipped, duplicated or prematurely advanced rounds; retries must not duplicate financial records or notifications.
+8. Final-round settlement, terminal cycle completion, no phantom next round, correct reports/history and a clear completed state for all roles.
+9. Existing-Ajo paths: start tracking without detailed history and optional basic migration; detailed historical import remains optional.
+10. Operational reliability: in-app/email notifications, scheduled reminders, failure visibility, private evidence access, audit trail, responsive browser usability and recovery from failed/retried requests.
+
+Evidence must include full lifecycle integration tests, real MySQL transaction/concurrency checks, role-based browser walkthroughs, staging email/scheduler checks and a signed-off acceptance matrix. Passing the Django suite alone is necessary but not sufficient. If any required step is unimplemented, ambiguous, manually recoverable only by database edits, or lacks evidence, record it as a release blocker rather than claiming 100% operational readiness.
