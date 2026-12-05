@@ -217,3 +217,22 @@ The earlier status stating that implementation and regression tests were pending
 - Regression tests: present; **execution pending**.
 - Runtime query counts: **not yet measured**.
 - Acceptance: pending local focused tests and full-suite verification. Do not describe this optimization as test-passed until the user reports successful execution.
+
+
+## Dashboard action batching — local verification (2026-12-05)
+
+- User ran `python manage.py test accounts.test_dashboard_actions`: 18 tests passed in 4.051s.
+- User ran `python manage.py test`: 632 tests passed in 192.721s.
+- User ran `python manage.py check`: no issues.
+- User ran `python manage.py makemigrations --check --dry-run`: no changes detected.
+- User ran `git diff --check`: clean.
+- User confirmed the authorized feature branch is synchronized with origin and the working tree is clean.
+- The dashboard query-growth regression test passed as part of the focused and full suites. Exact baseline/expanded SQL query totals were not included in the supplied output; no numeric query reduction is claimed.
+- Verification evidence is user-reported local execution, not independent CI or production evidence.
+
+### Next audit target: historical import
+
+- Review the historical import management view and its related forms/services/models for repeated per-round payout lookups and nested contribution lookups.
+- Verify historical contribution/payout date and amount validation consistently at form, view and service boundaries, including future-date rejection where applicable.
+- Preserve import permissions, transaction boundaries, duplicate prevention, confirmation/dispute workflow and immutable review-event history.
+- Add regression tests for validation and query growth before applying a batching change.
