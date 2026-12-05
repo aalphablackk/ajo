@@ -319,3 +319,26 @@ A passing unit/full Django suite alone is not proof of 100% operational readines
 - Compare full-suite runtime against the 532.773s user-reported baseline. Do not claim a speedup until measured.
 - If the move changes callback behaviour, leaks mutable state, or fails tests, investigate and correct it.
 - Consider Django `--timing` for database-setup/runtime breakdown and benchmark `--parallel 4` separately; do not enable parallel execution by default until the MySQL test database supports cloning and the run is stable.
+## Test-suite runtime optimization — user verification and profiling instrumentation (2026-12-05)
+
+### User-executed verification
+- Focused group/contribution/payout/round-progression command: 276 tests passed in 64.943s.
+- Full suite: 637 tests passed in 222.105s, compared with the prior 637-test baseline of 532.773s. This is a 58.3% wall-time reduction on the user's local environment.
+- Django system check: clean.
+- Migration drift check: no changes detected.
+- git diff --check: clean.
+- git status: clean; authorized feature branch synchronized with origin.
+- All 637 tests remain enabled. No production code was changed by the shared-fixture optimization.
+
+### Parallel runner investigation
+- The optional python manage.py test --parallel 4 --timing attempt failed before executing tests, during Django's MySQL test database clone.
+- Windows raised FileNotFoundError: [WinError 2] from subprocess.Popen in Django's MySQL database creation backend. The missing executable must be identified from the local MySQL client installation/PATH before retrying.
+- Serial execution remains the only verified test-runner configuration. Parallel mode is not enabled or recommended as the default.
+
+### Per-test profiling utility
+- Added config/test_runner.py, an opt-in DiscoverRunner subclass that times each test method and prints the 20 slowest test classes plus the 30 slowest methods.
+- It does not change test discovery, assertions, database setup, fixture semantics or production settings.
+- Commit: 09ea28210c4c20a05ebbd12fbff786c1b8666b36 (test(perf): add serial test timing profiler).
+- Profiling has not yet been executed locally. Run:
+  python manage.py test --testrunner=config.test_runner.ProfilingDiscoverRunner
+- Use the measured output to select the next optimization target. The current verified full-suite baseline is 222.105s; do not infer slow classes from cumulative suite runtime alone.
