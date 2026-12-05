@@ -223,16 +223,29 @@ def build_group_report(*, group, membership):
             )
         )
 
+        round_submission_totals = {
+            row["ajo_round_id"]: row
+            for row in (
+                ContributionSubmission.objects
+                .filter(ajo_round__in=active_rounds)
+                .values("ajo_round_id")
+                .annotate(
+                    verified=Sum(
+                        "amount",
+                        filter=Q(status=ContributionSubmission.Status.VERIFIED),
+                    ),
+                    pending=Sum(
+                        "amount",
+                        filter=Q(status=ContributionSubmission.Status.PENDING),
+                    ),
+                )
+            )
+        }
+
         for active_round in active_rounds:
-            round_submissions = ContributionSubmission.objects.filter(
-                ajo_round=active_round,
-            )
-            verified = _total(
-                round_submissions.filter(status=ContributionSubmission.Status.VERIFIED)
-            )
-            pending = _total(
-                round_submissions.filter(status=ContributionSubmission.Status.PENDING)
-            )
+            round_totals = round_submission_totals.get(active_round.id, {})
+            verified = round_totals.get("verified") or ZERO
+            pending = round_totals.get("pending") or ZERO
             expected = (
                 active_round.cycle.contribution_amount
                 * active_round.active_participant_count
@@ -259,32 +272,56 @@ def build_group_report(*, group, membership):
             .select_related("user")
             .order_by("user__full_name")
         )
+        member_submission_totals = {
+            row["participant__membership_id"]: row
+            for row in (
+                submissions
+                .values("participant__membership_id")
+                .annotate(
+                    verified=Sum(
+                        "amount",
+                        filter=Q(status=ContributionSubmission.Status.VERIFIED),
+                    ),
+                    pending=Sum(
+                        "amount",
+                        filter=Q(status=ContributionSubmission.Status.PENDING),
+                    ),
+                    rejected=Sum(
+                        "amount",
+                        filter=Q(status=ContributionSubmission.Status.REJECTED),
+                    ),
+                )
+            )
+        }
+        member_history_totals = {
+            row["participant__membership_id"]: row["total"] or ZERO
+            for row in (
+                historical_contributions
+                .values("participant__membership_id")
+                .annotate(total=Sum("amount"))
+            )
+        }
+        active_member_data = _active_round_data(group=group)
+
         member_rows = []
         for member_membership in approved_members:
-            member_submissions = submissions.filter(
-                participant__membership=member_membership,
+            submission_totals = member_submission_totals.get(
+                member_membership.id,
+                {},
             )
-            member_history = historical_contributions.filter(
-                participant__membership=member_membership,
-            )
-            member_active_rows, member_outstanding = _member_active_rounds(
-                group=group,
-                membership=member_membership,
+            active_data = active_member_data.get(
+                member_membership.id,
+                {"rows": [], "outstanding": ZERO},
             )
             member_rows.append({
                 "membership": member_membership,
                 "verified": (
-                    _total(member_submissions.filter(status=ContributionSubmission.Status.VERIFIED))
-                    + _total(member_history)
-                ),
-                "pending": _total(
-                    member_submissions.filter(status=ContributionSubmission.Status.PENDING)
-                ),
-                "rejected": _total(
-                    member_submissions.filter(status=ContributionSubmission.Status.REJECTED)
-                ),
-                "outstanding": member_outstanding,
-                "active_rounds": member_active_rows,
+                    submission_totals.get("verified") or ZERO
+                ) + member_history_totals.get(member_membership.id, ZERO),
+                "pending": submission_totals.get("pending") or ZERO,
+                "rejected": submission_totals.get("rejected") or ZERO,
+                "outstanding": active_data["outstanding"],
+                "active_rounds": active_data["rows"],
             })
 
         cycles = (
@@ -312,10 +349,15 @@ def build_group_report(*, group, membership):
         payouts_reversed_count = payouts.filter(
             status=Payout.Status.REVERSED
         ).count()
+        payout_round_ids = set(
+            Payout.objects
+            .filter(ajo_round_id__in=[row["round"].id for row in open_round_rows])
+            .values_list("ajo_round_id", flat=True)
+        )
         payouts_not_recorded_count = sum(
             1 for row in open_round_rows
             if row["verified"] >= row["expected"]
-            and not Payout.objects.filter(ajo_round=row["round"]).exists()
+            and row["round"].id not in payout_round_ids
         )
     else:
         open_round_rows, outstanding_contribution_total = _member_active_rounds(
