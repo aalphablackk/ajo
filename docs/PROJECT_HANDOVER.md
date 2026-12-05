@@ -165,3 +165,10 @@ Current branch source has been mapped in `docs/END_TO_END_LIFECYCLE_AUDIT.md`. T
 Still requiring evidence: connected lifecycle integration tests and negative/retry paths; MySQL concurrency; browser walkthroughs for owner/member/recipient at responsive widths; staging SMTP and scheduled reminder execution; private evidence access and operational failure recovery. Notification email exceptions are logged after commit but durable retry/outbox was not identified in the inspected code path.
 
 Next implementation slice: create the multi-round lifecycle integration test harness on `feature/functional-audit-ui-ux-polish`, document results, run the focused and full serial MySQL test suite locally, and keep production readiness blocked until external verification is complete. Never switch to or push to `master`/`main` without explicit authorization.
+
+
+## Contribution arrears gate — 2026-12-05
+
+**Policy confirmed:** rounds may progress while individual members have arrears, but a member cannot submit to a later round until all earlier-round obligations in the same cycle are fully owner-verified. Pending/rejected submissions do not settle obligations; verified partial payments aggregate. This is enforced in `groups/services.py:submit_contribution`, with regression tests in `PriorRoundContributionEligibilityTests`.
+
+Detailed historical imports with reviewed records are included; basic migration is excluded because it contains no per-member contribution amounts. Focused and full local verification are pending. Keep this item in progress until test output is supplied.
