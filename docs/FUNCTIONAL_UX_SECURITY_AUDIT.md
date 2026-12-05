@@ -287,3 +287,10 @@ The desired acceptance outcome is a complete, reliable AjoCircle lifecycle from 
 
 ### Release rule
 A passing Django test suite is necessary but not sufficient. Do not describe AjoCircle as 100% operational, complete or release-ready until every required lifecycle gate above has passed with evidence. Any missing transition, wrong round recipient/order, duplicate/early advancement, stuck cycle, inaccessible evidence, incorrect final state or unverified critical integration is a release blocker. The user-reported 636/636 suite is recorded as regression evidence only; it is not represented as end-to-end or production proof.
+
+
+## Group workspace payout query hotspot — implementation pending verification
+
+The payout workspace source audit found per-round funding summary queries and an ordered related-manager query that bypassed the payout-attempt prefetch cache. The authorized feature branch now contains a batched funding-summary service, ordered payout-attempt/review-event prefetch, and a one-round-versus-five-round query-growth regression test. The existing single-round service API and financial definitions are retained: verified contributions alone fund payouts; pending submissions remain separately reported; outstanding is expected minus verified, floored at zero.
+
+Commits: `955af93`, `265cd0b`, `da11b5e`. Local execution is pending. Keep this item unverified until the focused test, full suite, Django check, migration drift check and diff check pass. This does not close the end-to-end operational assurance gate.
