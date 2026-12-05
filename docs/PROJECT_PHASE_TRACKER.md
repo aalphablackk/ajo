@@ -205,3 +205,11 @@ User pulled the corrected test file and reported successful verification:
 - `manage.py check`: clean; migration check: no changes; `git diff --check`: clean; working tree clean and branch synced.
 
 The contribution-arrears implementation/test gate is now locally verified. This supersedes the earlier pending-verification notes above. Broader lifecycle acceptance remains open: multi-round end-to-end coverage, real-MySQL concurrency evidence, browser role walkthroughs, and staging/production operational checks are not established by this test run.
+
+## Multi-round lifecycle integration harness — 2026-12-05
+
+- Added `groups/test_lifecycle_integration.py` with two connected integration tests covering the real activation, contribution, verification/rejection, payout, dispute/resolution, recipient confirmation and round-advancement services across three participants and three rounds.
+- The main scenario asserts verified funding and zero outstanding amounts per round, prior-round arrears eligibility, recipient-specific payout review, replacement payout history, notification/review records and final cycle completion with no phantom rounds.
+- Added `docs/MULTI_ROUND_LIFECYCLE_TEST_HARNESS.md` with scope, business rules and local commands.
+- **Verification pending:** run the focused module, full serial suite, Django system check, migration drift check and diff check. Expected full-suite count is 648 if both tests are discovered.
+- This does not close the overall release gate: actual MySQL concurrency, browser walkthroughs and staging/production operational evidence remain outstanding.
