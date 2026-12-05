@@ -2907,7 +2907,7 @@ def manage_historical_import(request, group_id, cycle_id):
             payout.ajo_round_id: payout
             for payout in payouts
         }
-        payout_count = batch.payouts.count()
+        payout_count = len(payouts)
 
         contributions_by_round = {}
         contributions = batch.contributions.filter(
