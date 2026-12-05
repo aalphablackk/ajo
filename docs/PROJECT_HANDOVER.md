@@ -50,7 +50,13 @@ Dashboard action aggregation in `accounts/dashboard_actions.py`:
 - Query-growth assertion passed, but exact SQL query totals were not printed. This is user-reported local test evidence, not CI, browser, load or production verification.
 
 ### Other outstanding audit areas
-- Historical import management view: repeated payout checks and nested contribution lookups.
+### Historical import batching implemented; verification pending
+- groups/views.py now batches historical payout and contribution loading for the workspace, reuses participant select choices across forms, and batches review-readiness checks.
+- groups/services.py now rejects future historical payout/contribution dates consistently with the forms and correction services.
+- Added GET and POST query-growth tests comparing one and five historical rounds, plus future-date service tests.
+- Local focused/full test execution is pending. Do not mark this slice verified until the user supplies results.
+
+### Other outstanding audit areas
 - Group workspace payout tab: funding summary calculated separately for each displayed round.
 - Notification email: synchronous best-effort send after commit; no durable retry/outbox or delivery state.
 - Production private media persistence, backups and serving strategy.
@@ -89,9 +95,9 @@ Never mark code complete solely because it was written. Distinguish source-revie
 8. Push only to `origin feature/functional-audit-ui-ux-polish`. Do not merge.
 
 ## Exact next actions
-1. Audit the historical import management view and supporting forms, services, models and tests.
-2. Trace per-round payout and nested contribution lookups; add query-growth coverage before batching.
-3. Align historical date/amount validation across form, view and service boundaries, preserving permissions, transactions, duplicate prevention and immutable review events.
-4. Run focused historical-import tests, then the full suite and Django/migration/diff checks.
-5. Audit group workspace payout funding-summary queries and batch them where justified.
+1. Pull the latest feature branch with fast-forward-only.
+2. Run `python manage.py test groups.tests.HistoricalContributionServiceTests groups.tests.HistoricalPayoutServiceTests groups.tests.HistoricalImportViewQueryGrowthTests`.
+3. If focused tests pass, run `python manage.py test`, `python manage.py check`, `python manage.py makemigrations --check --dry-run` and `git diff --check`.
+4. If query-growth tests fail, inspect SQL and form rendering before changing assertions; capture one-round/five-round counts.
+5. After verification, audit and batch the group workspace payout funding-summary path.
 6. Continue authorization, financial invariants, notification reliability, UI/accessibility and production readiness checks.
