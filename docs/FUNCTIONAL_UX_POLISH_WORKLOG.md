@@ -257,3 +257,24 @@ Inspect the historical import management view and supporting forms/services/mode
 - Implementation and tests are committed on feature/functional-audit-ui-ux-polish.
 - Focused and full local test execution is pending. Do not mark this slice verified until the user runs the commands in the phase tracker.
 - Next, verify the tests, inspect any captured SQL on failure, and then proceed to the group workspace payout funding-summary hotspot.
+
+
+## Historical import verification and expanded end-to-end acceptance target — 2026-12-05
+
+### User-reported local verification
+- Pulled `feature/functional-audit-ui-ux-polish` from `7702cb1` to `631f73d` with fast-forward-only.
+- `python manage.py test groups.tests.HistoricalContributionServiceTests groups.tests.HistoricalPayoutServiceTests groups.tests.HistoricalImportViewQueryGrowthTests` — 20 passed in 3.956s.
+- `python manage.py test` — 636 passed in 369.172s.
+- `python manage.py check` — no issues.
+- `python manage.py makemigrations --check --dry-run` — no changes detected.
+- `git diff --check` — clean.
+- `git status` — clean working tree; branch up to date with origin.
+- Historical workspace and review query-growth assertions passed. Exact query counts were not printed, so no numerical reduction is claimed.
+- These are user-reported local results. They do not substitute for browser walkthroughs, MySQL concurrency tests, staging email/scheduler checks or production verification.
+
+### New overarching acceptance requirement from the product owner
+The next phases must explicitly assure the entire workflow works from group creation through successful completion of every cycle round. This is now a release-critical workstream, not a late optional smoke test. We must trace and test registration, group creation, invitations/approvals, cycle setup and activation, correct round generation and recipients, contribution submission/partial payments/evidence/review/rejection/re-submission, payout recording/evidence, recipient confirmation/dispute/resolution, safe progression, final-round settlement and terminal cycle completion. Include optional existing-Ajo start-tracking/basic migration paths.
+
+For each transition, document actor/role, preconditions, authoritative service, state changes, balance/recipient invariants, notification/audit side effects, idempotency/retry behaviour and negative cases. Build full lifecycle integration tests across multiple rounds; test critical concurrency/transaction behaviour on MySQL; walk through owner/member/recipient accounts in browsers; verify email and scheduled reminders in staging. A cycle must never advance early, skip or duplicate a round, pay the wrong recipient, remain stuck after valid settlement, or finish without the required evidence/confirmations. The final round must reach a stable completed state with no phantom next round.
+
+A passing unit/full Django suite alone is not proof of 100% operational readiness. No 100% claim or release sign-off until the lifecycle acceptance matrix, integration tests, MySQL concurrency checks, role-based browser walkthroughs and staging operations checks are all evidenced. Document any remaining blocker explicitly.
