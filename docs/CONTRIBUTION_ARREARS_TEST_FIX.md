@@ -73,3 +73,20 @@ python manage.py test groups.tests.PriorRoundContributionEligibilityTests
 Only continue to the related and full test suites if compilation and all nine focused
 eligibility tests pass. The previous 133-test discovery run failed at import time and
 must not be treated as a valid test result.
+
+
+## Final verification — user-reported local run (2026-12-05)
+
+After pulling commit `550d339` on `feature/functional-audit-ui-ux-polish`, the user confirmed:
+- `python -m py_compile groups\\tests.py` — passed.
+- `PriorRoundContributionEligibilityTests` — 9/9 passed (2.051s).
+- `ContributionServiceTests` and `RoundAdvancementServiceTests` — 82/82 passed (15.608s).
+- Full Django suite via `python manage.py test --timing` — 646/646 passed (73.219s test execution; 80.119s total including database setup/teardown).
+- `python manage.py check` — no issues.
+- `python manage.py makemigrations --check --dry-run` — no changes detected.
+- `git diff --check` — clean.
+- `git status` — clean working tree; branch up to date with origin.
+
+The initial invocation before activating `venv` failed because Django was not installed in the system Python environment. The same focused test command passed after activating the project virtual environment; this is an environment activation issue, not a project failure.
+
+The contribution-arrears implementation and its regression tests are now verified by the user's local full-suite run. This closes the code/test verification item for this policy change. It does **not** close the broader end-to-end lifecycle acceptance gates, including real-MySQL concurrency, browser walkthroughs, staging notification/media operations, and production-readiness checks.
