@@ -27,24 +27,25 @@ User = get_user_model()
 
 
 class DashboardActionCentreTests(TestCase):
-    def setUp(self):
-        self.owner = User.objects.create_user(
+    @classmethod
+    def setUpTestData(cls):
+        cls.owner = User.objects.create_user(
             email="action-owner@example.com",
             full_name="Action Owner",
             password="StrongPassword!2026",
         )
-        self.member = User.objects.create_user(
+        cls.member = User.objects.create_user(
             email="action-member@example.com",
             full_name="Action Member",
             password="StrongPassword!2026",
         )
-        self.other_user = User.objects.create_user(
+        cls.other_user = User.objects.create_user(
             email="action-other@example.com",
             full_name="Other User",
             password="StrongPassword!2026",
         )
-        self.group = AjoGroup.objects.create(
-            owner=self.owner,
+        cls.group = AjoGroup.objects.create(
+            owner=cls.owner,
             name="Action Centre Ajo",
             contribution_amount="5000.00",
             frequency=AjoGroup.Frequency.MONTHLY,
@@ -52,35 +53,35 @@ class DashboardActionCentreTests(TestCase):
             payout_method=AjoGroup.PayoutMethod.MANUAL,
             status=AjoGroup.Status.OPEN,
         )
-        self.owner_membership = GroupMembership.objects.create(
-            group=self.group,
-            user=self.owner,
+        cls.owner_membership = GroupMembership.objects.create(
+            group=cls.group,
+            user=cls.owner,
             role=GroupMembership.Role.OWNER,
             status=GroupMembership.Status.APPROVED,
         )
-        self.member_membership = GroupMembership.objects.create(
-            group=self.group,
-            user=self.member,
+        cls.member_membership = GroupMembership.objects.create(
+            group=cls.group,
+            user=cls.member,
             role=GroupMembership.Role.MEMBER,
             status=GroupMembership.Status.APPROVED,
         )
-        self.cycle = AjoCycle.objects.create(
-            group=self.group,
+        cls.cycle = AjoCycle.objects.create(
+            group=cls.group,
             cycle_number=1,
             onboarding_type=AjoCycle.OnboardingType.NEW,
             contribution_amount="5000.00",
             frequency=AjoGroup.Frequency.MONTHLY,
             status=AjoCycle.Status.ACTIVE,
         )
-        self.participant = CycleParticipant.objects.create(
-            cycle=self.cycle,
-            membership=self.member_membership,
+        cls.participant = CycleParticipant.objects.create(
+            cycle=cls.cycle,
+            membership=cls.member_membership,
             status=CycleParticipant.Status.ACTIVE,
         )
-        self.ajo_round = AjoRound.objects.create(
-            cycle=self.cycle,
+        cls.ajo_round = AjoRound.objects.create(
+            cycle=cls.cycle,
             round_number=1,
-            participant=self.participant,
+            participant=cls.participant,
             record_source=AjoRound.RecordSource.PLATFORM,
             status=AjoRound.Status.ACTIVE,
         )
