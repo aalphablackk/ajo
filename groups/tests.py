@@ -2992,7 +2992,8 @@ class NewCycleActivationTests(GroupTestBase):
             "cycle_id": self.cycle.id,
             "actor": self.owner,
             "first_payout_date": self.first_payout_date,
-        }        data.update(overrides)
+        }
+        data.update(overrides)
         return activate_new_cycle(**data)
 
     def test_activates_cycle_and_creates_platform_rounds(self):
