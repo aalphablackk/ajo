@@ -8,6 +8,7 @@ complement (rather than replace) the narrower service and view test suites.
 from decimal import Decimal
 
 from django.core.exceptions import ValidationError
+from django.db.models import Sum
 from django.utils import timezone
 
 from .models import (
@@ -182,6 +183,10 @@ class MultiRoundLifecycleIntegrationTests(GroupTestBase):
             item.status == AjoRound.Status.UPCOMING
             for item in self.rounds[1:]
         ))
+        self.assertEqual(
+            [item.scheduled_date for item in self.rounds],
+            [timezone.localdate()] * 3,
+        )
 
         first_round = self.rounds[0]
 
@@ -433,6 +438,20 @@ class MultiRoundLifecycleIntegrationTests(GroupTestBase):
             )
             self.assertEqual(funding["verified_amount"], self.expected_pool)
             self.assertEqual(funding["outstanding_amount"], Decimal("0.00"))
+            for participant in (
+                self.owner_participant,
+                self.member_participant,
+                self.other_participant,
+            ):
+                verified_total = (
+                    ContributionSubmission.objects.filter(
+                        ajo_round=completed_round,
+                        participant=participant,
+                        status=ContributionSubmission.Status.VERIFIED,
+                    ).aggregate(total=Sum("amount"))["total"]
+                    or Decimal("0.00")
+                )
+                self.assertEqual(verified_total, self.contribution_amount)
             self.assertEqual(
                 Payout.objects.filter(
                     ajo_round=completed_round,
