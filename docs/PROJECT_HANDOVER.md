@@ -192,3 +192,23 @@ The first local run of `PriorRoundContributionEligibilityTests` reported 6 error
 ### Verification update — contribution arrears — 2026-12-05
 
 The user has now confirmed the corrected test module compiles and the full local serial Django suite passes: 646/646. Focused arrears tests pass 9/9; contribution service and round advancement tests pass 82/82. Django system check, migration check, whitespace diff check, and clean/synced branch status also pass. This supersedes the earlier pending-verification notes for this implementation. Continue on `feature/functional-audit-ui-ux-polish`; do not switch to `master`/`main`. The broader lifecycle, MySQL concurrency, browser, staging, and production-readiness gates remain open.
+
+## Current engineering handoff — multi-round lifecycle tests (2026-12-05)
+
+Authorized branch: `feature/functional-audit-ui-ux-polish`.
+
+Latest implementation adds `groups/test_lifecycle_integration.py` and `docs/MULTI_ROUND_LIFECYCLE_TEST_HARNESS.md`. The connected scenario covers a complete three-participant/three-round path, including rejected and partial contributions, owner verification, prior-round arrears checks, payout dispute and resolution, replacement payout, recipient confirmation, owner-controlled progression, final completion and audit/notification assertions. A second test checks wrong-actor and duplicate-reference rejection.
+
+**Do not treat this slice as verified yet.** User must pull the latest branch and run:
+```powershell
+python -m py_compile groups\test_lifecycle_integration.py
+python manage.py test groups.test_lifecycle_integration
+python manage.py test
+python manage.py check
+python manage.py makemigrations --check --dry-run
+git diff --check
+git status --short --branch
+git log -1 --oneline
+```
+
+Previously reported local baseline: 646 tests passed. Expected new total: 648 if the two integration tests are discovered and pass. MySQL concurrency, browser journeys and staging/production operations remain separate acceptance gates.
