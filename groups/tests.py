@@ -5329,6 +5329,70 @@ class PayoutFundingServiceTests(ContributionServiceTests):
         self.assertIn(self.ajo_round.id, visible_round_ids)
         self.assertNotIn(other_round.id, visible_round_ids)
 
+    def test_payout_workspace_query_count_does_not_grow_with_rounds(self):
+        self.client.force_login(self.owner)
+
+        with CaptureQueriesContext(connection) as baseline_context:
+            baseline_response = self.client.get(
+                reverse("groups:group_workspace", args=[self.group.id]),
+                {"tab": "payouts"},
+            )
+
+        self.assertEqual(baseline_response.status_code, 200)
+        baseline_count = len(baseline_context)
+
+        for round_number in range(2, 6):
+            AjoRound.objects.create(
+                cycle=self.cycle,
+                round_number=round_number,
+                participant=(
+                    self.member_participant
+                    if round_number % 2 == 0
+                    else self.owner_participant
+                ),
+                status=AjoRound.Status.UPCOMING,
+            )
+
+        with CaptureQueriesContext(connection) as expanded_context:
+            expanded_response = self.client.get(
+                reverse("groups:group_workspace", args=[self.group.id]),
+                {"tab": "payouts"},
+            )
+
+        self.assertEqual(expanded_response.status_code, 200)
+        expanded_count = len(expanded_context)
+        self.assertEqual(
+            expanded_count,
+            baseline_count,
+            (
+                "Payout workspace queries should remain constant as rounds "
+                f"increase from one to five (baseline={baseline_count}, "
+                f"expanded={expanded_count})."
+            ),
+        )
+
+        summaries = expanded_response.context["payout_summaries"]
+        self.assertEqual(len(summaries), 5)
+        for item in summaries:
+            self.assertEqual(item["funding"]["participant_count"], 2)
+            self.assertEqual(
+                item["funding"]["expected_amount"],
+                Decimal("20000.00"),
+            )
+            self.assertEqual(
+                item["funding"]["verified_amount"],
+                Decimal("0.00"),
+            )
+            self.assertEqual(
+                item["funding"]["pending_amount"],
+                Decimal("0.00"),
+            )
+            self.assertEqual(
+                item["funding"]["outstanding_amount"],
+                Decimal("20000.00"),
+            )
+            self.assertFalse(item["funding"]["is_fully_funded"])
+
     def test_owner_can_record_full_payout_after_all_contributions_are_verified(self):
         owner_submission = submit_contribution(
             round_id=self.ajo_round.id,
