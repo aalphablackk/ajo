@@ -6486,7 +6486,8 @@ class PayoutEndpointTests(GroupTestBase):
         self.assertIsNotNone(self.payout.resolved_at)
 
     def test_non_owner_cannot_resolve_disputed_payout_through_endpoint(self):
-        self.client.force_login(self.member)        self.client.post(
+        self.client.force_login(self.member)
+        self.client.post(
             self.payout_url("dispute_round_payout"),
             {"reason": "The transfer has not reflected in my account."},
         )
