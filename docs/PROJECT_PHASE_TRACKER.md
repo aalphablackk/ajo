@@ -104,3 +104,23 @@ Evidence must include full lifecycle integration tests, real MySQL transaction/c
 - Implementation commits: `955af93c8710598044176ed61c4619bf9ac87c47` (service), `265cd0bdcc05d7eefa0ee4a155a25d3ae0fd55f4` (view), `da11b5e65dc23354f0efa7586dfe2a520e61a5e5` (regression test).
 - **Verification pending:** the new focused test, full suite, Django check, migration drift check and `git diff --check` have not yet been run locally. Do not mark this optimization accepted until the user supplies those results.
 - This performance slice does not itself prove the end-to-end lifecycle release gate. The lifecycle matrix, multi-round integration path, MySQL concurrency checks, browser walkthroughs and staging operations checks remain outstanding.
+
+
+## Test-suite runtime optimization — implementation pending measurement
+
+User-reported baseline on 2026-12-05:
+- Focused `groups.tests.PayoutFundingServiceTests`: 56 tests in 16.771s.
+- Full suite: 637 tests in 532.773s (8m 52.773s).
+- Django system check and migration drift check passed; `git diff --check` clean; working tree clean before this optimization.
+
+Source review found that `GroupTestBase.setUp()` recreated three users, a group, two memberships, a cycle and an owner participant for every test method across 40+ group test classes. `ContributionServiceTests.setUp()` also recreated its approved participant, active round and payment destination for every test method, including inherited payout and round-progression suites.
+
+Changes on the authorized feature branch:
+- Moved the stable shared group fixtures to Django `TestCase.setUpTestData()`.
+- Moved the shared contribution workflow fixtures to `ContributionServiceTests.setUpTestData()`.
+- Kept per-test client login in `setUp()`; Django's TestCase deep-copies class-level model fixtures for each test method, preserving per-test object mutation isolation and transaction rollback.
+- No tests were removed, skipped or weakened. No production runtime code was changed.
+
+**Verification pending:** run the focused contribution/payout/round tests and the full suite. Compare the new full-suite duration against the 532.773s baseline. The exact speedup is not yet known. If tests expose shared-state leakage or on-commit differences, revert or refine the fixture move rather than weakening assertions.
+
+For diagnosis, also capture Django's `--timing` output and compare an optional `--parallel 4` run only after serial tests pass. Parallel mode is a measurement/CI option, not a default requirement; verify the configured test database supports cloned test databases before adopting it.
