@@ -154,3 +154,14 @@ Use the resulting measurements to choose the next bottleneck. Current verified f
 - Standard checks reported clean: `python manage.py check`; `python manage.py makemigrations --check --dry-run` (no changes); `git diff --check`; clean working tree on `feature/functional-audit-ui-ux-polish`.
 - Updated profile leaders: `PayoutFundingServiceTests` 21.23s/56 tests; `RoundProgressionNotificationTests` 12.51s/40; `RoundProgressionEndpointTests` 12.13s/40; `RoundAdvancementServiceTests` 11.01s/44; `PayoutReviewServiceTests` 10.46s/48. Slowest individual method was `NotificationCentreTests.test_notification_list_shows_only_current_users_notifications` at 1.26s. No single remaining test method dominates the suite; avoid speculative fixture or production-code changes without a measured cause.
 - The shared API and dashboard fixture optimization is now locally verified. No tests were removed, skipped, or weakened, and no production code was changed for this optimization.
+
+
+## Lifecycle acceptance handover — 2026-12-05
+
+Current branch source has been mapped in `docs/END_TO_END_LIFECYCLE_AUDIT.md`. The main owner/member/recipient workflow components are present and covered by multiple focused test classes, but a single connected multi-round, multi-actor lifecycle integration test has not yet been identified in the inspected test index. Treat full lifecycle acceptance as open.
+
+**Do not overlook this product decision:** current `advance_round` behaviour intentionally allows underfunded round advancement, keeps contribution collection open on an underfunded completed round, and completes the cycle after the final scheduled round even if payout settlement remains open. Existing tests explicitly enforce this. Confirm whether the product distinguishes “rotation completed” from “financially settled” before changing the service or redefining acceptance.
+
+Still requiring evidence: connected lifecycle integration tests and negative/retry paths; MySQL concurrency; browser walkthroughs for owner/member/recipient at responsive widths; staging SMTP and scheduled reminder execution; private evidence access and operational failure recovery. Notification email exceptions are logged after commit but durable retry/outbox was not identified in the inspected code path.
+
+Next implementation slice: create the multi-round lifecycle integration test harness on `feature/functional-audit-ui-ux-polish`, document results, run the focused and full serial MySQL test suite locally, and keep production readiness blocked until external verification is complete. Never switch to or push to `master`/`main` without explicit authorization.
