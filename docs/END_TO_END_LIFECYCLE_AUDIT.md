@@ -74,3 +74,20 @@ Do not change this behaviour until the product rule is confirmed. A strict finan
 ## Next implementation slice
 
 Start with the lifecycle integration test harness using the existing test fixtures and service contracts. Keep tests on the authorized feature branch. Do not weaken or delete existing tests, change financial semantics, or claim release readiness without the evidence above.
+
+
+## Contribution eligibility policy update — 2026-12-05
+
+The product owner confirmed that a new round may start while individual members still owe money, but each member must clear their own earlier-round contribution obligations before submitting to a later round. Settlement is per member and per cycle; one member's debt does not block another member.
+
+Implementation added to `groups/services.py`:
+- The authoritative `submit_contribution` service checks completed earlier rounds in the same cycle before accepting a submission for a later round.
+- Only `VERIFIED` live contribution submissions count toward earlier-round settlement. Pending and rejected submissions do not.
+- Verified partial payments aggregate toward the round's required contribution amount.
+- A member can still submit against an earlier completed round while that round's collection remains open.
+- Reviewed detailed historical imports in READY/COMPLETED state use their recorded historical contribution amounts. Basic migration is excluded because it intentionally does not collect per-member historical contribution amounts.
+- The check is server-side and runs under the existing group/cycle/round transaction lock sequence. Round advancement remains independent of an individual member's arrears.
+
+Regression coverage added in `PriorRoundContributionEligibilityTests`: pending does not clear debt, rejected does not clear debt, owner verification clears debt, multiple verified partial payments aggregate, one member's debt does not block another, and an unpaid earlier round blocks a later round.
+
+Verification is pending local execution. Do not mark the lifecycle gate complete until focused tests, the full suite, system/migration checks, and the wider lifecycle acceptance evidence are recorded.
