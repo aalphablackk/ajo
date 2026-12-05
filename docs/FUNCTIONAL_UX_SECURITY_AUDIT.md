@@ -236,3 +236,25 @@ The earlier status stating that implementation and regression tests were pending
 - Verify historical contribution/payout date and amount validation consistently at form, view and service boundaries, including future-date rejection where applicable.
 - Preserve import permissions, transaction boundaries, duplicate prevention, confirmation/dispute workflow and immutable review-event history.
 - Add regression tests for validation and query growth before applying a batching change.
+
+
+## Historical import performance and date-validation update — implementation pending verification
+
+Source review confirmed query growth in `manage_historical_import`:
+- The workspace fetched payout records repeatedly inside the historical-round loop (including repeated `.first() and `.exists() calls) and fetched contributions separately for every round.
+- Each contribution form independently rendered active participant choices, creating repeated participant lookups as the number of forms increased.
+- The `request_review` readiness check queried active participants and contribution existence from nested round/participant loops.
+
+Implementation on the authorized feature branch:
+- Preload historical payout rows once and map them by round; preload historical contribution rows once and group them by round.
+- Evaluate the active participant choice list once and reuse it across contribution forms while retaining each form's participant queryset for submitted-value validation.
+- Preload completed historical rounds and active participants once for review readiness; fetch recorded round/participant pairs once and compare in memory.
+- Fetch all batch payout round IDs in one query and preserve the previous comparison against the total payout count, including any unexpected extra records.
+- Add service-layer rejection of future payout/contribution dates to match the existing form-level and correction-service validation.
+
+Regression coverage added:
+- Historical workspace GET query count as records grow from one to five rounds.
+- Review-readiness POST query count as records grow from one to five rounds.
+- Direct service calls reject future historical payout and contribution dates and persist no records.
+
+Verification status: implementation and tests are committed, but local execution is pending. The previous source finding that creation services accepted future dates is superseded by the new service-level guards; keep the item unverified until the focused tests and full suite pass. Preserve historical import permissions, partial contributions, payout uniqueness, transaction boundaries, duplicate prevention and review/dispute event history.
