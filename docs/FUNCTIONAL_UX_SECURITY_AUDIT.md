@@ -114,3 +114,24 @@ No source review can establish that the application is "perfect" or guarantee th
 - Fix: introduced a shared cycle-access lookup. Owners retain group-wide visibility; ordinary members can retrieve only cycles where their membership is approved and their cycle participation is active. The cycle list uses the same filter.
 - Regression coverage: added tests for member list filtering, denial of non-participating cycle detail and round access, and owner access to all group cycles.
 - Verification status: implementation and tests committed; local test execution and CI verification are pending.
+
+
+## Source-review update — withdrawn participant cycle visibility (P1)
+
+- Evidence: `groups/views.py`, `cycle_overview()`, filtered ordinary members' cycles by membership but did not require `CycleParticipant.Status.ACTIVE`. The workspace and API cycle access checks do require active participation.
+- Risk: a member who withdrew from a cycle while retaining approved group membership could still see that cycle in the separate cycle overview, including participant and round information.
+- Change: the cycle overview now applies the active-participant condition for ordinary members. Group owners retain access to all group cycles.
+- Regression test: added coverage that withdraws the current member from a cycle and asserts that the cycle is no longer present in the member's overview.
+- Verification: pending local focused and full-suite test execution on the updated branch head.
+
+## Additional source-review observations (verification/follow-up required)
+
+- Historical import creation accepts future `contribution_date` and `payout_date` values, while the corresponding correction services explicitly reject future dates. This is an inconsistent historical-data rule and should be aligned, with service and form tests.
+- The dashboard action aggregator performs per-round contribution aggregates and participant queries while iterating overdue rounds; its round-progression section also issues per-cycle current/next-round queries. This is a likely query-growth hotspot and needs query-count tests plus batching/aggregation.
+- The historical import management view repeatedly queries payout records inside its round loop and performs nested contribution lookups. This is another likely N+1 hotspot.
+- The group workspace payout tab calls the funding-summary service separately for each displayed round. The service runs multiple database queries per round. Measure and optimize this path for groups with long histories.
+- Notification email is sent synchronously from an `on_commit` callback. Failures are logged and swallowed, so the Ajo record remains safe, but there is no durable retry queue or delivery state. This is a reliability limitation, not a failed data transaction.
+- Production uses local filesystem storage for profile media and private evidence. Private evidence is not exposed through Django's public media route, which is good, but production must provide persistent storage, backups and a private-media serving strategy. Profile media also needs an explicit production serving/storage configuration.
+- The repository tree currently has no `.github/workflows/` CI workflow. The reported local test results are useful but are not a repeatable GitHub CI gate.
+
+These are source-review findings/observations. Query growth, production media behaviour, email delivery and deployment configuration still require runtime/staging verification.
