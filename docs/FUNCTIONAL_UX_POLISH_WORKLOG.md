@@ -233,3 +233,27 @@ The query-growth assertion passed within the test runs, but the test output did 
 
 ### Next bounded slice
 Inspect the historical import management view and supporting forms/services/models. Trace the per-round payout and contribution lookups, then add query-growth and validation regression tests before changing implementation. Preserve historical import optionality, permission boundaries, transaction safety, duplicate prevention, review/dispute events and financial semantics.
+
+
+## Historical import query batching and service validation — implementation (2026-12-05)
+
+### Source findings
+- manage_historical_import repeated payout lookups multiple times per historical round, queried contribution records once per round, and rendered active participant choices independently for each contribution form.
+- The review-readiness POST branch queried active participants and contribution existence inside nested historical-round/participant loops.
+- Historical payout/contribution forms already rejected future dates, and correction services rejected future dates, but the initial record services did not enforce the same rule. Direct service callers could therefore bypass the form restriction.
+
+### Implementation
+- Batched historical payout loading into one query and mapped records by ajo_round_id; batched contribution loading into one query and grouped records by round.
+- Reused one evaluated participant-choice list across all contribution entry/edit forms while retaining the cycle-scoped ModelChoiceField queryset for validation.
+- Replaced nested review-readiness existence queries with one completed-round load, one active-participant load, one recorded-pair query and one payout-ID query; retained the previous all-payout count comparison semantics.
+- Added future-date validation to record_historical_payout and create_historical_contribution so direct service calls enforce the same rule as forms and correction services.
+- No contribution/payout amount calculations, historical partial-payment support, payout uniqueness, permission rules, review workflow, notifications or financial transfer behaviour were intentionally changed.
+
+### Regression tests
+- Added direct-service tests rejecting future historical payout and contribution dates.
+- Added query-growth tests for the historical import workspace GET and review-readiness POST, comparing one round with five rounds and reporting the actual counts in assertion messages if the limit is exceeded.
+
+### Verification boundary
+- Implementation and tests are committed on feature/functional-audit-ui-ux-polish.
+- Focused and full local test execution is pending. Do not mark this slice verified until the user runs the commands in the phase tracker.
+- Next, verify the tests, inspect any captured SQL on failure, and then proceed to the group workspace payout funding-summary hotspot.
