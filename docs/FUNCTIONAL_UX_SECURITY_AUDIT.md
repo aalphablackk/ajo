@@ -135,3 +135,7 @@ No source review can establish that the application is "perfect" or guarantee th
 - The repository tree currently has no `.github/workflows/` CI workflow. The reported local test results are useful but are not a repeatable GitHub CI gate.
 
 These are source-review findings/observations. Query growth, production media behaviour, email delivery and deployment configuration still require runtime/staging verification.
+
+- Shared authenticated layout (`templates/base.html`) still hard-codes `/static/...` logo paths instead of using Django's `{% static %}` tag. This bypasses manifest URL resolution and should be corrected for consistent cache-busted production assets.
+- `templates/groups/group_overview.html` still uses the legacy `Digital Ajo` browser title while the rest of the product uses AjoCircle. This is a low-severity branding consistency issue.
+- Template review has started with shared layouts, dashboard, group workspace and contribution/payout panels. It is not yet a complete review of every template, stylesheet or JavaScript interaction; responsive/accessibility conclusions remain pending browser checks.
