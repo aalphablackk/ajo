@@ -116,3 +116,8 @@ The lifecycle must be demonstrated through automated integration tests, real MyS
 ### Latest implementation checkpoint — payout workspace batching
 
 The payout workspace funding-summary N+1 hotspot has been addressed on the authorized feature branch. Service aggregation is grouped by cycle and round/status; the existing single-round API remains. The view batches summaries and prefetches ordered payout attempts and review events. A one-versus-five-round query-growth test asserts the funding totals. Commits: `955af93`, `265cd0b`, `da11b5e`. Local verification is still pending; do not treat the slice as complete until the focused test, full suite, system/migration/diff checks pass.
+
+
+### Test runtime optimization checkpoint
+
+The user's latest full-suite baseline is 637 tests in 532.773 seconds. Shared test fixtures in `GroupTestBase` and `ContributionServiceTests` have been moved from per-test `setUp()` into Django `setUpTestData()` to avoid recreating the same users/group/cycle/round/payment destination for every method. Per-test login remains. No tests were removed and production code was not changed. Run focused and full tests and compare actual duration before marking this optimization verified.
