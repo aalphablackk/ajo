@@ -1781,6 +1781,91 @@ def notify_cycle_participants(
     return created_notifications
 
 
+def _get_prior_round_outstanding_obligation(*, cycle, participant, target_round):
+    """
+    Return the earliest unpaid earlier-round obligation for this participant.
+
+    Only owner-verified live submissions count. Completed, reviewed detailed
+    historical imports also count their recorded contribution amounts. Basic
+    migration intentionally has no granular contribution history, so those
+    imported rounds are not treated as unpaid obligations.
+    """
+    prior_rounds = list(
+        AjoRound.objects.filter(
+            cycle=cycle,
+            round_number__lt=target_round.round_number,
+            status=AjoRound.Status.COMPLETED,
+        ).order_by("round_number")
+    )
+    if not prior_rounds:
+        return None
+
+    prior_round_ids = [item.id for item in prior_rounds]
+    platform_round_ids = [
+        item.id for item in prior_rounds
+        if item.record_source == AjoRound.RecordSource.PLATFORM
+    ]
+
+    verified_totals = {}
+    if platform_round_ids:
+        verified_totals = {
+            row["ajo_round_id"]: row["total"] or Decimal("0.00")
+            for row in (
+                ContributionSubmission.objects.filter(
+                    ajo_round_id__in=platform_round_ids,
+                    participant=participant,
+                    status=ContributionSubmission.Status.VERIFIED,
+                )
+                .values("ajo_round_id")
+                .annotate(total=Sum("amount"))
+            )
+        }
+
+    historical_round_ids = [
+        item.id for item in prior_rounds
+        if item.record_source == AjoRound.RecordSource.HISTORICAL
+    ]
+    detailed_import_is_reviewed = HistoricalImportBatch.objects.filter(
+        cycle=cycle,
+        migration_mode=HistoricalImportBatch.MigrationMode.DETAILED,
+        status__in=[
+            HistoricalImportBatch.Status.READY,
+            HistoricalImportBatch.Status.COMPLETED,
+        ],
+    ).exists()
+    historical_totals = {}
+    if historical_round_ids and detailed_import_is_reviewed:
+        historical_totals = {
+            row["ajo_round_id"]: row["total"] or Decimal("0.00")
+            for row in (
+                HistoricalContribution.objects.filter(
+                    ajo_round_id__in=historical_round_ids,
+                    participant=participant,
+                )
+                .values("ajo_round_id")
+                .annotate(total=Sum("amount"))
+            )
+        }
+
+    for prior_round in prior_rounds:
+        if prior_round.record_source == AjoRound.RecordSource.HISTORICAL:
+            if not detailed_import_is_reviewed:
+                continue
+            paid_total = historical_totals.get(
+                prior_round.id, Decimal("0.00")
+            )
+        else:
+            paid_total = verified_totals.get(
+                prior_round.id, Decimal("0.00")
+            )
+
+        outstanding = cycle.contribution_amount - paid_total
+        if outstanding > Decimal("0.00"):
+            return prior_round, outstanding
+
+    return None
+
+
 @transaction.atomic
 def submit_contribution(
     *,
@@ -1914,6 +1999,21 @@ def submit_contribution(
     if not ajo_round.contributions_open:
         raise ValidationError(
             "Contribution collection for this round is closed."
+        )
+
+    # A member must settle every earlier completed round before paying
+    # into a later round. Pending/rejected submissions do not settle debt.
+    prior_obligation = _get_prior_round_outstanding_obligation(
+        cycle=cycle,
+        participant=participant,
+        target_round=ajo_round,
+    )
+    if prior_obligation:
+        prior_round, outstanding = prior_obligation
+        raise ValidationError(
+            f"You must first clear your outstanding contribution of "
+            f"₦{outstanding:,.2f} for Round {prior_round.round_number}. "
+            "Only owner-verified payments count as settled."
         )
 
     # Validate the submitted amount.
