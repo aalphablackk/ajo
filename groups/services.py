@@ -369,6 +369,16 @@ def create_historical_contribution(
             "Historical contributions can only be recorded while the import is in draft."
         )
 
+    if (
+        not isinstance(contribution_date, date)
+        or isinstance(contribution_date, datetime)
+    ):
+        raise ValidationError("A valid contribution date is required.")
+    if contribution_date > timezone.localdate():
+        raise ValidationError(
+            "A historical contribution date cannot be in the future."
+        )
+
     # The round must belong to this cycle.
     ajo_round = (
         AjoRound.objects
@@ -491,6 +501,8 @@ def record_historical_payout(
         or isinstance(payout_date, datetime)
     ):
         raise ValidationError("A valid payout date is required.")
+    if payout_date > timezone.localdate():
+        raise ValidationError("A historical payout date cannot be in the future.")
 
     ajo_round = (
         AjoRound.objects
