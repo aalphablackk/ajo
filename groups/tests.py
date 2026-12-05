@@ -497,7 +497,6 @@ class MembershipRejoinTests(GroupTestBase):
             status=CycleParticipant.Status.WITHDRAWN,
             payout_position=None,
         )
-
     def test_owner_can_readd_removed_member(self):
         response = self.client.post(
             reverse(
@@ -997,7 +996,6 @@ class RotationManagementTests(GroupTestBase):
         ordered_ids = list(reversed(self.participant_ids))
 
         response = self.arrange_manually(ordered_ids)
-
         self.assertEqual(response.status_code, 302)
 
         participants = list(
@@ -1497,8 +1495,7 @@ class HistoricalReviewWorkflowServiceTests(GroupTestBase):
     def test_member_can_dispute_own_records(self):
         self.request_review()
 
-        review = submit_historical_record_review(
-            batch_id=self.batch.id,
+        review = submit_historical_record_review(            batch_id=self.batch.id,
             actor=self.member,
             decision="dispute",
             dispute_reason="My second contribution was not included.",
@@ -1998,7 +1995,6 @@ class HistoricalImportFinalizationTests(GroupTestBase):
 
         # Finalize the historical import.
         rounds = self.finalize()
-
         self.assertEqual(len(rounds), 2)
 
         rounds_by_number = {
@@ -2497,8 +2493,7 @@ class HistoricalContributionServiceTests(GroupTestBase):
         # Create the second cycle participant.
         self.member_participant = CycleParticipant.objects.create(
             cycle=self.cycle,
-            membership=self.member_membership,
-            status=CycleParticipant.Status.ACTIVE,
+            membership=self.member_membership,            status=CycleParticipant.Status.ACTIVE,
             payout_position=2,
         )
 
@@ -2997,8 +2992,7 @@ class NewCycleActivationTests(GroupTestBase):
             "cycle_id": self.cycle.id,
             "actor": self.owner,
             "first_payout_date": self.first_payout_date,
-        }
-        data.update(overrides)
+        }        data.update(overrides)
         return activate_new_cycle(**data)
 
     def test_activates_cycle_and_creates_platform_rounds(self):
@@ -3497,7 +3491,6 @@ class ActivateCycleViewTests(GroupTestBase):
             )
 
         self.assertEqual(response.status_code, 200)
-
         form = mock_render.call_args.args[2]["form"]
 
         self.assertIn(
@@ -3997,7 +3990,6 @@ class WorkflowMembershipNotificationTests(GroupTestBase):
 
     def test_approval_notifies_applicant(self):
         self.client.force_login(self.owner)
-
         self.client.post(
             reverse(
                 "groups:approve_member",
@@ -4497,8 +4489,7 @@ class ContributionServiceTests(GroupTestBase):
         evidence = SimpleUploadedFile(
             "receipt.pdf",
             b"<html>This is not a PDF</html>",
-            content_type="application/pdf",
-        )
+            content_type="application/pdf",        )
 
         form = ContributionSubmissionForm(
             data={
@@ -4997,8 +4988,7 @@ class ContributionServiceTests(GroupTestBase):
         response = self.client.post(
             reverse(
                 "groups:reject_contribution",
-                args=[self.group.id, submission.id],
-            ),
+                args=[self.group.id, submission.id],            ),
             {"reason": ""},
         )
 
@@ -5498,7 +5488,6 @@ class PayoutFundingServiceTests(ContributionServiceTests):
             "10000.00",
             f"{reference}-MEMBER",
         )
-
         verify_contribution_submission(
             submission_id=owner_submission.id,
             actor=self.owner,
@@ -5997,7 +5986,6 @@ class PayoutReviewServiceTests(ContributionServiceTests):
             PayoutReviewEvent.objects.filter(payout=payout).count(),
             1,
         )
-
     def test_disputed_payout_cannot_be_confirmed(self):
         payout = self.create_payout()
 
@@ -6497,8 +6485,7 @@ class PayoutEndpointTests(GroupTestBase):
         self.assertIsNotNone(self.payout.resolved_at)
 
     def test_non_owner_cannot_resolve_disputed_payout_through_endpoint(self):
-        self.client.force_login(self.member)
-        self.client.post(
+        self.client.force_login(self.member)        self.client.post(
             self.payout_url("dispute_round_payout"),
             {"reason": "The transfer has not reflected in my account."},
         )
@@ -6997,8 +6984,7 @@ class LeaveGroupTests(GroupTestBase):
                 event_type=GroupMembershipHistory.EventType.REMOVED,
                 performed_by=self.member,
                 reason="Left group voluntarily",
-            ).exists()
-        )
+            ).exists()        )
 
     def test_member_can_leave_before_cycle_activation_and_rotation_is_reset(self):
         self.cycle.status = AjoCycle.Status.READY
@@ -7497,8 +7483,7 @@ class HistoricalImportViewQueryGrowthTests(GroupTestBase):
         self.member_membership.reviewed_at = timezone.now()
         self.member_membership.save()
 
-        self.member_participant = CycleParticipant.objects.create(
-            cycle=self.cycle,
+        self.member_participant = CycleParticipant.objects.create(            cycle=self.cycle,
             membership=self.member_membership,
             status=CycleParticipant.Status.ACTIVE,
             payout_position=2,
@@ -7767,6 +7752,19 @@ class PriorRoundContributionEligibilityTests(GroupTestBase):
         self.submit(
             amount="10000.00",
             reference="MEMBER-PRIOR-DEBT-001",
+        )
+        # The owner also owes Round 1 unless their own payment is verified.
+        # Settle only the owner's obligation to prove another participant's
+        # arrears do not block an otherwise eligible member.
+        owner_prior_submission = self.submit_to_round(
+            self.ajo_round,
+            "OWNER-PRIOR-SETTLED-001",
+            participant=self.owner_participant,
+            actor=self.owner,
+        )
+        verify_contribution_submission(
+            submission_id=owner_prior_submission.id,
+            actor=self.owner,
         )
 
         owner_submission = self.submit_to_round(
