@@ -142,3 +142,12 @@ A dedicated optional serial profiling runner has been added at config/test_runne
     python manage.py test --testrunner=config.test_runner.ProfilingDiscoverRunner
 
 The 222.105s result is the current verified full-suite baseline. Per-class hotspots have not yet been measured; do not optimize further based on guesses.
+
+
+### Test-suite profiling follow-up — shared API and dashboard fixtures
+
+- Latest user-reported serial profile: 637 tests passed in 241.871s. The 20 slowest test classes were led by `PayoutFundingServiceTests` (23.54s), `ContributionServiceTests` (22.61s), `PayoutApiWorkflowTests` (22.51s), and `PayoutReviewServiceTests` (21.83s). The slowest individual method was `DashboardActionCentreTests.test_dashboard_renders_action_centre_for_real_pending_work` (3.92s).
+- Source inspection found repeat fixture construction in `ContributionApiWorkflowTests.setUp()` (three users, group, memberships, cycle, participants, round and payment details) and `DashboardActionCentreTests.setUp()` (three users and workflow records). These are shared baseline fixtures; per-test writes remain isolated by Django `TestCase`/`APITestCase` transactions.
+- Changed both fixture builders to `setUpTestData()` so the baseline records are created once per class. Made the API test data helper static so it can be called from class-level setup. Test methods, assertions, API requests, permissions and production code were not changed.
+- Commits: `c16a948` (`api/tests.py`) and `64cff82` (`accounts/test_dashboard_actions.py`).
+- Verification is pending. Re-run the focused API and dashboard tests, then the full serial suite and standard checks. Compare profiler output with the 241.871s baseline; do not claim an improvement until locally measured.
