@@ -4283,47 +4283,46 @@ class ContributionModelTests(GroupTestBase):
 
 class ContributionServiceTests(GroupTestBase):
 
-    def setUp(self):
-        super().setUp()
+    @classmethod
+    def setUpTestData(cls):
+        super().setUpTestData()
 
-        # Approve the member.
-        self.member_membership.status = GroupMembership.Status.APPROVED
-        self.member_membership.reviewed_by = self.owner
-        self.member_membership.reviewed_at = timezone.now()
-        self.member_membership.save(
+        # Shared workflow fixtures are created once per test class. Django
+        # deep-copies these model instances for each test method, preserving
+        # isolation while avoiding repeated fixture writes and service setup.
+        cls.member_membership.status = GroupMembership.Status.APPROVED
+        cls.member_membership.reviewed_by = cls.owner
+        cls.member_membership.reviewed_at = timezone.now()
+        cls.member_membership.save(
             update_fields=["status", "reviewed_by", "reviewed_at"]
         )
 
-        # Add the member as a cycle participant.
-        self.member_participant = CycleParticipant.objects.create(
-            cycle=self.cycle,
-            membership=self.member_membership,
+        cls.member_participant = CycleParticipant.objects.create(
+            cycle=cls.cycle,
+            membership=cls.member_membership,
             status=CycleParticipant.Status.ACTIVE,
         )
 
-        self.owner_participant = CycleParticipant.objects.get(
-            cycle=self.cycle,
-            membership=self.owner_membership,
+        cls.owner_participant = CycleParticipant.objects.get(
+            cycle=cls.cycle,
+            membership=cls.owner_membership,
         )
 
-        # Activate the cycle for contribution testing.
-        self.cycle.status = AjoCycle.Status.ACTIVE
-        self.cycle.save(update_fields=["status"])
+        cls.cycle.status = AjoCycle.Status.ACTIVE
+        cls.cycle.save(update_fields=["status"])
 
-        # Create an active round.
-        self.ajo_round = AjoRound.objects.create(
-            cycle=self.cycle,
+        cls.ajo_round = AjoRound.objects.create(
+            cycle=cls.cycle,
             round_number=1,
-            participant=self.owner_participant,
+            participant=cls.owner_participant,
             status=AjoRound.Status.ACTIVE,
         )
 
-        # Configure the group's payment destination.
-        self.payment_details = update_group_payment_details(
-            group_id=self.group.id,
-            actor=self.owner,
+        cls.payment_details = update_group_payment_details(
+            group_id=cls.group.id,
+            actor=cls.owner,
             bank_name="Test Bank",
-            account_name=self.owner.full_name,
+            account_name=cls.owner.full_name,
             account_number="1234567890",
             reason="Initial payment account setup",
         )
