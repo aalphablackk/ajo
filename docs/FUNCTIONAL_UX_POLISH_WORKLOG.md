@@ -374,3 +374,10 @@ Important product rule flagged for sign-off: `advance_round` explicitly permits 
 Operational follow-ups: notification email runs after commit and logs delivery exceptions, but no durable retry/outbox was identified in the inspected path; the reminder command documents a daily 8:00 PM Africa/Lagos schedule, but deployment scheduling is not proven by repository source. Real MySQL concurrency, browser role journeys, staging email/scheduler and private evidence checks remain outstanding.
 
 Detailed source mapping, existing test classes, policy decision and acceptance gates are recorded in `docs/END_TO_END_LIFECYCLE_AUDIT.md`. Next work: build the connected multi-round lifecycle integration test without weakening existing tests or changing financial semantics before policy sign-off.
+
+
+## Contribution arrears gate — 2026-12-05
+
+**Policy confirmed:** rounds may progress while individual members have arrears, but a member cannot submit to a later round until all earlier-round obligations in the same cycle are fully owner-verified. Pending/rejected submissions do not settle obligations; verified partial payments aggregate. This is enforced in `groups/services.py:submit_contribution`, with regression tests in `PriorRoundContributionEligibilityTests`.
+
+Detailed historical imports with reviewed records are included; basic migration is excluded because it contains no per-member contribution amounts. Focused and full local verification are pending. Keep this item in progress until test output is supplied.
