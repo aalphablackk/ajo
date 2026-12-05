@@ -66,27 +66,31 @@ User = get_user_model()
 
 class GroupTestBase(TestCase):
 
-    def setUp(self):
-        self.owner = User.objects.create_user(
+    @classmethod
+    def setUpTestData(cls):
+        # These fixtures are immutable defaults for each test method.
+        # Django deep-copies TestCase class attributes per test, so derived
+        # test classes can safely mutate their instance-level model objects.
+        cls.owner = User.objects.create_user(
             email="owner@example.com",
             full_name="Group Owner",
             password="StrongPassword123!"
         )
 
-        self.member = User.objects.create_user(
+        cls.member = User.objects.create_user(
             email="member@example.com",
             full_name="Group Member",
             password="StrongPassword123!"
         )
 
-        self.other_user = User.objects.create_user(
+        cls.other_user = User.objects.create_user(
             email="other@example.com",
             full_name="Other User",
             password="StrongPassword123!"
         )
 
-        self.group = AjoGroup.objects.create(
-            owner=self.owner,
+        cls.group = AjoGroup.objects.create(
+            owner=cls.owner,
             name="Test Ajo Group",
             contribution_amount=Decimal("10000.00"),
             frequency=AjoGroup.Frequency.MONTHLY,
@@ -95,38 +99,39 @@ class GroupTestBase(TestCase):
             status=AjoGroup.Status.OPEN,
         )
 
-        self.owner_membership = GroupMembership.objects.create(
-            group=self.group,
-            user=self.owner,
+        cls.owner_membership = GroupMembership.objects.create(
+            group=cls.group,
+            user=cls.owner,
             role=GroupMembership.Role.OWNER,
             status=GroupMembership.Status.APPROVED,
-            reviewed_by=self.owner,
+            reviewed_by=cls.owner,
             reviewed_at=timezone.now(),
         )
 
-        self.member_membership = GroupMembership.objects.create(
-            group=self.group,
-            user=self.member,
+        cls.member_membership = GroupMembership.objects.create(
+            group=cls.group,
+            user=cls.member,
             role=GroupMembership.Role.MEMBER,
             status=GroupMembership.Status.PENDING,
         )
-        self.cycle = AjoCycle.objects.create(
-            group=self.group,
+        cls.cycle = AjoCycle.objects.create(
+            group=cls.group,
             cycle_number=1,
             onboarding_type=AjoCycle.OnboardingType.NEW,
-            contribution_amount=self.group.contribution_amount,
-            frequency=self.group.frequency,
-            payout_method=self.group.payout_method,
-            start_date=self.group.start_date,
+            contribution_amount=cls.group.contribution_amount,
+            frequency=cls.group.frequency,
+            payout_method=cls.group.payout_method,
+            start_date=cls.group.start_date,
             status=AjoCycle.Status.SETUP,
         )
 
         CycleParticipant.objects.create(
-            cycle=self.cycle,
-            membership=self.owner_membership,
+            cycle=cls.cycle,
+            membership=cls.owner_membership,
             status=CycleParticipant.Status.ACTIVE,
         )
 
+    def setUp(self):
         self.client.force_login(self.owner)
 
 
