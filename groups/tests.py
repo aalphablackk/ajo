@@ -2542,6 +2542,16 @@ class HistoricalContributionServiceTests(GroupTestBase):
             Decimal("5000.00"),
         )
 
+    def test_future_contribution_date_is_rejected_by_service(self):
+        data = self.contribution_data.copy()
+        data["contribution_date"] = timezone.localdate() + timedelta(days=1)
+
+        with self.assertRaises(ValidationError):
+            create_historical_contribution(**data)
+
+        self.assertEqual(HistoricalContribution.objects.count(), 0)
+
+
         self.assertEqual(
             contribution.participant,
             self.member_participant,
@@ -2717,6 +2727,16 @@ class HistoricalPayoutServiceTests(GroupTestBase):
         self.assertEqual(payout.ajo_round, self.historical_round)
         self.assertEqual(payout.amount, Decimal("20000.00"))
         self.assertEqual(payout.reference, "HIST-PAYOUT-001")
+
+    def test_future_payout_date_is_rejected_by_service(self):
+        data = self.payout_data.copy()
+        data["payout_date"] = timezone.localdate() + timedelta(days=1)
+
+        with self.assertRaises(ValidationError):
+            record_historical_payout(**data)
+
+        self.assertEqual(HistoricalPayout.objects.count(), 0)
+
 
     def test_non_owner_cannot_record_historical_payout(self):
         data = self.payout_data.copy()
@@ -7389,3 +7409,103 @@ class HistoricalRecordCorrectionTests(GroupTestBase):
                 amount=Decimal("21000.00"),
                 payout_date=date(2026, 11, 2),
             )
+
+
+
+class HistoricalImportViewQueryGrowthTests(GroupTestBase):
+
+    def setUp(self):
+        super().setUp()
+
+        self.cycle.onboarding_type = AjoCycle.OnboardingType.EXISTING
+        self.cycle.status = AjoCycle.Status.READY
+        self.cycle.rotation_confirmed_at = timezone.now()
+        self.cycle.rotation_confirmed_by = self.owner
+        self.cycle.save(update_fields=[
+            "onboarding_type",
+            "status",
+            "rotation_confirmed_at",
+            "rotation_confirmed_by",
+        ])
+
+        self.member_membership.status = GroupMembership.Status.APPROVED
+        self.member_membership.reviewed_by = self.owner
+        self.member_membership.reviewed_at = timezone.now()
+        self.member_membership.save()
+
+        self.member_participant = CycleParticipant.objects.create(
+            cycle=self.cycle,
+            membership=self.member_membership,
+            status=CycleParticipant.Status.ACTIVE,
+            payout_position=2,
+        )
+        self.owner_participant = CycleParticipant.objects.get(
+            cycle=self.cycle,
+            membership=self.owner_membership,
+        )
+        self.owner_participant.payout_position = 1
+        self.owner_participant.save(update_fields=["payout_position"])
+
+        self.batch = HistoricalImportBatch.objects.create(
+            cycle=self.cycle,
+            created_by=self.owner,
+            total_completed_rounds=1,
+        )
+
+    def add_historical_round(self, round_number):
+        recipient = (
+            self.owner_participant
+            if round_number % 2
+            else self.member_participant
+        )
+        ajo_round = AjoRound.objects.create(
+            cycle=self.cycle,
+            round_number=round_number,
+            participant=recipient,
+            record_source=AjoRound.RecordSource.HISTORICAL,
+            status=AjoRound.Status.COMPLETED,
+        )
+        record_date = date(2026, 1, 1) + timedelta(days=round_number)
+        HistoricalPayout.objects.create(
+            batch=self.batch,
+            ajo_round=ajo_round,
+            amount=Decimal("20000.00"),
+            payout_date=record_date,
+        )
+        HistoricalContribution.objects.create(
+            batch=self.batch,
+            ajo_round=ajo_round,
+            participant=self.member_participant,
+            amount=Decimal("10000.00"),
+            contribution_date=record_date,
+        )
+
+    def capture_workspace_query_count(self):
+        with CaptureQueriesContext(connection) as queries:
+            response = self.client.get(
+                reverse(
+                    "groups:manage_historical_import",
+                    args=[self.group.id, self.cycle.id],
+                )
+            )
+        self.assertEqual(response.status_code, 200)
+        return len(queries)
+
+    def test_workspace_query_count_does_not_grow_with_historical_rounds(self):
+        self.add_historical_round(1)
+        one_round_queries = self.capture_workspace_query_count()
+
+        for round_number in range(2, 6):
+            self.add_historical_round(round_number)
+
+        five_round_queries = self.capture_workspace_query_count()
+
+        self.assertLessEqual(
+            five_round_queries,
+            one_round_queries + 1,
+            msg=(
+                "Historical import workspace queries should remain batched "
+                f"as rounds grow: one={one_round_queries}, "
+                f"five={five_round_queries}."
+            ),
+        )
