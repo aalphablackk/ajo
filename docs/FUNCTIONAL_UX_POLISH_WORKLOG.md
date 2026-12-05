@@ -215,3 +215,21 @@ The implementation and regression tests are committed and pushed. The tests have
 - The query-growth test asserts a constant total query count between one and five active cycles. Actual baseline/expanded counts will be recorded only after the user runs the test output.
 - Implementation checkpoint: `ab827a48110620c733cc3f2fccb9058b2160ce85`.
 - Regression test commits: `096985cd1700c3afd6cf41a4985bf4796dbdd494`, `9f5b390547468951076d74d4d769f219b8c4e2a7`.
+
+
+## Dashboard action query batching — local verification closure (2026-12-05)
+
+The user pulled the latest `feature/functional-audit-ui-ux-polish` branch and supplied the following local results:
+
+- `python manage.py test accounts.test_dashboard_actions` — 18/18 passed in 4.051s.
+- `python manage.py test` — 632/632 passed in 192.721s.
+- `python manage.py check` — no issues.
+- `python manage.py makemigrations --check --dry-run` — no changes detected.
+- `git diff --check` — clean.
+- `git status` — clean working tree and branch up to date with origin.
+- `git log -8 --oneline` confirmed the dashboard implementation, regression tests and documentation commits are present through `7702cb1`.
+
+The query-growth assertion passed within the test runs, but the test output did not expose the actual SQL query counts. This closes the dashboard implementation's local functional-test gate; it does not constitute CI, browser, load or production verification.
+
+### Next bounded slice
+Inspect the historical import management view and supporting forms/services/models. Trace the per-round payout and contribution lookups, then add query-growth and validation regression tests before changing implementation. Preserve historical import optionality, permission boundaries, transaction safety, duplicate prevention, review/dispute events and financial semantics.
