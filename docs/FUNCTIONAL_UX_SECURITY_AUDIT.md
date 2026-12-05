@@ -155,3 +155,46 @@ These are source-review findings/observations. Query growth, production media be
 - Added a query-count regression test that compares the owner report query count before and after adding three approved active participants. The intended guard is that query count does not grow with the number of approved members.
 - Financial calculations, round eligibility, historical review filtering, owner/member scoping, and report output keys are intended to remain unchanged.
 - **Verification status: pending.** The implementation and regression test have been pushed to this feature branch through GitHub edits, but they have not yet been executed in the local Windows environment. Do not mark the performance finding resolved until the focused report tests, full suite, Django checks, migration check and diff check pass locally. Record actual before/after query counts after the test runs.
+
+
+## Verification update — reporting query optimization (2026-12-05)
+
+The earlier reporting section marked verification pending. That status is superseded by the user's subsequent local test report:
+
+- `python manage.py test groups.tests.ContributionServiceTests`: 38 passed; Django system check clean.
+- `python manage.py test`: 628 passed; Django system check clean.
+- `python manage.py check`: clean.
+- `python manage.py makemigrations --check --dry-run`: no changes detected.
+- `git diff --check`: clean.
+- User-reported local Git state: authorized feature branch up to date with origin; working tree clean.
+
+The owner-report query-growth regression test exists and was included in the 628-test run. It compares the report query count before and after adding three approved active participants, allowing at most two additional queries. The test's assertion passed as part of the reported suite. The test does not emit actual baseline/expanded query counts, so no exact query reduction is asserted here.
+
+**Updated assessment:** reporting optimization implementation is present and locally verified by the user through the full suite. Exact query-count measurement remains a follow-up, not a release blocker for the current test result.
+
+## Dashboard action aggregation — source-confirmed performance findings (2026-12-05)
+
+Inspected `accounts/dashboard_actions.py` and `accounts/views.py` on `feature/functional-audit-ui-ux-polish`.
+
+### Confirmed query-growth patterns
+
+1. **Overdue contribution actions:** `get_dashboard_actions()` iterates overdue rounds. For each round it separately aggregates pending/verified submissions by participant and retrieves approved active participants for that cycle. Query count therefore grows with overdue rounds.
+2. **Round progression actions:** the function iterates active cycles and separately fetches the current active round and next upcoming round for each cycle. Query count grows with active cycles.
+
+### Correctness constraints for the optimization
+
+- Preserve the existing three-day overdue threshold and `reminder_stage_for_round()` decision.
+- Preserve the intentional exclusion of daily-frequency overdue reminders.
+- Preserve inclusion of pending and verified submissions in outstanding calculations; rejected submissions must not reduce the outstanding amount.
+- Preserve approved, active cycle participants only.
+- Preserve active-cycle filtering, platform-round filtering, round ordering and the existing next-round scheduled-date gate.
+- Keep the dashboard action aggregator read-only; do not call round-advancement or mutation services.
+- Preserve action labels, priorities, group/member details and destination URLs.
+
+### Status and verification boundary
+
+- Source audit: complete for these two hotspots.
+- Implementation: not yet applied.
+- Query-count regression tests: pending.
+- Runtime query measurements: pending.
+- Do not mark dashboard performance resolved until batching, tests and local verification are complete.
