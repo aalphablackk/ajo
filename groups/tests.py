@@ -7746,15 +7746,15 @@ class PriorRoundContributionEligibilityTests(ContributionServiceTests):
             submission_id=first_round_payment.id,
             actor=self.owner,
         )
-        second_prior_round = AjoRound.objects.create(
+        current_round.round_number = 3
+        current_round.save(update_fields=["round_number"])
+        AjoRound.objects.create(
             cycle=self.cycle,
             round_number=2,
             participant=self.owner_participant,
             status=AjoRound.Status.COMPLETED,
             contributions_open=True,
         )
-        current_round.round_number = 3
-        current_round.save(update_fields=["round_number"])
 
         with self.assertRaisesMessage(
             ValidationError,
