@@ -294,3 +294,8 @@ A passing Django test suite is necessary but not sufficient. Do not describe Ajo
 The payout workspace source audit found per-round funding summary queries and an ordered related-manager query that bypassed the payout-attempt prefetch cache. The authorized feature branch now contains a batched funding-summary service, ordered payout-attempt/review-event prefetch, and a one-round-versus-five-round query-growth regression test. The existing single-round service API and financial definitions are retained: verified contributions alone fund payouts; pending submissions remain separately reported; outstanding is expected minus verified, floored at zero.
 
 Commits: `955af93`, `265cd0b`, `da11b5e`. Local execution is pending. Keep this item unverified until the focused test, full suite, Django check, migration drift check and diff check pass. This does not close the end-to-end operational assurance gate.
+
+
+## Test runtime — baseline and optimization checkpoint
+
+The user reported 637 tests passing in 532.773 seconds. A source audit found repeated shared fixture creation in `GroupTestBase` and `ContributionServiceTests`. Stable fixtures have been moved to Django `setUpTestData()` while per-test client login remains in `setUp()`. This changes test setup only, not application behaviour or assertions. Local verification and measured speedup are pending. Preserve test isolation; do not remove or skip tests to reduce runtime.
