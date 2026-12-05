@@ -144,3 +144,14 @@ These are source-review findings/observations. Query growth, production media be
 - The authenticated base template loads Bootstrap CSS/JS from a public CDN without Subresource Integrity. This is a third-party availability/supply-chain dependency; decide whether to pin with SRI or self-host the assets.
 - `static/js/app.js` polls the unread-notification endpoint every 30 seconds on authenticated pages. It handles fetch failures, but does not prevent overlapping polls when a request takes longer than the interval. Low priority unless telemetry shows slow responses.
 - Global context processors run notification-count and owner-access queries on authenticated page renders. These are simple indexed existence/count queries today, but their aggregate impact should be included in page query measurements.
+
+
+## Reporting performance implementation — 2026-12-05
+
+- Reworked active member-round report data loading to prefetch eligible platform rounds for all relevant participants and aggregate verified/pending submissions by participant and round in one grouped query. The member report uses the same batched helper with its membership scope retained.
+- Replaced the owner report's per-round contribution aggregate queries with one grouped aggregate over the eligible open rounds.
+- Replaced the owner report's per-member verified/pending/rejected and historical contribution aggregate queries with grouped aggregates keyed by membership.
+- Replaced the per-round payout existence checks used by `payouts_not_recorded_count` with one lookup of payout round IDs.
+- Added a query-count regression test that compares the owner report query count before and after adding three approved active participants. The intended guard is that query count does not grow with the number of approved members.
+- Financial calculations, round eligibility, historical review filtering, owner/member scoping, and report output keys are intended to remain unchanged.
+- **Verification status: pending.** The implementation and regression test have been pushed to this feature branch through GitHub edits, but they have not yet been executed in the local Windows environment. Do not mark the performance finding resolved until the focused report tests, full suite, Django checks, migration check and diff check pass locally. Record actual before/after query counts after the test runs.
