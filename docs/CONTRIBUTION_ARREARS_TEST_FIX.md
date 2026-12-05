@@ -45,3 +45,31 @@ git status
 The arrears implementation remains unaccepted until the focused and full suites pass.
 A passing Django suite alone does not close the broader lifecycle, MySQL concurrency,
 browser, staging, or production-readiness gates.
+
+
+## Follow-up correction — malformed test-file line joins (2026-12-05)
+
+The first fixture-correction commit accidentally joined adjacent source lines at two
+locations in `groups/tests.py`, causing a SyntaxError during test-module import:
+- The `activate()` helper's closing dictionary brace and `data.update(overrides)`.
+- A test's `force_login(self.member)` call and following `self.client.post()`.
+
+Both exact joins have now been separated into valid Python statements. A fresh
+readback of the complete `groups/tests.py` file was scanned for the same patterns
+of adjacent statements and found no further matches. This is a text-level repository
+inspection, not a substitute for Python compilation or the user's local test run.
+
+Correction commits:
+- `8eff9f2` — restore the `activate()` helper line break.
+- `4441150` — restore the adjacent test statement line break.
+
+After pulling, validate syntax before creating a test database:
+
+```powershell
+python -m py_compile groups\tests.py
+python manage.py test groups.tests.PriorRoundContributionEligibilityTests
+```
+
+Only continue to the related and full test suites if compilation and all nine focused
+eligibility tests pass. The previous 133-test discovery run failed at import time and
+must not be treated as a valid test result.
