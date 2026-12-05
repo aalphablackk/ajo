@@ -93,3 +93,14 @@ AjoCircle must be demonstrated as one connected workflow, not merely a collectio
 10. Operational reliability: in-app/email notifications, scheduled reminders, failure visibility, private evidence access, audit trail, responsive browser usability and recovery from failed/retried requests.
 
 Evidence must include full lifecycle integration tests, real MySQL transaction/concurrency checks, role-based browser walkthroughs, staging email/scheduler checks and a signed-off acceptance matrix. Passing the Django suite alone is necessary but not sufficient. If any required step is unimplemented, ambiguous, manually recoverable only by database edits, or lacks evidence, record it as a release blocker rather than claiming 100% operational readiness.
+
+
+## Group workspace payout funding summaries — implementation pending local verification
+
+- Source review confirmed the payouts tab calculated funding separately for each displayed round. Each summary performed a cycle participant count plus separate verified and pending contribution aggregates; the view also ordered the prefetched payout-attempt relation again, bypassing its prefetch cache.
+- Added `get_round_funding_summaries(rounds=...)` to aggregate active participant counts by cycle and verified/pending contribution totals by round in bounded queries. The existing `get_round_funding_summary(round_id=...)` interface remains available and delegates to the batched implementation.
+- Updated the payout workspace to evaluate the round queryset once, build all funding summaries in one batch and prefetch payout attempts in recorded-date order together with their review events. The template-facing summary keys and funding calculations are preserved.
+- Added `test_payout_workspace_query_count_does_not_grow_with_rounds`, comparing the owner payouts tab with one versus five rounds and asserting all five expected/outstanding/verified/pending funding values.
+- Implementation commits: `955af93c8710598044176ed61c4619bf9ac87c47` (service), `265cd0bdcc05d7eefa0ee4a155a25d3ae0fd55f4` (view), `da11b5e65dc23354f0efa7586dfe2a520e61a5e5` (regression test).
+- **Verification pending:** the new focused test, full suite, Django check, migration drift check and `git diff --check` have not yet been run locally. Do not mark this optimization accepted until the user supplies those results.
+- This performance slice does not itself prove the end-to-end lifecycle release gate. The lifecycle matrix, multi-round integration path, MySQL concurrency checks, browser walkthroughs and staging operations checks remain outstanding.
