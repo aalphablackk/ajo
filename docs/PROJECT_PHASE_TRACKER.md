@@ -151,3 +151,13 @@ The 222.105s result is the current verified full-suite baseline. Per-class hotsp
 - Changed both fixture builders to `setUpTestData()` so the baseline records are created once per class. Made the API test data helper static so it can be called from class-level setup. Test methods, assertions, API requests, permissions and production code were not changed.
 - Commits: `c16a948` (`api/tests.py`) and `64cff82` (`accounts/test_dashboard_actions.py`).
 - Verification is pending. Re-run the focused API and dashboard tests, then the full serial suite and standard checks. Compare profiler output with the 241.871s baseline; do not claim an improvement until locally measured.
+
+
+### Verified profiling result — API and dashboard shared fixtures
+
+- User-reported focused verification: `python manage.py test api.tests.PayoutApiWorkflowTests accounts.test_dashboard_actions.DashboardActionCentreTests` — 34 tests passed in 5.575s.
+- User-reported full serial profile: `python manage.py test --testrunner=config.test_runner.ProfilingDiscoverRunner` — all 637 tests passed in 141.768s.
+- Compared with the immediately preceding profiled run (637 tests, 241.871s), this run was 100.103s faster (41.4%). Compared with the earlier 532.773s full-suite baseline, it was 391.005s faster (73.4%). Timings are environment-dependent; preserve the same serial MySQL test path for meaningful comparisons.
+- Standard checks reported clean: `python manage.py check`; `python manage.py makemigrations --check --dry-run` (no changes); `git diff --check`; clean working tree on `feature/functional-audit-ui-ux-polish`.
+- Updated profile leaders: `PayoutFundingServiceTests` 21.23s/56 tests; `RoundProgressionNotificationTests` 12.51s/40; `RoundProgressionEndpointTests` 12.13s/40; `RoundAdvancementServiceTests` 11.01s/44; `PayoutReviewServiceTests` 10.46s/48. Slowest individual method was `NotificationCentreTests.test_notification_list_shows_only_current_users_notifications` at 1.26s. No single remaining test method dominates the suite; avoid speculative fixture or production-code changes without a measured cause.
+- The shared API and dashboard fixture optimization is now locally verified. No tests were removed, skipped, or weakened, and no production code was changed for this optimization.
