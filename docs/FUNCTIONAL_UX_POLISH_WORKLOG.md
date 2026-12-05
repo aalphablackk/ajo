@@ -173,3 +173,12 @@ The implementation and regression tests are committed and pushed. The tests have
 - Dashboard optimization: source audit complete; implementation and regression tests not yet applied.
 - GitHub source inspection checkpoint: `c3a50ccd3e60eba40d91389633290ef045817756`.
 - Branch remains `feature/functional-audit-ui-ux-polish`. No merge or protected-branch operation performed.
+
+
+## Documentation continuity established — 2026-12-05
+
+- Created `docs/PROJECT_HANDOVER.md` to centralize architecture, branch safety, verified results, known risks and exact next tasks. Commit: `751661ee0878e585dbb55f0516f9d8f87e41dda8`.
+- Created `docs/PROJECT_PHASE_TRACKER.md` to track phase status and acceptance evidence. Commit: `4a5728876a2b1cb0bf49f9b011b0e6cbcc90d92b`.
+- Updated the security audit and worklog to supersede the stale reporting-verification-pending note with the user's later 628-test verification.
+- Dashboard source audit identified overdue-round and active-cycle progression query-growth patterns. No dashboard code has been changed and no dashboard tests have been run in this documentation pass.
+- All GitHub writes targeted `feature/functional-audit-ui-ux-polish`; no protected branch was modified and no merge was performed.
