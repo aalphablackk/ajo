@@ -29,7 +29,7 @@ from django.utils import timezone
 
 from .scheduling import calculate_payout_dates
 from decimal import Decimal
-from django.db.models import Sum
+from django.db.models import Count, Sum
 
 @transaction.atomic
 def create_historical_import_batch(
@@ -2541,15 +2541,83 @@ def reject_contribution_submission(
     )
 
     return submission
+def get_round_funding_summaries(*, rounds):
+    """
+    Build funding summaries for multiple rounds with bounded query growth.
+
+    Only verified contributions count toward funds available for payout.
+    The expected pool continues to use the active participant count for
+    each round's cycle, matching the single-round summary semantics.
+    """
+    rounds = list(rounds)
+    if not rounds:
+        return {}
+
+    round_ids = [ajo_round.pk for ajo_round in rounds]
+    cycle_ids = {ajo_round.cycle_id for ajo_round in rounds}
+
+    participant_counts = dict(
+        CycleParticipant.objects
+        .filter(
+            cycle_id__in=cycle_ids,
+            status=CycleParticipant.Status.ACTIVE,
+        )
+        .values("cycle_id")
+        .annotate(total=Count("id"))
+        .values_list("cycle_id", "total")
+    )
+
+    contribution_totals = {}
+    for row in (
+        ContributionSubmission.objects
+        .filter(
+            ajo_round_id__in=round_ids,
+            status__in=[
+                ContributionSubmission.Status.VERIFIED,
+                ContributionSubmission.Status.PENDING,
+            ],
+        )
+        .values("ajo_round_id", "status")
+        .annotate(total=Sum("amount"))
+    ):
+        contribution_totals[(row["ajo_round_id"], row["status"])] = (
+            row["total"] or Decimal("0.00")
+        )
+
+    summaries = {}
+    for ajo_round in rounds:
+        participant_count = participant_counts.get(ajo_round.cycle_id, 0)
+        expected_amount = (
+            ajo_round.cycle.contribution_amount * participant_count
+        )
+        verified_amount = contribution_totals.get(
+            (ajo_round.pk, ContributionSubmission.Status.VERIFIED),
+            Decimal("0.00"),
+        )
+        pending_amount = contribution_totals.get(
+            (ajo_round.pk, ContributionSubmission.Status.PENDING),
+            Decimal("0.00"),
+        )
+        outstanding_amount = max(
+            expected_amount - verified_amount,
+            Decimal("0.00"),
+        )
+
+        summaries[ajo_round.pk] = {
+            "round": ajo_round,
+            "participant_count": participant_count,
+            "expected_amount": expected_amount,
+            "verified_amount": verified_amount,
+            "pending_amount": pending_amount,
+            "outstanding_amount": outstanding_amount,
+            "is_fully_funded": verified_amount >= expected_amount,
+        }
+
+    return summaries
+
+
 def get_round_funding_summary(*, round_id):
-    """
-    Calculate the expected pool, verified contributions,
-    pending contributions, and outstanding balance for a round.
-
-    Only verified contributions count toward funds available
-    for payout.
-    """
-
+    """Return the existing single-round funding summary interface."""
     ajo_round = (
         AjoRound.objects
         .select_related("cycle")
@@ -2560,51 +2628,7 @@ def get_round_funding_summary(*, round_id):
     if not ajo_round:
         raise ValidationError("The selected payout round does not exist.")
 
-    cycle = ajo_round.cycle
-
-    participant_count = CycleParticipant.objects.filter(
-        cycle=cycle,
-        status=CycleParticipant.Status.ACTIVE,
-    ).count()
-
-    expected_amount = (
-        cycle.contribution_amount * participant_count
-    )
-
-    verified_amount = (
-        ContributionSubmission.objects
-        .filter(
-            ajo_round=ajo_round,
-            status=ContributionSubmission.Status.VERIFIED,
-        )
-        .aggregate(total=Sum("amount"))["total"]
-        or Decimal("0.00")
-    )
-
-    pending_amount = (
-        ContributionSubmission.objects
-        .filter(
-            ajo_round=ajo_round,
-            status=ContributionSubmission.Status.PENDING,
-        )
-        .aggregate(total=Sum("amount"))["total"]
-        or Decimal("0.00")
-    )
-
-    outstanding_amount = max(
-        expected_amount - verified_amount,
-        Decimal("0.00"),
-    )
-
-    return {
-        "round": ajo_round,
-        "participant_count": participant_count,
-        "expected_amount": expected_amount,
-        "verified_amount": verified_amount,
-        "pending_amount": pending_amount,
-        "outstanding_amount": outstanding_amount,
-        "is_fully_funded": verified_amount >= expected_amount,
-    }
+    return get_round_funding_summaries(rounds=[ajo_round])[ajo_round.pk]
 
 @transaction.atomic
 def record_payout(
