@@ -660,7 +660,13 @@ class HistoricalContributionForm(forms.Form):
         widget=forms.Textarea(attrs={"class": "form-control", "rows": 2}),
     )
 
-    def __init__(self, *args, cycle=None, **kwargs):
+    def __init__(
+        self,
+        *args,
+        cycle=None,
+        participant_choices=None,
+        **kwargs,
+    ):
         super().__init__(*args, **kwargs)
         if cycle:
             self.fields["participant"].queryset = (
@@ -671,6 +677,8 @@ class HistoricalContributionForm(forms.Form):
                 .select_related("membership__user")
                 .order_by("payout_position")
             )
+        if participant_choices is not None:
+            self.fields["participant"].choices = participant_choices
 
     def clean_contribution_date(self):
         value = self.cleaned_data["contribution_date"]
