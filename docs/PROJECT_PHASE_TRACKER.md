@@ -10,13 +10,13 @@ Authorized branch: `feature/functional-audit-ui-ux-polish`
 | Dashboard action performance | Verified (user-reported) | 18/18 focused dashboard tests and 632/632 full-suite tests passed locally; Django check, migration drift check and diff check clean; working tree clean and branch synchronized. Query-growth assertion passed, but exact SQL query totals were not printed. |
 | Historical import performance and validation | Verified (user-reported) | 20/20 focused historical tests and 636/636 full-suite tests passed locally; Django system check, migration drift check and diff check clean; working tree clean and branch synchronized. Query-growth tests passed, but exact SQL counts were not printed. |
 | Group workspace and payout funding performance | Verified (user-reported) | Batched funding summaries, ordered prefetch and one-versus-five-round query-growth regression test are committed; user reports focused 56 tests and full 637 tests passed, with checks clean. |
-| Notification and email reliability | In progress | Reminder behaviour exists; synchronous best-effort email path needs failure visibility, retry/outbox assessment and deployment scheduler verification. |
-| Financial invariants and concurrency | Not started | Verify contribution, payout, round progression, membership and cycle mutations; transaction/locking tests against production DB. |
-| Security and authorization | In progress | Cycle visibility fixes and evidence access controls exist; full route/role/object-scope matrix, upload validation and deployment settings remain. |
-| UI/UX consistency and responsive behaviour | In progress | Guided landing page exists; remaining templates, mobile layouts and authenticated/anonymous browser checks pending. |
+| Notification and email reliability | In progress | Registration, unverified-login and resend feedback directs users to Inbox and Spam/Junk; password-reset completion already does. Local regression verification and CI result for the latest copy change pending. Durable email retry/outbox and deployed scheduler verification remain open. |
+| Financial invariants and concurrency | Automated scenarios verified | Five MariaDB concurrency races and the connected three-round lifecycle scenario pass locally; deadlock/timeout recovery, transient retries and multi-process traffic remain. |
+| Security and authorization | In progress | Major account, API, group, evidence and financial paths source-reviewed; reconcile the complete route/role/object-scope matrix and close remaining uncovered paths. Production email-backend guard negative test verified locally; CI confirmation pending. |
+| UI/UX consistency and responsive behaviour | In progress | Public onboarding and auth feedback improved, including Inbox/Spam/Junk guidance. Remaining authenticated/anonymous templates and responsive browser walkthroughs pending. |
 | Accessibility | Not started | Keyboard/focus, labels, contrast, reduced motion and screen-reader review. |
-| End-to-end lifecycle verification | Not started — release-critical | Prove the complete owner/member lifecycle from account registration and group creation through setup, invitations/approval, cycle activation, every contribution round, contribution review/re-submission, payout evidence/recipient confirmation or dispute resolution, automatic/authorized progression, final-round closure and completed-cycle reporting. Cover existing-Ajo start-tracking and basic migration paths. Require browser walkthroughs, full lifecycle integration tests, MySQL transaction/concurrency tests and staging checks. No release/100% operational claim until all gates pass. |
-| Production readiness | Not started | Persistent private media, backup/restore, static assets, SMTP, scheduler, monitoring, CI and staging validation. |
+| End-to-end lifecycle verification | Automated integration verified; browser acceptance pending | Connected three-round integration tests (2/2) and five MariaDB concurrency tests (5/5) are user-verified. Browser owner/member/recipient journeys, responsive checks, start-tracking/basic-migration walkthroughs and staging operations remain. |
+| Production readiness | Partially verified; staging gates open | MariaDB CI run #14 passed the earlier code checkpoint; local 653-test suite, checks, collectstatic and production email-backend negative test now reported. Latest email-guard CI run and live SMTP, scheduler, persistent media, backup/restore, cache table, monitoring, rollback and staging remain. |
 | Final acceptance and release review | Not started | All acceptance gates, tests, documentation and staging/browser checks must pass. |
 
 ## Current verified test evidence
@@ -352,3 +352,23 @@ Status: **implemented; latest CI execution pending**. Do not mark the guard veri
 Latest application/configuration checkpoint: `fef10ff5d7e099fc6a4e246236e8aa28e13a1d90` on `feature/functional-audit-ui-ux-polish`; subsequent commits update documentation only. The production email-backend fail-fast guard and its CI negative configuration check are now committed. CI run #29 was cancelled by a subsequent push; run #34 for the latest checkpoint was pending at the time of review. No CI pass is claimed for this change yet.
 
 The owner-reported 653/653 local suite and CI run #14 remain valid evidence for the preceding Pillow 13 code checkpoint, but must not be attributed to the newly changed settings/CI files. Re-run the relevant local checks and wait for a successful workflow before closing this small configuration-hardening verification item.
+
+
+## Latest user-reported verification — 2026-12-06
+
+On the authorized branch after pulling `bb66e59`, the user reported:
+- `python manage.py check`: clean.
+- `python manage.py makemigrations --check --dry-run`: no changes.
+- `python manage.py test groups.test_mariadb_concurrency`: 5/5 passed.
+- `python manage.py test --timing`: 653/653 passed.
+- `python manage.py collectstatic --noinput`: successful.
+- `git diff --check`: clean; working tree clean and synchronized.
+- Production-mode negative configuration check with console email backend raised the expected `ImproperlyConfigured` message rejecting console/dummy/locmem email backends. This verifies the guard locally; it does not prove real SMTP delivery.
+
+### Email verification UX follow-up
+
+- Registration success, unverified login, resend success and resend-throttle feedback now explicitly tell users to check Spam/Junk as well as Inbox; successful-delivery messages advise marking the email "Not spam".
+- Password-reset completion already includes spam-folder guidance.
+- Regression assertions were added for registration, unverified login and resend feedback.
+- Latest code commits: `1c1a48f`, `816729c`, plus the resend-throttle copy follow-up.
+- These latest copy/test edits still require local focused account tests and a full suite run. GitHub Actions run #42 was observed in progress for the test commit; its final result must be checked.
