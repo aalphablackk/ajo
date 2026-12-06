@@ -50,3 +50,21 @@ Expected focused discovery: four tests. Record the actual database vendor/versio
 - Browser walkthroughs, staging delivery, backup/restore, and production monitoring.
 
 Do not mark the concurrency gate complete until the owner reports the focused and full-suite results from MariaDB. Keep all work on `feature/functional-audit-ui-ux-polish`; do not switch to or push to `master` or `main`.
+
+
+## Local MariaDB concurrency verification — passed (2026-12-06)
+
+The project owner reports the following commands completed successfully on the authorized feature branch:
+
+- `python -m py_compile groups\\test_mariadb_concurrency.py`: passed.
+- `python manage.py test groups.test_mariadb_concurrency`: **4/4 passed** in 2.826s. Django discovered four tests and reported no skips.
+- `python manage.py test --timing`: **652/652 passed** in 58.380s (62.353s total including database setup/teardown).
+- `python manage.py check`: no issues.
+- `python manage.py makemigrations --check --dry-run`: no changes detected.
+- `git diff --check`: clean.
+- Git status: clean and synchronized with origin.
+- Verified local HEAD before this documentation update: `be7042a`.
+
+This is successful local concurrency regression evidence for the four specified races using the configured MariaDB-backed Django test setup. It does not prove every production interleaving or establish production readiness.
+
+The implementation and focused-test gate is now **locally verified**. Remaining concurrency/reliability work includes contribution-verification racing with payout recording, deadlock and lock-timeout recovery, transient-failure retry/idempotency, and multi-process web-server traffic. Browser role/device walkthroughs and staging/production operational checks also remain open.
