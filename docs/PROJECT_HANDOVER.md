@@ -456,3 +456,18 @@ System check identified no issues (0 silenced).
 ```
 
 This verifies that membership approve/reject and payout-dispute resolution endpoints reject GET requests for the targeted cases. The working tree was reported clean and synchronized with `origin/feature/functional-audit-ui-ux-polish` immediately afterward. This is focused local evidence only; broader authorization, browser and staging acceptance remains open.
+
+
+## Latest source-audit checkpoint — 2026-12-06
+
+Latest code checkpoint: `9d46684a9f7ebcd0136c0c9b9309efc9ae2af537` on `feature/functional-audit-ui-ux-polish`. The owner last reported a clean local checkout at `7f48cdc`; pull the later remote commits before resuming local work.
+
+Email verification now requires explicit POST confirmation. GET renders a confirmation page without changing email-verified state. Registration and resend flows report actual email delivery failures; resend failure releases the throttle. Added coverage proving a support requester can see a public staff response but not an internal staff note.
+
+The affected shared/public/auth templates now use Django static tags instead of hard-coded static logo paths. The cycle overview has an explicit button type and valid template inheritance ordering. The shared loading indicator inserts labels as text rather than HTML.
+
+Source checks covered all 68 templates and the principal production Python modules. No missing POST CSRF tags, multipart file-form omissions, unresolved named route tags, placeholder or JavaScript links, missing image alt text, unsafe safe-filter use, or the inspected dangerous dynamic-execution/raw-SQL patterns were found in that scope.
+
+GitHub Actions run #77 passed all 658 MariaDB tests in 18.813s, dependency auditing, Django checks, production deployment checks, production email-backend rejection, migration drift and collectstatic (174 copied, 500 post-processed).
+
+This is source and automated verification. Browser/device and accessibility walkthroughs, actual SMTP/DNS, deployed scheduler, PostgreSQL if selected, persistent private media, backup/restore, monitoring and rollback remain open. Do not mark production readiness complete until those gates have evidence.
