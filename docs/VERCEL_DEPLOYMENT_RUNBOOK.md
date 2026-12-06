@@ -47,7 +47,7 @@ AjoCircle uploads receipts through the backend using authenticated delivery. Do 
 
 ## 4. Migrate existing images and evidence before database cutover
 
-The source MySQL database and the existing local folders must remain available while this operation runs.
+The current source database has been identified as MariaDB 12.3.2. Django connects to it through `django.db.backends.mysql`, which is the shared Django backend for MySQL and MariaDB. Keep the source MariaDB database and the existing local folders available while this operation runs.
 
 Expected local sources:
 - Profile images: MEDIA_ROOT (normally the project media\ folder).
@@ -93,18 +93,18 @@ After retrieval verification:
 
 If the command reports missing files or a Cloudinary ID conflict, stop and resolve it. Do not cut over with missing or mismatched evidence.
 
-## 5. Export the MySQL application data
+## 5. Export the MariaDB application data
 
-Take a full native MySQL backup first for disaster recovery. Also create a Django application-data fixture for portable transfer. The repository now ignores the deployment-backups folder, SQL dumps and backup files; keep the artifacts there locally and do not commit them.
+Take a full native MariaDB backup first for disaster recovery. Also create a Django application-data fixture for portable transfer. The repository now ignores the deployment-backups folder, SQL dumps and backup files; keep the artifacts there locally and do not commit them.
 
-With the local .env still connected to MySQL, use the database name/user/host/port from your .env. This command prompts for the password (it is not placed in your command history):
+With the local .env still connected to the source MariaDB server, use the database name/user/host/port from your .env. Use a `mariadb-dump`/`mysqldump` client version compatible with the actual server version; do not assume the executable's product name identifies the server. The command prompts for the password (it is not placed in your command history):
 
 ```powershell
 New-Item -ItemType Directory -Force .\deployment-backups
-mysqldump --host=127.0.0.1 --port=3306 --user=root --password --single-transaction --routines --triggers --events --hex-blob --default-character-set=utf8mb4 ajo_db --result-file=.\deployment-backups\ajocircle-mysql-full.sql
+mariadb-dump --host=127.0.0.1 --port=3306 --user=root --password --single-transaction --routines --triggers --events --hex-blob --default-character-set=utf8mb4 ajo_db --result-file=.\deployment-backups\ajocircle-mysql-full.sql
 ```
 
-Replace `root`, `3306` and `ajo_db` with the actual `DB_USER`, `DB_PORT` and `DB_NAME`. If the `mysqldump` executable is not on PATH, use MySQL Workbench's Data Export tool to create a full backup and save it under `deployment-backups`.
+Replace `root`, `3306` and `ajo_db` with the actual `DB_USER`, `DB_PORT` and `DB_NAME`. If a compatible `mariadb-dump` executable is not on PATH, use a matching MariaDB installation's backup client or a verified database export tool and save the result under `deployment-backups`. Do not use an older bundled client just because it is named `mysqldump`; first confirm its compatibility with the active server.
 
 Then create the Django application-data fixture:
 ```powershell
@@ -122,7 +122,7 @@ The fixture is an application-data export, not a replacement for the native MySQ
 2. Copy both provider connection strings:
    - Pooled connection URL for Vercel application traffic.
    - Direct connection URL for local migrations, data import and backup/restore.
-3. Keep the source MySQL database unchanged while preparing PostgreSQL.
+3. Keep the source MariaDB database unchanged while preparing PostgreSQL.
 4. For the local import session, change only local .env:
    - Set DATABASE_URL to the direct PostgreSQL URL.
    - Set DB_TRANSACTION_POOLING=False for the local direct connection (or leave it unset in development; it defaults to False).
@@ -153,7 +153,7 @@ python manage.py makemigrations --check --dry-run
 python manage.py test --noinput
 ```
 
-Do not restore a MySQL SQL dump directly into PostgreSQL. Django creates the PostgreSQL schema; a portable fixture or purpose-built ETL imports application data.
+Do not restore a MariaDB SQL dump directly into PostgreSQL. Django creates the PostgreSQL schema; a portable fixture or purpose-built ETL imports application data.
 
 Before cutover compare:
 - Users and email-verification state.
@@ -234,9 +234,9 @@ Schedule: 0 19 * * * UTC (20:00 Nigeria time; on Hobby, Cron execution has hour-
 
 ## 9. Backup and cutover
 
-- Keep MySQL in read-only/maintenance mode during the final cutover window.
+- Keep MariaDB in read-only/maintenance mode during the final cutover window.
 - Stop the old reminder schedule and write-producing workers.
-- Take a final consistent MySQL backup and final fixture/ETL delta.
+- Take a final consistent MariaDB backup and final fixture/ETL delta.
 - Confirm every referenced media file has a corresponding Cloudinary object.
 - Load the final data delta into PostgreSQL and compare row counts, relationships, financial totals and media mapping.
 - Take a managed PostgreSQL backup and maintain a separate Cloudinary asset inventory/backup plan.
