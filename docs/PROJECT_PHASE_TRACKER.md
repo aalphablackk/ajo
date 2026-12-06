@@ -468,3 +468,16 @@ The following issues were found and corrected on the authorized branch:
 GitHub Actions [run #77](https://github.com/aalphablackk/ajo/actions/runs/47658568858) passed on code checkpoint `9d46684a9f7ebcd0136c0c9b9309efc9ae2af537`. It passed the dependency audit (no known vulnerabilities reported), Django system checks, production deployment checks, production rejection of non-delivering email backends, migration-drift check, the full MariaDB suite (**658 tests passed in 18.813s**) and production static collection (**174 files copied, 500 post-processed**).
 
 The six template errors in the preceding CI attempt #76 were caused by putting `{% load static %}` before `{% extends %}` in `cycle_overview.html`. The order was corrected in `9d46684`; run #77 above verifies the corrected template and all 658 tests.
+
+
+## Deployment architecture phase — 2026-12-06
+
+- Owner-reported end-to-end functional workflow testing: **completed; owner confirms the application remains operational and reports no current workflow issue**.
+- Latest documentation-head CI: GitHub Actions run #84 for commit `4bbf4bd80bd50e3083f3e89517e2c3cabe257eb0` completed successfully.
+- Added `docs/DEPLOYMENT_ARCHITECTURE_DECISION.md` to record current-state code findings, hosting options, storage boundaries, region and scheduler implications.
+- Proposed (not approved/provisioned): Railway web + Cron in Singapore, Prisma Postgres in Singapore, Cloudflare R2 private evidence bucket, optional Cloudinary for profile images and live SMTP provider.
+- Vercel remains technically feasible but requires a serverless-oriented reminder trigger and durable external storage; its Python runtime is still documented as Beta.
+- No deployment file, provider account, production database, object bucket, domain, live email credential or storage migration was created.
+- Production readiness remains **OPEN / NOT APPROVED**. Functional acceptance does not establish live-provider, infrastructure, backup/restore, PostgreSQL, monitoring or rollback acceptance.
+- Next: obtain approval of provider combination/domain/email/budget, then implement PostgreSQL connection compatibility and private object storage in separately tested slices. Preserve the current evidence access checks and `FileResponse` semantics.
+
