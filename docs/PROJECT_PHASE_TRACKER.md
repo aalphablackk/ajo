@@ -264,3 +264,12 @@ The two new tests are discovered by the full suite; the suite total is now 648, 
 - Git working tree clean and synchronized with origin.
 - The fifth case (contribution verification racing with payout recording) is now verified in addition to the four prior races.
 - This supersedes the previous pending-execution note for the fifth test. Remaining: deadlock/lock-timeout recovery, retry/idempotency under transient failures, multi-process traffic, browser role/device walkthroughs, staging notifications/scheduler, private evidence access, backup/restore and production monitoring.
+
+
+## Production-readiness checkpoint — 2026-12-06
+
+- Added `.github/workflows/ci.yml` with MariaDB 11.4, dependency consistency, Django checks, migration drift, full-suite and collectstatic steps. Workflow is active in GitHub; no successful workflow run has yet been observed.
+- `PRIVATE_MEDIA_ROOT` is now configurable by environment and required to be explicitly configured as an absolute path when `ENVIRONMENT=production`. This prevents production from silently using the default application-directory path. A real persistent volume and backup/restore test are still required.
+- Added `docs/PRODUCTION_READINESS_AUDIT.md` as the current launch-gate checklist.
+- The previous owner-reported local baseline remains 5/5 MariaDB concurrency tests and 653/653 full tests. These results predate the settings and CI changes in this checkpoint.
+- Production remains blocked on host/domain selection, persistent-volume provisioning, CI execution, staging/browser lifecycle walkthrough, live SMTP, scheduler, cache-table setup, backup/restore, monitoring and release rollback.
