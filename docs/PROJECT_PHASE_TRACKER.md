@@ -5,7 +5,7 @@ Authorized branch: `feature/functional-audit-ui-ux-polish`
 
 | Phase | Status | Evidence / acceptance remaining |
 |---|---|---|
-| Initial functional/security audit baseline | In progress | Baseline source audit exists; complete route/object permission matrix and remaining source review. |
+| Initial functional/security audit baseline | In progress | Route inventory is now documented in `docs/ROUTE_AUTHORIZATION_MATRIX.md`; remaining work is targeted adversarial authorization verification, admin/staff review and browser acceptance. |
 | Reporting performance optimization | Verified (user-reported) | Batched implementation and query-growth test present; user reports 628/628 full suite and 38/38 focused tests passed. Exact query counts not separately recorded. |
 | Dashboard action performance | Verified (user-reported) | 18/18 focused dashboard tests and 632/632 full-suite tests passed locally; Django check, migration drift check and diff check clean; working tree clean and branch synchronized. Query-growth assertion passed, but exact SQL query totals were not printed. |
 | Historical import performance and validation | Verified (user-reported) | 20/20 focused historical tests and 636/636 full-suite tests passed locally; Django system check, migration drift check and diff check clean; working tree clean and branch synchronized. Query-growth tests passed, but exact SQL counts were not printed. |
@@ -372,3 +372,8 @@ On the authorized branch after pulling `bb66e59`, the user reported:
 - Regression assertions were added for registration, unverified login and resend feedback.
 - Latest code commits: `1c1a48f`, `816729c`, plus the resend-throttle copy follow-up.
 - These latest copy/test edits still require local focused account tests and a full suite run. GitHub Actions run #42 was observed in progress for the test commit; its final result must be checked.
+
+
+## Route authorization inventory update — 2026-12-06
+
+Added `docs/ROUTE_AUTHORIZATION_MATRIX.md` after reviewing the registered account, group and API URL configurations and the corresponding access-sensitive view paths. The document records authentication boundaries, owner/member/recipient scopes, public invitation data, requester-scoped support tickets, verified-active API permissions and the remaining adversarial/browser checks. It also records a low-priority design consideration: email verification currently uses a token-bearing GET endpoint, which automated email link scanners may prefetch.
