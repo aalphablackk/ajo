@@ -1,6 +1,6 @@
 """Tests for the read-only Cloudinary media verification command."""
 
-from io import BytesIO
+from io import BytesIO, StringIO
 from unittest.mock import Mock
 
 from django.core.management.base import CommandError
@@ -74,4 +74,4 @@ class CloudinaryMediaVerificationTests(SimpleTestCase):
     @override_settings(CLOUDINARY_STORAGE_ACTIVE=False)
     def test_command_refuses_to_run_when_cloudinary_is_inactive(self):
         with self.assertRaises(CommandError):
-            call_command("verify_cloudinary_media", stdout=BytesIO())
+            call_command("verify_cloudinary_media", stdout=StringIO())
