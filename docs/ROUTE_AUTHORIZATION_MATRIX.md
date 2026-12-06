@@ -98,3 +98,17 @@ Existing automated coverage in `groups/tests.py` and `api/tests.py` includes:
 Additional regression tests were added in this follow-up to assert that membership approve/reject and payout-dispute resolution reject GET requests with HTTP 405 and leave the underlying records unchanged. These new tests still require execution locally or in CI before they can be marked passed.
 
 No new authorization defect was confirmed by this source pass. Remaining boundaries are still the manual browser checks, staff/admin support review, and staging checks listed above. This is targeted source review plus regression coverage, not a claim of exhaustive penetration testing.
+
+
+## Authorization regression verification — 2026-12-06
+
+The owner reports the following local command completed successfully after pulling the latest feature-branch updates:
+
+```text
+python manage.py test groups.tests.MembershipManagementTests.test_membership_decisions_require_post groups.tests.PayoutEndpointTests.test_resolution_endpoint_requires_post
+Ran 2 tests in 1.396s
+OK
+System check identified no issues (0 silenced).
+```
+
+This verifies that membership approve/reject and payout-dispute resolution endpoints reject GET requests for the targeted cases. The working tree was reported clean and synchronized with `origin/feature/functional-audit-ui-ux-polish` immediately afterward. This is focused local evidence only; broader authorization, browser and staging acceptance remains open.
