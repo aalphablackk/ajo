@@ -27,6 +27,7 @@ from .models import (
 from .services import (
     activate_new_cycle,
     advance_round,
+    get_round_funding_summary,
     record_payout,
     submit_contribution,
     update_group_payment_details,
@@ -311,8 +312,6 @@ class MariaDBLifecycleConcurrencyTests(TransactionTestCase):
             self.assertEqual(payout_attempts.count(), 0)
 
         # Once verification has committed, the round must be fully funded.
-        from .services import get_round_funding_summary
-
         funding = get_round_funding_summary(round_id=self.first_round.pk)
         self.assertTrue(funding["is_fully_funded"])
         self.assertEqual(funding["outstanding_amount"], Decimal("0.00"))
