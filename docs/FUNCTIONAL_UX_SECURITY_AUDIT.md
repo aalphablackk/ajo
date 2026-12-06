@@ -360,3 +360,17 @@ The P1 configuration gap identified in the consolidated source audit has been ad
 Commits: `a67aa01` (settings guard), `9f686c2` and `0682ebd` (CI assertion), `fef10ff` (.env example).
 
 **Verification status:** implementation is committed; no push-triggered workflow run has yet been returned for the latest code/config commit. Treat the new CI negative test as pending until an actual workflow result and owner-side local checks are supplied. This closes the source/config implementation finding, not live SMTP delivery.
+
+
+## Authorization regression verification — 2026-12-06
+
+The owner reports the following local command completed successfully after pulling the latest feature-branch updates:
+
+```text
+python manage.py test groups.tests.MembershipManagementTests.test_membership_decisions_require_post groups.tests.PayoutEndpointTests.test_resolution_endpoint_requires_post
+Ran 2 tests in 1.396s
+OK
+System check identified no issues (0 silenced).
+```
+
+This verifies that membership approve/reject and payout-dispute resolution endpoints reject GET requests for the targeted cases. The working tree was reported clean and synchronized with `origin/feature/functional-audit-ui-ux-polish` immediately afterward. This is focused local evidence only; broader authorization, browser and staging acceptance remains open.
