@@ -296,3 +296,30 @@ The full-suite run includes the contribution-reminder tests. The migration-choic
 ### Final branch disposition
 
 The feature branch is clean locally, has no migration drift, and passes the reported full Django suite. The PR is mergeable against `master` and has no base-branch commits to catch up at the time of final audit. The remaining items above are production/release-readiness work and should be tracked separately rather than misrepresented as completed by this branch.
+
+## 15. Cloudinary migration and end-to-end retrieval verification — 6 December 2026
+
+### Source-database media cleanup and migration (operator-reported)
+
+- The local MySQL dataset contained two contribution records whose November 2026 evidence files were no longer available on the current workstation:
+  - Contribution #1: verified, amount retained, evidence path `contribution_evidence/2026/11/signature.jpg`.
+  - Contribution #2: rejected, amount retained, evidence path `contribution_evidence/2026/11/signature_01cWPkh.jpg`.
+- The operator approved overlooking these two missing test evidence files. Only the two `ContributionSubmission.evidence` references were cleared. Both contribution rows, their statuses, amounts, payment references, dates, member/group relationships and review history were preserved.
+- A UTF-8 Django data export was validated after this cleanup: 739 serialized records, 263,310 bytes. It is stored locally under `deployment-backups/ajo_post_cleanup_pre_cloudinary_20261206.json` and is not committed to Git. This is a logical fixture, not the native MySQL backup.
+- The operator ran `python manage.py migrate_local_media_to_cloudinary --execute`. The command reported 19 uploads and byte-size verifications, zero already-present assets skipped, and no database file-name changes. The 19 assets included public profile images and authenticated contribution/payout evidence, including PDF/raw assets.
+- The source database remains MySQL. PostgreSQL import, Vercel Preview deployment, live permission checks and production cutover have not been completed.
+
+### Reusable application-level Cloudinary verification
+
+- Added `accounts/management/commands/verify_cloudinary_media.py`, a read-only management command that inventories distinct referenced profile, contribution and payout media.
+- The command retrieves each complete object using its configured Django storage backend, validates non-empty content and known PDF/image signatures, compares downloaded byte counts with Cloudinary metadata, redacts signed URLs from error output, and exits unsuccessfully if any object fails.
+- Added `accounts/test_cloudinary_media_verification.py` with tests for complete PDF retrieval, JPEG/PNG signatures, empty content, signature mismatch, byte-size mismatch and refusal to run when Cloudinary is inactive.
+- Updated `docs/VERCEL_DEPLOYMENT_RUNBOOK.md` with the required post-upload command: `python manage.py verify_cloudinary_media`.
+
+### Verification still required
+
+- Pull the feature branch on the operator's workstation and run `python manage.py verify_cloudinary_media` against the real Cloudinary account and local MySQL database.
+- Run the focused test `python manage.py test accounts.test_cloudinary_media_verification` and the full Django suite. GitHub Actions results must be checked before claiming CI validation.
+- Verify the authorized owner/submitter/recipient evidence views and confirm unrelated users receive 404 responses, for both images and PDFs.
+- Complete and validate a native MySQL backup before the PostgreSQL rehearsal. Keep the local source media and database backups until cutover and restore checks are complete.
+
