@@ -525,3 +525,18 @@ GitHub Actions [run #47](https://github.com/aalphablackk/ajo/actions/runs/476486
 - Reaffirmed that financial evidence must remain authenticated/private and continue to be protected by existing Django owner/submitter/recipient authorization. Cloudinary default public delivery is unsuitable for payment evidence.
 - Reaffirmed that MySQL SQL dumps are backups, not directly portable PostgreSQL restore artifacts; data migration needs a rehearsed Django fixture/ETL into a schema created by Django migrations.
 - No provider credentials, Vercel project, Cloudinary media, target database or production deployment was created during this documentation stage.
+
+
+## 2026-12-06 — CineFlow Vercel deployment reference review
+
+- Reviewed the public `aalphablackk/Cineflow` main branch, including `setup/settings.py`, `setup/wsgi.py`, `setup/storage.py`, `requirements.txt`, root files and every application model module.
+- Reviewed deployment-related history: `b5c14ed` production settings, `c09fdeb` static configuration, `b594522` Cloudinary storage, and `0c7b8c0` profile image support.
+- Confirmed the reference source has root `manage.py`, `WSGI_APPLICATION`, `STATIC_ROOT`, PostgreSQL `DATABASE_URL` parsing through `dj-database-url` with SSL required, and a custom Cloudinary public image storage class.
+- No `vercel.json`, `api/index.py`, `.vercelignore`, `.python-version`, `.env.example` or GitHub Actions workflow was found in CineFlow's inspected `main` tree. Its README lists a Vercel demo URL, but Vercel dashboard configuration and deployment health could not be verified from source.
+- Current Vercel Django guidance supports auto-detection from root `manage.py`, reading `WSGI_APPLICATION`/`ASGI_APPLICATION`, and auto-running `collectstatic` when `STATIC_ROOT` is present. AjoCircle has these root Django/WSGI/static elements already.
+- Confirmed CineFlow's custom storage uploads `resource_type="image"` without authenticated delivery type, so its profile/poster images are public. It does not provide private receipt storage or remote file-open handling.
+- Recommended database URL parsing with pooled runtime URL and direct migration URL; flagged CineFlow's `conn_max_age=600` for explicit testing, not blind reuse.
+- Recommended separate Cloudinary policies: public profile images versus authenticated private contribution/payout evidence with protected retrieval and existing Django role checks. PDF delivery requires explicit account-level testing.
+- Confirmed no Vercel Cron configuration in the reference repository. AjoCircle's protected reminder route and `vercel.json` schedule remain separate work.
+- Added `docs/CINEFLOW_VERCEL_DEPLOYMENT_REVIEW.md` and updated the deployment runbook, handover, phase tracker, production audit and worklog.
+- No AjoCircle application code, cloud resources, environment secrets, uploaded assets or production database was changed.

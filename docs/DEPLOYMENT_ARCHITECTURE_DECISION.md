@@ -177,3 +177,38 @@ The current project is not yet ready for a Vercel deployment:
 The owner's migration idea is valid at the data-movement level but a MySQL `mysqldump` must not be restored directly into PostgreSQL. Use the dump as a consistent source backup, create the target schema using Django migrations, then use a rehearsed portable Django fixture or purpose-built ETL to move application rows. Migrate every referenced uploaded file separately and preserve row-to-file references. Freeze writes during final cutover and validate counts, relationships and financial totals before switching users.
 
 The previous green local run (658 tests) and CI run #90 (658 PostgreSQL + 658 MariaDB) remain the current regression evidence. Production is not yet approved; see the deployment plan for the staged implementation sequence.
+
+
+## CineFlow source review — deployment pattern and AjoCircle adaptations (2026-12-06)
+
+The owner supplied [CineFlow](https://github.com/aalphablackk/Cineflow) as a working reference. Its main branch was inspected, including `setup/settings.py`, `setup/wsgi.py`, `setup/storage.py`, all model modules, `requirements.txt`, deployment-related commit history and root file tree. Full findings are in `docs/CINEFLOW_VERCEL_DEPLOYMENT_REVIEW.md`.
+
+### Reusable Vercel pattern
+
+CineFlow has root `manage.py`, root `requirements.txt`, `WSGI_APPLICATION = "setup.wsgi.application"` and a WSGI module exporting `application`. The repository has no `vercel.json`, `api/index.py`, `.vercelignore` or custom build script. Current Vercel Django guidance confirms that it locates `manage.py`, resolves `WSGI_APPLICATION` or `ASGI_APPLICATION`, and runs `collectstatic` when `STATIC_ROOT` is configured.
+
+AjoCircle already matches this layout with root `manage.py`, `config.wsgi.application`, `STATIC_ROOT` and root `requirements.txt`. Start with Vercel's automatic Django detection. Do not add a custom `api/index.py` or generic framework configuration without a concrete Preview failure. A `vercel.json` is still needed for the scheduled reminder path.
+
+### PostgreSQL settings lesson
+
+CineFlow uses `dj_database_url.parse(config("DATABASE_URL"), conn_max_age=600, ssl_require=True)`, with `dj-database-url` and psycopg in its requirements. AjoCircle already has psycopg and PostgreSQL backend support but currently uses individual `DB_*` values and does not parse a database URL.
+
+Add `dj-database-url` or equivalent URL parsing and require TLS. Use a pooled connection string for Vercel request traffic and a direct string for migrations/backup operations. Do not copy the reference's `conn_max_age=600` blindly: test the actual managed PostgreSQL provider's pooler, Vercel instance reuse, function concurrency and connection budget.
+
+### Cloudinary distinction
+
+CineFlow configures Cloudinary with `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY` and `CLOUDINARY_API_SECRET`, then uses its custom `CloudinaryMediaStorage` as the default storage and explicitly on profile pictures. It uploads `resource_type="image"` and does not set an authenticated delivery type, so its files are public images. CineFlow has no private financial-evidence field in that storage layer.
+
+AjoCircle has three relevant upload fields: a profile `ImageField`, a contribution evidence `FileField` and a payout evidence `FileField`. The default storage can be made Cloudinary for public profile images, but the financial evidence fields must use a distinct authenticated Cloudinary storage/service. Keep the existing owner/submitter/recipient authorization before generating a short-lived signed retrieval link or proxying the file. The existing evidence views call `FieldFile.open("rb")`, so the new backend must implement read semantics or the views must deliberately switch to authorized signed delivery. Do not reuse CineFlow's image-only public storage class for receipts.
+
+Cloudinary supports PDFs as image resources in its standard PDF flow, but PDF delivery/security settings require explicit verification in the chosen account. Test both original PDF download and inline rendering on a Preview deployment.
+
+### Static-file lesson
+
+CineFlow uses `STATIC_ROOT`, `STATICFILES_DIRS` and standard `StaticFilesStorage`; its settings do not use WhiteNoise. Vercel's current Django guidance says it runs `collectstatic` and serves standard static output from its CDN. AjoCircle currently uses WhiteNoise compressed manifest storage. Keep that for now, then test a Vercel Preview and only simplify if needed. Check CSS, JavaScript, fonts, logos and manifest references.
+
+### What the source cannot reveal
+
+The public CineFlow repository does not include its Vercel dashboard configuration or secret values. It has no committed Vercel configuration file, so exact project root, linked Git branch, environment values, region and deployment log settings cannot be reconstructed from source. The README lists a Vercel demo URL, but the deployment itself was not independently accessible through the browser retrieval used in this review.
+
+The CineFlow repo also has no Vercel Cron configuration, so it does not solve AjoCircle's scheduled reminder requirement. Keep the protected reminder route and Cron entry in AjoCircle's own plan.

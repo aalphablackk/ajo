@@ -539,3 +539,30 @@ Root `README.md` is now a customer/user-facing product walkthrough. It explains 
 The feature branch is 256 commits ahead of `master` and has no divergence. A pull request to the default branch will be created after the product README/deployment-plan commit, and merge only after the pull-request CI is green. The current local checkout should remain on `feature/functional-audit-ui-ux-polish` until the owner pulls the merged default branch using their agreed branch workflow; no local branch switch is required for GitHub's PR merge.
 
 Next work after merge: implement PostgreSQL connection URL support, then the Cloudinary storage adapter and data/file migration tools as separate reviewed slices. Only after those pass should we add Vercel-specific build/cron configuration and deploy a preview. Never perform the production database cutover before a rehearsal and rollback test.
+
+
+## CineFlow Vercel reference findings — 2026-12-06
+
+The owner asked to inspect [aalphablackk/Cineflow](https://github.com/aalphablackk/Cineflow) and reuse relevant Vercel deployment lessons. Detailed source comparison: `docs/CINEFLOW_VERCEL_DEPLOYMENT_REVIEW.md`.
+
+Verified reference pattern:
+- Root `manage.py`, `requirements.txt`, `WSGI_APPLICATION = "setup.wsgi.application"`, `STATIC_ROOT`.
+- No committed `vercel.json`, `api/index.py`, `.vercelignore` or custom build script in the inspected CineFlow main tree.
+- PostgreSQL configured through `dj_database_url.parse(DATABASE_URL, conn_max_age=600, ssl_require=True)`.
+- Cloudinary config from three environment variables; public image storage is used for profile images and movie posters.
+- Static files use `STATIC_ROOT`, `STATICFILES_DIRS` and standard `StaticFilesStorage`; Vercel currently documents automatic Django detection and `collectstatic` when `STATIC_ROOT` is set.
+- No committed Vercel Cron configuration found.
+
+AjoCircle already has the standard root Django/WSGI layout. Do not add an unnecessary `api/index.py` or web-routing config. Add URL-based PostgreSQL configuration and TLS, test pooled connections, and keep direct connections for migrations/backups.
+
+Do not copy the CineFlow Cloudinary storage class for AjoCircle payment evidence: it stores public image assets using the default `upload` delivery type and does not implement remote read/open behaviour. AjoCircle profile pictures can use public Cloudinary storage, but contribution/payout evidence requires a separate authenticated-delivery storage service and protected retrieval following the current owner/submitter/recipient checks. PDF support/delivery must be tested explicitly.
+
+The reference repository cannot reveal its Vercel dashboard's environment variables, deployment region, linked Git branch or build overrides. No Vercel configuration files were committed in its main tree; exact dashboard deployment settings remain unknown. Do not claim they were independently verified.
+
+Next AjoCircle actions:
+1. Implement `DATABASE_URL` pooled runtime parsing and direct migration connection with tested SSL.
+2. Add public profile Cloudinary storage and authenticated evidence storage as separate backends.
+3. Ensure evidence views preserve access checks and work with remote file retrieval.
+4. Keep WhiteNoise static configuration until a Vercel Preview proves any change is required.
+5. Add protected reminder endpoint and `vercel.json` Cron entry.
+6. Validate all of this on a Vercel Preview before data cutover.

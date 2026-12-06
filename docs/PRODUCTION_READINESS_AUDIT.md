@@ -338,3 +338,18 @@ Do not treat this as deployment completion. Current launch gates:
 6. Preview/staging workflows, live SMTP, backups/restores, monitoring and rollback.
 
 **Production remains not approved** until these conditions are tested against the actual Vercel project, managed PostgreSQL database and Cloudinary environment.
+
+
+## CineFlow Vercel reference review — 2026-12-06
+
+Reviewed [aalphablackk/Cineflow](https://github.com/aalphablackk/Cineflow) main branch as a reference for the owner's Vercel deployment direction. The source has root `manage.py`, `requirements.txt`, `WSGI_APPLICATION`, `STATIC_ROOT), a `dj-database-url` PostgreSQL URL parser with SSL required, and a custom Cloudinary storage backend. No `vercel.json`, `api/index.py`, `.vercelignore` or GitHub Actions workflow is present in the inspected repository tree.
+
+The findings are documented in `docs/CINEFLOW_VERCEL_DEPLOYMENT_REVIEW.md`. Key guardrails for AjoCircle:
+- The current Vercel Django runtime can detect `manage.py` and WSGI/ASGI settings automatically; AjoCircle already has the required structure. Test Preview before adding custom entrypoint/routing files.
+- Add `DATABASE_URL` parsing with SSL and a pooled runtime URL, while keeping a direct URL for migrations/backups. Do not copy CineFlow's `conn_max_age=600` without testing connection pool behaviour.
+- CineFlow's Cloudinary storage uses public `upload` image delivery. It is appropriate for movie posters/profile photos, not confidential Ajo receipts.
+- AjoCircle needs authenticated Cloudinary evidence storage with protected retrieval and existing Django role checks.
+- CineFlow has no Vercel Cron implementation; AjoCircle still needs a protected endpoint and explicit cron schedule.
+- Keep current WhiteNoise manifest static configuration until a real Vercel Preview confirms whether it should change.
+
+No application code or deployment credentials were modified. This source review does not reveal CineFlow's private Vercel dashboard settings or prove its live deployment health.
