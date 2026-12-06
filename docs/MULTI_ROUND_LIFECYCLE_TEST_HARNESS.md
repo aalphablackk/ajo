@@ -59,3 +59,20 @@ Expected focused coverage at this checkpoint: 2 integration tests. The full-suit
 ## Verification boundary
 
 The code has been committed to the authorized feature branch. Until the user supplies local output, the tests are **implemented but unverified**. A passing serial Django suite still does not establish real MySQL concurrent-request behaviour, browser journeys at mobile/tablet/desktop widths, staging email delivery, scheduler execution, private evidence deployment or production recovery. Those remain separate release gates.
+
+## Local verification result — 2026-12-06
+
+The user pulled commit `34a4ca9` and reported the following local results:
+
+- `python -m py_compile groups\test_lifecycle_integration.py`: passed.
+- `python manage.py test groups.test_lifecycle_integration`: **2/2 passed** in 0.798s.
+- `python manage.py test --timing`: **648/648 passed** in 31.443s; total run 35.436s including database setup/teardown.
+- `python manage.py check`: no issues.
+- `python manage.py makemigrations --check --dry-run`: no changes detected.
+- `git diff --check`: clean.
+- `git status --short --branch`: clean and synchronized with `origin/feature/functional-audit-ui-ux-polish`.
+- `git log -1 --oneline`: `34a4ca9 test: assert scheduled dates and per-member settlement`.
+
+The full-suite count increased from the previously reported 646 to 648, with both new integration tests discovered and passing.
+
+This is user-reported local Django test verification. It does not prove MySQL concurrent-request safety, browser/device workflows, staging email/scheduler delivery, private media deployment or production recovery.
