@@ -174,3 +174,31 @@ After adding the contribution-verification versus payout-recording race, the use
 All five current concurrency scenarios are now locally verified: concurrent contribution cap enforcement, duplicate payment-reference rejection, one open payout attempt, competing round advancement without skipping, and contribution verification racing with payout recording. The latter asserts that a payout can be created only after the final verification commits and full funding is visible.
 
 This closes the current five-scenario local concurrency test gate, not all possible concurrency/recovery paths. Still open: deadlock/lock-timeout recovery, retry/idempotency under transient failures, multi-process traffic, browser role/device walkthroughs, staging email and scheduler, private evidence access, backup/restore, and production monitoring/logging.
+
+## Consolidated lifecycle and concurrency status — 2026-12-06
+
+This checkpoint supersedes earlier pending-execution notes in this document for the same implementation/test slices.
+
+### Verified implementation and local test evidence
+
+- Contribution arrears eligibility is enforced in the authoritative submission service. Earlier-round obligations are per member and per cycle; only owner-verified live contributions count; verified partial payments aggregate; pending/rejected submissions do not settle debt; reviewed detailed historical imports count; basic migration does not fabricate debt.
+- The owner reports `PriorRoundContributionEligibilityTests`: **9/9 passed**, contribution/round advancement focused set: **82/82 passed**, and the full suite at that checkpoint: **646/646 passed**.
+- `groups/test_lifecycle_integration.py` provides a connected three-participant/three-round scenario covering activation, payout order, rejected and partial contribution resubmission, verification, payout dispute/resolution/replacement, recipient confirmation, progression, notifications, review history and terminal state. The owner reports focused integration tests **2/2 passed** and the full suite **648/648 passed** at the harness checkpoint.
+- `groups/test_mariadb_concurrency.py` covers five independent-connection races: contribution cap, duplicate payment reference, one open payout attempt, competing round advancement, and contribution verification racing with payout recording. The owner reports **5/5 passed** against the configured MariaDB-backed test database.
+- Latest owner-reported post-Pillow-13 local regression: full serial Django suite **653/653 passed in 35.113s**; focused MariaDB concurrency suite **5/5 passed in 2.533s**; Django check clean; migration drift absent; collectstatic successful; diff check clean.
+- GitHub Actions run #14 passed dependency audit, Django checks, production-mode `check --deploy`, migration drift, full MariaDB suite and collectstatic for commit `463ed50923a98a97651ee91013d0312616343620`.
+
+### Financial completion semantics — retain this distinction
+
+Round progression is intentionally independent of payout settlement. The final scheduled round can complete the rotation cycle even if a payout remains unsettled. The three-round integration test confirms all payouts in its successful scenario, but does not alter the wider service policy. User-facing status and reports must distinguish **rotation schedule completed** from **financially settled**. Do not silently change this policy.
+
+### Remaining acceptance gates
+
+1. Owner/member/recipient browser walkthroughs on phone, tablet and desktop, including accessibility and recovery states.
+2. Separate end-to-end start-tracking and basic-migration walkthroughs in the browser; detailed historical import remains optional.
+3. PostgreSQL migration, regression and concurrency verification before adopting the intended PostgreSQL service. Current local/CI evidence is MariaDB.
+4. Real SMTP delivery, reminder scheduler execution and failure/recovery checks in staging.
+5. Private evidence access/persistence, encrypted backup and restore, operational monitoring and rollback in staging.
+6. Deadlock/lock-timeout recovery, injected transient failure/idempotency and multi-process web-worker testing beyond the five current race scenarios.
+
+**Status:** automated lifecycle and MariaDB regression gates are locally verified for the documented scenarios. The overall browser/staging/production lifecycle acceptance gate remains open.
