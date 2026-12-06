@@ -336,8 +336,9 @@ The feature branch is clean locally, has no migration drift, and passes the repo
 
 - Updated `groups/storage.py` to import the Cloudinary `api`, `uploader` and `utils` submodules explicitly at the point of use. The private-evidence NotFound exception is also imported explicitly.
 - Updated `accounts/storage.py` to use the same explicit SDK submodule imports for profile-image upload, retrieval, URL generation, existence, deletion and size operations.
-- Added `accounts/test_cloudinary_profile_storage.py` for public profile upload, download, metadata, and deletion paths.
-- Expanded `groups/test_cloudinary_storage.py` to cover private evidence metadata and deletion paths.
+- Added `accounts/test_cloudinary_profile_storage.py` for public profile upload, download, metadata, deletion and direct SDK-submodule import paths.
+- Expanded `groups/test_cloudinary_storage.py` to cover private evidence metadata, deletion and direct SDK-submodule import paths.
+- Corrected the profile upload regression assertion to account for the storage backend's intentionally randomized collision-safe filename.
 - Updated the deployment runbook to require the profile/private storage regression tests before the real Cloudinary retrieval verification.
 
 ### Verification status
