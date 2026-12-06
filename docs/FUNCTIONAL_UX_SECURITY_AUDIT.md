@@ -299,3 +299,51 @@ Commits: `955af93`, `265cd0b`, `da11b5e`. Local execution is pending. Keep this 
 ## Test runtime — baseline and optimization checkpoint
 
 The user reported 637 tests passing in 532.773 seconds. A source audit found repeated shared fixture creation in `GroupTestBase` and `ContributionServiceTests`. Stable fixtures have been moved to Django `setUpTestData()` while per-test client login remains in `setUp()`. This changes test setup only, not application behaviour or assertions. Local verification and measured speedup are pending. Preserve test isolation; do not remove or skip tests to reduce runtime.
+
+## Consolidated source-audit checkpoint — 2026-12-06
+
+This section supersedes earlier pending-status notes in this document where later verification is recorded. Reviewed the current authorized branch source at the latest code checkpoint preceding the documentation-only handover updates.
+
+### Source areas re-inspected
+
+- Root, account, group and versioned API route declarations.
+- Account registration, login, verification, password-reset throttling and support-ticket access.
+- Group workspace/report membership checks and group-scoped lifecycle views.
+- API permissions, serializers, group/cycle access helpers and contribution/payout actions.
+- Contribution/payout evidence storage, validation and download views.
+- Financial lifecycle service entry points, notification email dispatch and reminder generation.
+- Production settings, database backend selection, static storage and CI workflow.
+
+### Confirmed controls
+
+- All group routes other than the public invitation-detail page require authentication. The invitation page is read-only; membership requests are authenticated and POST-only.
+- State-changing group actions are POST-gated, either with `require_POST` or explicit POST handling in the view.
+- API views inherit a common permission class requiring an authenticated, active, email-verified account. Session authentication is configured, so authenticated unsafe API requests remain subject to Django REST Framework's CSRF enforcement.
+- API group queries are scoped to owned groups or approved memberships. Ordinary members see only their own membership, contribution and payout records; cycle/round access additionally requires active cycle participation. Owner-only review/recording/resolution operations and recipient-only payout confirmation/dispute are checked in views and authoritative services.
+- Group workspace and financial report require approved membership. Member report data is filtered to the member's own records; owner reports are group-wide.
+- Contribution evidence is stored using a private filesystem storage class that refuses public URLs. Download endpoints require authentication and limit access to the group owner and original submitter. Payout evidence is limited to the group owner and designated payout recipient. Responses use private/no-store, nosniff and controlled content types.
+- Evidence upload validation enforces a 5 MB cap, accepted JPG/PNG/PDF extensions, image format/content checks and a 40-megapixel ceiling. PDF validation currently checks header/trailer markers; it is not a full structural or malware scan.
+- API serializers expose operational fields but do not expose evidence storage paths or group bank account numbers.
+- Registration lowercases email addresses, validates passwords, normalizes Nigerian phone numbers and handles uniqueness races. Login and password-reset attempts are throttled using the configured cache. Email-verification tokens are time-limited and invalidated when verification state changes.
+- The core contribution, payout and round transitions are routed through transactional services. The owner-reported MariaDB concurrency suite covers five specific financial races; see `docs/MARIADB_CONCURRENCY_TESTS.md`.
+
+### Findings and remaining hardening
+
+1. **P1 — Production email backend is not strictly enforced by settings.** Production settings reject a missing SMTP host only when the configured backend is SMTP; they do not currently reject console, dummy or locmem email backends in production. Before launch, require an approved real delivery backend and verify real inbox delivery. Do not treat CI's SMTP-shaped placeholder configuration as deliverability evidence.
+2. **P1 — PostgreSQL execution is not yet verified.** Settings contain a PostgreSQL backend option and the owner intends to use Prisma Console for the later database phase. The current full local and CI evidence is MariaDB/MySQL. Run migrations, the full suite and critical transaction/concurrency tests against the actual PostgreSQL service before switching databases. Prisma Console is a database platform/dashboard reference here; this audit does not introduce Prisma ORM into the Django application.
+3. **P1 — Browser, responsive and accessibility acceptance remains open.** Source inspection cannot prove rendered behaviour. Owner/member/recipient journeys still need real browser checks at phone, tablet and desktop sizes, including keyboard/focus, labels, contrast, modal behaviour, loading/error/empty states and navigation.
+4. **P1 — Production operational integrations remain unverified.** Real SMTP/DNS, scheduled reminders, private evidence persistence, backup/restore, monitoring and rollback require staging evidence.
+5. **P2 — Notification email has no durable outbox/retry.** Delivery exceptions are logged after the financial transaction commits; in-app notifications persist, but failed email delivery is not automatically retried.
+6. **P2 — Reminder generation and several record lists need scale review.** Reminder processing currently performs per-round aggregate/participant work. Query-growth/load measurements and pagination review for large contribution, payout, notification and historical lists remain follow-up work; do not add speculative caching/indexes without measurements.
+7. **P2 — Upload hardening can be strengthened.** PDF checks are basic signature checks rather than full parser validation. Profile-picture handling has a separate validation path from financial evidence. Consider malware scanning/content disarm and safer PDF download defaults before scale.
+
+### Current audit classification
+
+- Core Django route/API authorization source review: **completed for the inspected account, group, evidence and API paths**; automated role/object tests exist.
+- Financial lifecycle source review and automated lifecycle coverage: **completed for the covered paths**, with known business semantics documented.
+- MariaDB concurrency scenarios: **locally verified 5/5** by the owner.
+- Full Django regression suite: **locally verified 653/653** by the owner after Pillow 13.0.0.
+- Dependency and production-mode CI checks: **passed in GitHub Actions run #14** for commit `463ed50923a98a97651ee91013d0312616343620`.
+- Rendered UI, browser/device, accessibility, PostgreSQL, staging and production acceptance: **not verified**.
+
+The audit is therefore a completed source-review and automated-regression checkpoint with explicit remaining acceptance gates. It is not a claim that every template has been reviewed line by line, that the application has passed a penetration test, or that it is production-ready.
