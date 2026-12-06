@@ -1,7 +1,7 @@
 {% load static %}
 <header class="mobile-header d-lg-none">
     <a class="app-brand" href="{% url 'home' %}" aria-label="AjoCircle home">
-        <img class="app-brand-logo" src="/static/images/ajocircle-logo.svg" alt="">
+        <img class="app-brand-logo" src="{% static 'images/ajocircle-logo.svg' %}" alt="">
         <span class="app-brand-name">AjoCircle</span>
     </a>
     <button class="mobile-menu-button" type="button" data-bs-toggle="offcanvas" data-bs-target="#mobileNavigation" aria-controls="mobileNavigation" aria-label="Open navigation menu">
@@ -11,7 +11,7 @@
 <div class="offcanvas offcanvas-start mobile-offcanvas d-lg-none" tabindex="-1" id="mobileNavigation" aria-labelledby="mobileNavigationLabel">
     <div class="offcanvas-header">
         <a class="app-brand" href="{% url 'home' %}" id="mobileNavigationLabel">
-            <img class="app-brand-logo" src="/static/images/ajocircle-logo.svg" alt="">
+            <img class="app-brand-logo" src="{% static 'images/ajocircle-logo.svg' %}" alt="">
             <span class="app-brand-name">AjoCircle</span>
         </a>
         <button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="Close navigation"></button>
