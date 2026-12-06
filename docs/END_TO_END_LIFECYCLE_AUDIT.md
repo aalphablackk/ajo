@@ -155,3 +155,8 @@ The user reports the configured database is MariaDB 12.3.2 through Django's MySQ
 This closes the local automated concurrency gate for the four tested races: concurrent contribution cap enforcement, duplicate payment-reference rejection, single open payout-attempt enforcement, and competing round advancement without skipping. It is not proof of all possible production interleavings.
 
 Still open: contribution verification racing with payout recording; deadlock/lock-timeout and transient failure recovery; multi-process web-server traffic; browser owner/member/recipient walkthroughs at mobile, tablet and desktop widths; staging email and reminder scheduler delivery; private evidence access; backup/restore; and production monitoring/logging. Do not claim full operational or production readiness until these are evidenced.
+
+
+### Additional concurrency coverage — pending local execution (2026-12-06)
+
+A fifth race test was added after the four-case MariaDB concurrency checkpoint: contribution verification and payout recording now execute concurrently against a round with one final pending contribution. The invariant is that payout recording can create a payout only if it observes committed, fully verified funding; if it checks first, it must reject without creating a payout. The contribution verification must persist in either ordering. The original four concurrency scenarios remain user-verified; this fifth case and the expanded 653-test suite are pending a fresh local run.
