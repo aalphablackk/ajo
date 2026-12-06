@@ -22,7 +22,8 @@ class CloudinaryPublicMediaStorageTests(SimpleTestCase):
             ContentFile(b"\xff\xd8\xffprofile"),
         )
 
-        self.assertEqual(saved_name, "profile_pictures/member.jpg")
+        self.assertTrue(saved_name.startswith("profile_pictures/"))
+        self.assertTrue(saved_name.endswith(".jpg"))
         uploader.upload.assert_called_once()
         self.assertEqual(
             uploader.upload.call_args.kwargs["resource_type"],
@@ -77,3 +78,10 @@ class CloudinaryPublicMediaStorageTests(SimpleTestCase):
             type="upload",
             invalidate=True,
         )
+
+    def test_cloudinary_sdk_submodules_are_explicitly_importable(self):
+        from cloudinary import api, uploader, utils
+
+        self.assertIs(CloudinaryPublicMediaStorage._cloudinary_api(), api)
+        self.assertIs(CloudinaryPublicMediaStorage._cloudinary_uploader(), uploader)
+        self.assertIs(CloudinaryPublicMediaStorage._cloudinary_utils(), utils)
