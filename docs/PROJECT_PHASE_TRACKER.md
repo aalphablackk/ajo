@@ -384,3 +384,9 @@ Added `docs/ROUTE_AUTHORIZATION_MATRIX.md` after reviewing the registered accoun
 GitHub Actions run [#47](https://github.com/aalphablackk/ajo/actions/runs/47648696731) passed for code commit `5c735c424f4bacba8d32804727cf573fe79fd2f8`. The job completed successfully for dependency installation/audit, Django system checks, production settings and `check --deploy`, the explicit negative assertion that production rejects console/dummy/locmem email backends, migration drift, the full Django suite against MariaDB and production static asset build.
 
 The full CI suite includes the new account-message assertions for Inbox and Spam/Junk guidance. This verifies the copy and template-message regression in CI; it does not establish live SMTP deliverability or inbox placement. Subsequent commits add documentation only.
+
+### 2026-12-06 authorization follow-up
+- Rechecked the state-changing group HTML handlers and API role/object scoping against the route authorization matrix.
+- Confirmed multi-action form handlers write only in POST branches; dedicated state-changing endpoints use POST protection.
+- Added regression tests for GET rejection on membership approve/reject and payout-dispute resolution. These tests are pending local/CI execution.
+- No new authorization defect confirmed in this targeted source pass. Browser, staff/admin support and staging acceptance remain open.
