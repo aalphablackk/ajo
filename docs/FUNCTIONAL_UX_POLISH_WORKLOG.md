@@ -396,3 +396,20 @@ Detailed historical imports with reviewed records are included; basic migration 
 ### Focused-test harness correction — 2026-12-05
 
 The first local run of `PriorRoundContributionEligibilityTests` reported 6 errors because the new test class used `self.submit()` without defining that helper after being based directly on `GroupTestBase`. This was a test-harness error; the existing 82 contribution/round-advancement tests passed in the separate run (user-reported). Added the missing helper in `groups/tests.py` (commit `ef3b6c241ab18294f01e61594415cae01a10409e`). The nine focused tests must be rerun before treating the policy implementation as verified. No claim of full-suite verification is made.
+
+
+## MariaDB concurrency verification — 2026-12-06
+
+The user ran the new concurrency module and full regression suite on the authorized feature branch:
+
+- Python compilation of `groups/test_mariadb_concurrency.py`: passed.
+- Focused concurrency tests: **4/4 passed** in 2.826s; four tests discovered, no skips reported.
+- Full serial Django suite: **652/652 passed** in 58.380s (62.353s total including database setup/teardown).
+- Django system check: clean.
+- Migration drift check: no changes detected.
+- `git diff --check`: clean.
+- Working tree clean and synchronized with origin at `be7042a` before this documentation update.
+
+This verifies the four implemented concurrent scenarios against the configured MariaDB-backed Django test setup: participant contribution cap, duplicate payment reference, single open payout attempt and competing round advancement. It supersedes the earlier pending-verification entry in the concurrency test workstream.
+
+Next: test the contribution-verification versus payout-recording race, then review deadlock/timeout recovery, transient retry/idempotency and multi-process traffic. Browser, staging and production operational gates remain outstanding.
