@@ -309,3 +309,14 @@ The owner has rerun the new settings guard and workflow locally. Results: compil
 GitHub Actions run #6 passed the initial MariaDB CI workflow. Run #7 adds dependency vulnerability audit and production-mode Django deployment checks and is pending. The release source of truth is `docs/PRODUCTION_READINESS_AUDIT.md`.
 
 Do not mark the phase complete or production approved until actual persistent storage, host/domain, live SMTP, scheduled reminders, backup/restore, staging user journey, monitoring and rollback have been verified. The latest repository changes remain on `feature/functional-audit-ui-ux-polish`; no merge to master/main or production deployment has been authorized.
+
+
+## Production-readiness handover update — 2026-12-06
+
+Authorized branch remains `feature/functional-audit-ui-ux-polish`. Do not switch to or merge into `master`/`main` without explicit authorization.
+
+The owner reports the pre-Pillow-update local checkout passed MariaDB concurrency 5/5 and the full Django suite 653/653, with Django checks, migration drift, collectstatic and diff checks clean. CI found vulnerabilities in Pillow 12.3.0; the requirement is now `Pillow>=13,<14` (commit `a17fcc3eeb74e82091dab1d80ef26d5ae1743ba5`). GitHub Actions run #11 for that commit passed dependency audit, production deployment checks, migration drift, the full MariaDB suite and static asset build.
+
+Next local step: pull the latest feature branch, install requirements, confirm the Pillow version, then rerun concurrency tests, the full suite and standard checks. The earlier local 653/653 result predates this dependency update.
+
+Production launch is still gated by real persistent private evidence storage, backups/restore, live SMTP, scheduled reminders, production cache table, staging owner/member/recipient walkthrough, monitoring and rollback. Audit source of truth: `docs/PRODUCTION_READINESS_AUDIT.md`.
