@@ -250,3 +250,23 @@ The four concurrent scenarios passed without skips in the configured MariaDB-bac
 This supersedes the earlier “implementation awaiting local run” note. Treat this as local automated verification, not proof of production readiness.
 
 Next engineering slice: inspect and add a focused race test for contribution verification occurring concurrently with payout recording, without weakening financial invariants. Then investigate deadlock/lock-timeout handling, transient retry/idempotency and multi-process behaviour. Keep browser walkthroughs (owner/member/recipient on mobile/tablet/desktop), staging email/scheduler, private evidence access, backup/restore and production monitoring on the release-blocker list. Continue only on `feature/functional-audit-ui-ux-polish`; do not switch to or push to `master`/`main`.
+
+
+## Follow-up concurrency test — pending local execution (2026-12-06)
+
+A fifth MariaDB race scenario has now been added in `groups/test_mariadb_concurrency.py`: contribution verification racing with payout recording. It asserts that payout creation is permitted only if the verification transaction commits first and the payout transaction observes a fully funded round; if payout checks first, it must reject and create no payout. The verified contribution must persist in either ordering.
+
+The previous four concurrency tests and 652-test suite were verified before this fifth test was added. The expanded test module is therefore **not yet verified**. Pull the latest branch and run:
+
+```powershell
+python -m py_compile groups\test_mariadb_concurrency.py
+python manage.py test groups.test_mariadb_concurrency
+python manage.py test --timing
+python manage.py check
+python manage.py makemigrations --check --dry-run
+git diff --check
+git status --short --branch
+git log -1 --oneline
+```
+
+Expected discovery: five focused tests and 653 total tests, subject to actual test discovery. Continue only on `feature/functional-audit-ui-ux-polish`.
