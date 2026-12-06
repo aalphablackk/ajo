@@ -37,7 +37,7 @@
             <div class="auth-card">
 
                 <div class="auth-card-heading">
-                    <div class="auth-icon"><img src="/static/images/ajocircle-logo.svg" alt="AjoCircle logo"></div>
+                    <div class="auth-icon"><img src="{% static 'images/ajocircle-logo.svg' %}" alt="AjoCircle logo"></div>
 
                     <h2>Create your account</h2>
 
@@ -46,6 +46,7 @@
 
                 <form method="POST" novalidate>
     {% csrf_token %}
+    {% if next %}<input type="hidden" name="next" value="{{ next }}">{% endif %}
 
     {{ form|crispy }}
 
@@ -65,7 +66,7 @@
 
                 <p class="auth-switch">
                     Already have an account?
-                    <a href="{% url 'accounts:login' %}">
+                    <a href="{% url 'accounts:login' %}{% if next %}?next={{ next|urlencode }}{% endif %}">
                         Sign in
                     </a>
                 </p>

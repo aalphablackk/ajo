@@ -1,0 +1,207 @@
+name: AjoCircle CI
+
+on:
+  push:
+    branches:
+      - feature/functional-audit-ui-ux-polish
+  pull_request:
+    branches:
+      - master
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ajocircle-ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  django:
+    name: Django checks and MariaDB test suite
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    services:
+      mariadb:
+        image: mariadb:11.4
+        env:
+          MARIADB_ROOT_PASSWORD: root-ci-password
+          MARIADB_DATABASE: ajocircle_ci
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="healthcheck.sh --connect --innodb_initialized"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=12
+
+    env:
+      ENVIRONMENT: development
+      DEBUG: "False"
+      SECRET_KEY: ci-only-not-a-production-secret
+      ALLOWED_HOSTS: localhost,127.0.0.1
+      DB_ENGINE: mysql
+      DB_NAME: ajocircle_ci
+      DB_USER: root
+      DB_PASSWORD: root-ci-password
+      DB_HOST: 127.0.0.1
+      DB_PORT: "3306"
+      EMAIL_BACKEND: django.core.mail.backends.locmem.EmailBackend
+      DEFAULT_FROM_EMAIL: ci@ajocircle.invalid
+      SITE_URL: http://localhost:8000
+      PYTHONUNBUFFERED: "1"
+
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements.txt
+
+      - name: Install MariaDB build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes pkg-config libmariadb-dev
+
+      - name: Install Python dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+          pip check
+
+      - name: Audit Python dependencies
+        run: |
+          pip install pip-audit
+          pip-audit -r requirements.txt
+
+      - name: Django system checks
+        run: python manage.py check
+
+      - name: Production settings and deployment checks
+        env:
+          ENVIRONMENT: production
+          DEBUG: "False"
+          SECRET_KEY: ci-only-production-check-secret
+          ALLOWED_HOSTS: ajocircle.example
+          CSRF_TRUSTED_ORIGINS: https://ajocircle.example
+          SITE_URL: https://ajocircle.example
+          PRIVATE_MEDIA_ROOT: /tmp/ajocircle-private-media
+          EMAIL_BACKEND: django.core.mail.backends.smtp.EmailBackend
+          EMAIL_HOST: smtp.example.invalid
+          EMAIL_PORT: "587"
+          EMAIL_HOST_USER: ci@example.invalid
+          EMAIL_HOST_PASSWORD: ci-only-not-a-real-password
+          DEFAULT_FROM_EMAIL: AjoCircle <ci@example.invalid>
+          TRUST_PROXY_SSL_HEADER: "True"
+        run: python manage.py check --deploy
+
+      - name: Ensure production rejects non-delivering email backends
+        env:
+          ENVIRONMENT: production
+          DEBUG: "False"
+          SECRET_KEY: ci-only-production-check-secret
+          ALLOWED_HOSTS: ajocircle.example
+          SITE_URL: https://ajocircle.example
+          PRIVATE_MEDIA_ROOT: /tmp/ajocircle-private-media
+          EMAIL_BACKEND: django.core.mail.backends.console.EmailBackend
+          DEFAULT_FROM_EMAIL: AjoCircle <ci@example.invalid>
+          TRUST_PROXY_SSL_HEADER: "True"
+        run: |
+          set +e
+          output="$(python manage.py check --deploy 2>&1)"
+          status=$?
+          set -e
+          if [ "$status" -eq 0 ]; then
+            echo "Production unexpectedly accepted the console email backend."
+            exit 1
+          fi
+          if ! printf '%s' "$output" | grep -Fq "Production must use a real email delivery backend"; then
+            printf '%s\n' "$output"
+            echo "Production failed for an unexpected reason."
+            exit 1
+          fi
+          echo "Production email-backend guard rejected the console backend as expected."
+
+      - name: Check migration drift
+        run: python manage.py makemigrations --check --dry-run
+
+      - name: Run full Django suite on MariaDB
+        run: python manage.py test --noinput
+
+      - name: Build production static assets
+        run: python manage.py collectstatic --noinput
+
+  django-postgresql:
+    name: Django checks and full test suite (PostgreSQL)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: ajocircle_ci
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: root-ci-password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd="pg_isready -U postgres -d ajocircle_ci"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=12
+
+    env:
+      ENVIRONMENT: development
+      DEBUG: "False"
+      SECRET_KEY: ci-only-not-a-production-secret
+      ALLOWED_HOSTS: localhost,127.0.0.1
+      DB_ENGINE: postgresql
+      DB_NAME: ajocircle_ci
+      DB_USER: postgres
+      DB_PASSWORD: root-ci-password
+      DB_HOST: 127.0.0.1
+      DB_PORT: "5432"
+      EMAIL_BACKEND: django.core.mail.backends.locmem.EmailBackend
+      DEFAULT_FROM_EMAIL: ci@ajocircle.invalid
+      SITE_URL: http://localhost:8000
+      PYTHONUNBUFFERED: "1"
+
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements.txt
+
+      - name: Install database build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes pkg-config libmariadb-dev
+
+      - name: Install Python dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+          pip check
+
+      - name: Django system checks
+        run: python manage.py check
+
+      - name: Check migration drift
+        run: python manage.py makemigrations --check --dry-run
+
+      - name: Run full Django suite on PostgreSQL
+        run: python manage.py test --noinput
+
+      - name: Build production static assets
+        run: python manage.py collectstatic --noinput

@@ -29,7 +29,7 @@ from django.utils import timezone
 
 from .scheduling import calculate_payout_dates
 from decimal import Decimal
-from django.db.models import Sum
+from django.db.models import Count, Sum
 
 @transaction.atomic
 def create_historical_import_batch(
@@ -369,6 +369,16 @@ def create_historical_contribution(
             "Historical contributions can only be recorded while the import is in draft."
         )
 
+    if (
+        not isinstance(contribution_date, date)
+        or isinstance(contribution_date, datetime)
+    ):
+        raise ValidationError("A valid contribution date is required.")
+    if contribution_date > timezone.localdate():
+        raise ValidationError(
+            "A historical contribution date cannot be in the future."
+        )
+
     # The round must belong to this cycle.
     ajo_round = (
         AjoRound.objects
@@ -491,6 +501,8 @@ def record_historical_payout(
         or isinstance(payout_date, datetime)
     ):
         raise ValidationError("A valid payout date is required.")
+    if payout_date > timezone.localdate():
+        raise ValidationError("A historical payout date cannot be in the future.")
 
     ajo_round = (
         AjoRound.objects
@@ -1769,6 +1781,92 @@ def notify_cycle_participants(
     return created_notifications
 
 
+def _get_prior_round_outstanding_obligation(*, cycle, participant, target_round):
+    """
+    Return the earliest unpaid earlier-round obligation for this participant.
+
+    Only owner-verified live submissions count. Completed, reviewed detailed
+    historical imports also count their recorded contribution amounts. Basic
+    migration intentionally has no granular contribution history, so those
+    imported rounds are not treated as unpaid obligations.
+    """
+    prior_rounds = list(
+        AjoRound.objects.filter(
+            cycle=cycle,
+            round_number__lt=target_round.round_number,
+            status=AjoRound.Status.COMPLETED,
+        ).order_by("round_number")
+    )
+    if not prior_rounds:
+        return None
+
+    platform_round_ids = [
+        item.id for item in prior_rounds
+        if item.record_source == AjoRound.RecordSource.PLATFORM
+    ]
+
+    verified_totals = {}
+    if platform_round_ids:
+        verified_totals = {
+            row["ajo_round_id"]: row["total"] or Decimal("0.00")
+            for row in (
+                ContributionSubmission.objects.filter(
+                    ajo_round_id__in=platform_round_ids,
+                    participant=participant,
+                    status=ContributionSubmission.Status.VERIFIED,
+                )
+                .values("ajo_round_id")
+                .annotate(total=Sum("amount"))
+            )
+        }
+
+    historical_round_ids = [
+        item.id for item in prior_rounds
+        if item.record_source == AjoRound.RecordSource.HISTORICAL
+    ]
+    detailed_import_is_reviewed = bool(historical_round_ids) and (
+        HistoricalImportBatch.objects.filter(
+            cycle=cycle,
+            migration_mode=HistoricalImportBatch.MigrationMode.DETAILED,
+            status__in=[
+                HistoricalImportBatch.Status.READY,
+                HistoricalImportBatch.Status.COMPLETED,
+            ],
+        ).exists()
+    )
+    historical_totals = {}
+    if historical_round_ids and detailed_import_is_reviewed:
+        historical_totals = {
+            row["ajo_round_id"]: row["total"] or Decimal("0.00")
+            for row in (
+                HistoricalContribution.objects.filter(
+                    ajo_round_id__in=historical_round_ids,
+                    participant=participant,
+                )
+                .values("ajo_round_id")
+                .annotate(total=Sum("amount"))
+            )
+        }
+
+    for prior_round in prior_rounds:
+        if prior_round.record_source == AjoRound.RecordSource.HISTORICAL:
+            if not detailed_import_is_reviewed:
+                continue
+            paid_total = historical_totals.get(
+                prior_round.id, Decimal("0.00")
+            )
+        else:
+            paid_total = verified_totals.get(
+                prior_round.id, Decimal("0.00")
+            )
+
+        outstanding = cycle.contribution_amount - paid_total
+        if outstanding > Decimal("0.00"):
+            return prior_round, outstanding
+
+    return None
+
+
 @transaction.atomic
 def submit_contribution(
     *,
@@ -1902,6 +2000,21 @@ def submit_contribution(
     if not ajo_round.contributions_open:
         raise ValidationError(
             "Contribution collection for this round is closed."
+        )
+
+    # A member must settle every earlier completed round before paying
+    # into a later round. Pending/rejected submissions do not settle debt.
+    prior_obligation = _get_prior_round_outstanding_obligation(
+        cycle=cycle,
+        participant=participant,
+        target_round=ajo_round,
+    )
+    if prior_obligation:
+        prior_round, outstanding = prior_obligation
+        raise ValidationError(
+            f"You must first clear your outstanding contribution of "
+            f"₦{outstanding:,.2f} for Round {prior_round.round_number}. "
+            "Only owner-verified payments count as settled."
         )
 
     # Validate the submitted amount.
@@ -2529,15 +2642,83 @@ def reject_contribution_submission(
     )
 
     return submission
+def get_round_funding_summaries(*, rounds):
+    """
+    Build funding summaries for multiple rounds with bounded query growth.
+
+    Only verified contributions count toward funds available for payout.
+    The expected pool continues to use the active participant count for
+    each round's cycle, matching the single-round summary semantics.
+    """
+    rounds = list(rounds)
+    if not rounds:
+        return {}
+
+    round_ids = [ajo_round.pk for ajo_round in rounds]
+    cycle_ids = {ajo_round.cycle_id for ajo_round in rounds}
+
+    participant_counts = dict(
+        CycleParticipant.objects
+        .filter(
+            cycle_id__in=cycle_ids,
+            status=CycleParticipant.Status.ACTIVE,
+        )
+        .values("cycle_id")
+        .annotate(total=Count("id"))
+        .values_list("cycle_id", "total")
+    )
+
+    contribution_totals = {}
+    for row in (
+        ContributionSubmission.objects
+        .filter(
+            ajo_round_id__in=round_ids,
+            status__in=[
+                ContributionSubmission.Status.VERIFIED,
+                ContributionSubmission.Status.PENDING,
+            ],
+        )
+        .values("ajo_round_id", "status")
+        .annotate(total=Sum("amount"))
+    ):
+        contribution_totals[(row["ajo_round_id"], row["status"])] = (
+            row["total"] or Decimal("0.00")
+        )
+
+    summaries = {}
+    for ajo_round in rounds:
+        participant_count = participant_counts.get(ajo_round.cycle_id, 0)
+        expected_amount = (
+            ajo_round.cycle.contribution_amount * participant_count
+        )
+        verified_amount = contribution_totals.get(
+            (ajo_round.pk, ContributionSubmission.Status.VERIFIED),
+            Decimal("0.00"),
+        )
+        pending_amount = contribution_totals.get(
+            (ajo_round.pk, ContributionSubmission.Status.PENDING),
+            Decimal("0.00"),
+        )
+        outstanding_amount = max(
+            expected_amount - verified_amount,
+            Decimal("0.00"),
+        )
+
+        summaries[ajo_round.pk] = {
+            "round": ajo_round,
+            "participant_count": participant_count,
+            "expected_amount": expected_amount,
+            "verified_amount": verified_amount,
+            "pending_amount": pending_amount,
+            "outstanding_amount": outstanding_amount,
+            "is_fully_funded": verified_amount >= expected_amount,
+        }
+
+    return summaries
+
+
 def get_round_funding_summary(*, round_id):
-    """
-    Calculate the expected pool, verified contributions,
-    pending contributions, and outstanding balance for a round.
-
-    Only verified contributions count toward funds available
-    for payout.
-    """
-
+    """Return the existing single-round funding summary interface."""
     ajo_round = (
         AjoRound.objects
         .select_related("cycle")
@@ -2548,51 +2729,7 @@ def get_round_funding_summary(*, round_id):
     if not ajo_round:
         raise ValidationError("The selected payout round does not exist.")
 
-    cycle = ajo_round.cycle
-
-    participant_count = CycleParticipant.objects.filter(
-        cycle=cycle,
-        status=CycleParticipant.Status.ACTIVE,
-    ).count()
-
-    expected_amount = (
-        cycle.contribution_amount * participant_count
-    )
-
-    verified_amount = (
-        ContributionSubmission.objects
-        .filter(
-            ajo_round=ajo_round,
-            status=ContributionSubmission.Status.VERIFIED,
-        )
-        .aggregate(total=Sum("amount"))["total"]
-        or Decimal("0.00")
-    )
-
-    pending_amount = (
-        ContributionSubmission.objects
-        .filter(
-            ajo_round=ajo_round,
-            status=ContributionSubmission.Status.PENDING,
-        )
-        .aggregate(total=Sum("amount"))["total"]
-        or Decimal("0.00")
-    )
-
-    outstanding_amount = max(
-        expected_amount - verified_amount,
-        Decimal("0.00"),
-    )
-
-    return {
-        "round": ajo_round,
-        "participant_count": participant_count,
-        "expected_amount": expected_amount,
-        "verified_amount": verified_amount,
-        "pending_amount": pending_amount,
-        "outstanding_amount": outstanding_amount,
-        "is_fully_funded": verified_amount >= expected_amount,
-    }
+    return get_round_funding_summaries(rounds=[ajo_round])[ajo_round.pk]
 
 @transaction.atomic
 def record_payout(

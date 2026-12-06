@@ -96,7 +96,7 @@
 
                     <p class="invitation-auth-note">
                         Don't have an account?
-                        <a href="{% url 'accounts:register' %}">Create an account</a>
+                        <a href="{% url 'accounts:register' %}?next={{ request.path|urlencode }}">Create an account</a>
                     </p>
 
                 {% endif %}

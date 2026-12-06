@@ -1,5 +1,8 @@
 from django.contrib.auth import get_user_model
 from django.test import TestCase
+from django.db import connection
+from django.test.utils import CaptureQueriesContext
+from unittest.mock import patch
 from django.urls import reverse
 from django.utils import timezone
 from datetime import timedelta
@@ -24,24 +27,25 @@ User = get_user_model()
 
 
 class DashboardActionCentreTests(TestCase):
-    def setUp(self):
-        self.owner = User.objects.create_user(
+    @classmethod
+    def setUpTestData(cls):
+        cls.owner = User.objects.create_user(
             email="action-owner@example.com",
             full_name="Action Owner",
             password="StrongPassword!2026",
         )
-        self.member = User.objects.create_user(
+        cls.member = User.objects.create_user(
             email="action-member@example.com",
             full_name="Action Member",
             password="StrongPassword!2026",
         )
-        self.other_user = User.objects.create_user(
+        cls.other_user = User.objects.create_user(
             email="action-other@example.com",
             full_name="Other User",
             password="StrongPassword!2026",
         )
-        self.group = AjoGroup.objects.create(
-            owner=self.owner,
+        cls.group = AjoGroup.objects.create(
+            owner=cls.owner,
             name="Action Centre Ajo",
             contribution_amount="5000.00",
             frequency=AjoGroup.Frequency.MONTHLY,
@@ -49,35 +53,35 @@ class DashboardActionCentreTests(TestCase):
             payout_method=AjoGroup.PayoutMethod.MANUAL,
             status=AjoGroup.Status.OPEN,
         )
-        self.owner_membership = GroupMembership.objects.create(
-            group=self.group,
-            user=self.owner,
+        cls.owner_membership = GroupMembership.objects.create(
+            group=cls.group,
+            user=cls.owner,
             role=GroupMembership.Role.OWNER,
             status=GroupMembership.Status.APPROVED,
         )
-        self.member_membership = GroupMembership.objects.create(
-            group=self.group,
-            user=self.member,
+        cls.member_membership = GroupMembership.objects.create(
+            group=cls.group,
+            user=cls.member,
             role=GroupMembership.Role.MEMBER,
             status=GroupMembership.Status.APPROVED,
         )
-        self.cycle = AjoCycle.objects.create(
-            group=self.group,
+        cls.cycle = AjoCycle.objects.create(
+            group=cls.group,
             cycle_number=1,
             onboarding_type=AjoCycle.OnboardingType.NEW,
             contribution_amount="5000.00",
             frequency=AjoGroup.Frequency.MONTHLY,
             status=AjoCycle.Status.ACTIVE,
         )
-        self.participant = CycleParticipant.objects.create(
-            cycle=self.cycle,
-            membership=self.member_membership,
+        cls.participant = CycleParticipant.objects.create(
+            cycle=cls.cycle,
+            membership=cls.member_membership,
             status=CycleParticipant.Status.ACTIVE,
         )
-        self.ajo_round = AjoRound.objects.create(
-            cycle=self.cycle,
+        cls.ajo_round = AjoRound.objects.create(
+            cycle=cls.cycle,
             round_number=1,
-            participant=self.participant,
+            participant=cls.participant,
             record_source=AjoRound.RecordSource.PLATFORM,
             status=AjoRound.Status.ACTIVE,
         )
@@ -483,3 +487,189 @@ class DashboardActionCentreTests(TestCase):
         self.assertContains(response, "Action Centre Ajo")
         self.assertContains(response, "Other User")
         self.assertContains(response, "Person:")
+
+
+class DashboardActionBatchingRegressionTests(TestCase):
+    def setUp(self):
+        self.today = timezone.localdate()
+        self.owner = User.objects.create_user(
+            email="dashboard-batching-owner@example.com",
+            full_name="Dashboard Owner",
+            password="StrongPassword!2026",
+        )
+        self.group = AjoGroup.objects.create(
+            owner=self.owner,
+            name="Dashboard Batching Ajo",
+            contribution_amount="5000.00",
+            frequency=AjoGroup.Frequency.WEEKLY,
+            max_members=10,
+            payout_method=AjoGroup.PayoutMethod.MANUAL,
+            status=AjoGroup.Status.OPEN,
+        )
+        self.owner_membership = GroupMembership.objects.create(
+            group=self.group,
+            user=self.owner,
+            role=GroupMembership.Role.OWNER,
+            status=GroupMembership.Status.APPROVED,
+        )
+
+    def create_active_cycle(self, cycle_number, *, frequency=None, next_date=None):
+        cycle = AjoCycle.objects.create(
+            group=self.group,
+            cycle_number=cycle_number,
+            onboarding_type=AjoCycle.OnboardingType.NEW,
+            contribution_amount=self.group.contribution_amount,
+            frequency=frequency or AjoGroup.Frequency.WEEKLY,
+            payout_method=self.group.payout_method,
+            start_date=self.today - timedelta(days=30),
+            status=AjoCycle.Status.ACTIVE,
+        )
+        participant = CycleParticipant.objects.create(
+            cycle=cycle,
+            membership=self.owner_membership,
+            status=CycleParticipant.Status.ACTIVE,
+            payout_position=1,
+        )
+        AjoRound.objects.create(
+            cycle=cycle,
+            round_number=1,
+            participant=participant,
+            record_source=AjoRound.RecordSource.PLATFORM,
+            scheduled_date=self.today - timedelta(days=4),
+            status=AjoRound.Status.ACTIVE,
+        )
+        AjoRound.objects.create(
+            cycle=cycle,
+            round_number=2,
+            participant=participant,
+            record_source=AjoRound.RecordSource.PLATFORM,
+            scheduled_date=next_date or self.today,
+            status=AjoRound.Status.UPCOMING,
+        )
+        return cycle, participant
+
+    def test_overdue_actions_keep_threshold_and_eligible_participant_rules(self):
+        member = User.objects.create_user(
+            email="dashboard-batching-member@example.com",
+            full_name="Approved Member",
+            password="StrongPassword!2026",
+        )
+        withdrawn_user = User.objects.create_user(
+            email="dashboard-batching-withdrawn@example.com",
+            full_name="Withdrawn Member",
+            password="StrongPassword!2026",
+        )
+        member_membership = GroupMembership.objects.create(
+            group=self.group,
+            user=member,
+            role=GroupMembership.Role.MEMBER,
+            status=GroupMembership.Status.APPROVED,
+        )
+        withdrawn_membership = GroupMembership.objects.create(
+            group=self.group,
+            user=withdrawn_user,
+            role=GroupMembership.Role.MEMBER,
+            status=GroupMembership.Status.APPROVED,
+        )
+        cycle, _ = self.create_active_cycle(1)
+        boundary_round = cycle.rounds.get(round_number=1)
+        boundary_round.scheduled_date = self.today - timedelta(days=3)
+        boundary_round.save(update_fields=["scheduled_date"])
+        CycleParticipant.objects.create(
+            cycle=cycle,
+            membership=member_membership,
+            status=CycleParticipant.Status.ACTIVE,
+            payout_position=2,
+        )
+        CycleParticipant.objects.create(
+            cycle=cycle,
+            membership=withdrawn_membership,
+            status=CycleParticipant.Status.WITHDRAWN,
+        )
+
+        daily_cycle, _ = self.create_active_cycle(
+            2,
+            frequency=AjoGroup.Frequency.DAILY,
+        )
+        daily_round = daily_cycle.rounds.get(round_number=1)
+        daily_round.scheduled_date = self.today - timedelta(days=10)
+        daily_round.save(update_fields=["scheduled_date"])
+
+        with patch("accounts.dashboard_actions.timezone.localdate", return_value=self.today):
+            actions = get_dashboard_actions(self.owner)
+
+        overdue = [
+            action for action in actions
+            if action["key"] == "overdue_contributions"
+        ]
+        self.assertEqual(
+            {action["member_name"] for action in overdue},
+            {"Dashboard Owner", "Approved Member"},
+        )
+        self.assertNotIn(
+            "Withdrawn Member",
+            {action["member_name"] for action in overdue},
+        )
+        self.assertFalse(
+            any(
+                action["cycle_number"] == daily_cycle.cycle_number
+                for action in overdue
+            )
+        )
+
+
+    def test_round_two_days_past_due_is_not_yet_an_overdue_action(self):
+        cycle, _ = self.create_active_cycle(1)
+        ajo_round = cycle.rounds.get(round_number=1)
+        ajo_round.scheduled_date = self.today - timedelta(days=2)
+        ajo_round.save(update_fields=["scheduled_date"])
+
+        with patch("accounts.dashboard_actions.timezone.localdate", return_value=self.today):
+            actions = get_dashboard_actions(self.owner)
+
+        self.assertFalse(
+            any(action["key"] == "overdue_contributions" for action in actions)
+        )
+
+    def test_dashboard_query_count_does_not_grow_with_active_cycles(self):
+        self.create_active_cycle(1)
+        with patch("accounts.dashboard_actions.timezone.localdate", return_value=self.today):
+            with CaptureQueriesContext(connection) as baseline_queries:
+                get_dashboard_actions(self.owner)
+
+        for cycle_number in range(2, 6):
+            self.create_active_cycle(cycle_number)
+
+        with patch("accounts.dashboard_actions.timezone.localdate", return_value=self.today):
+            with CaptureQueriesContext(connection) as expanded_queries:
+                actions = get_dashboard_actions(self.owner)
+
+        self.assertEqual(
+            len([action for action in actions if action["key"] == "round_progression"]),
+            5,
+        )
+        self.assertEqual(
+            len([action for action in actions if action["key"] == "overdue_contributions"]),
+            5,
+        )
+        self.assertEqual(
+            len(expanded_queries),
+            len(baseline_queries),
+            msg=(
+                "Dashboard query count grew when active cycles were added: "
+                f"{len(baseline_queries)} -> {len(expanded_queries)}"
+            ),
+        )
+
+    def test_future_next_round_does_not_create_progression_action(self):
+        self.create_active_cycle(
+            1,
+            next_date=self.today + timedelta(days=2),
+        )
+
+        with patch("accounts.dashboard_actions.timezone.localdate", return_value=self.today):
+            actions = get_dashboard_actions(self.owner)
+
+        self.assertFalse(
+            any(action["key"] == "round_progression" for action in actions)
+        )

@@ -1,3 +1,4 @@
+{% load static %}
 
 
 
@@ -67,7 +68,7 @@
 <body>
 <section class="error-page">
     <div class="error-card">
-        <img class="error-logo" src="/static/images/ajocircle-logo.png" alt="AjoCircle">
+        <img class="error-logo" src="{% static 'images/ajocircle-logo.png' %}" alt="AjoCircle">
         <p class="error-code">404</p>
         <h1>We can't find that page</h1>
         <p>The link may be incorrect, or the page may have moved. Your AjoCircle groups and records are safe.</p>

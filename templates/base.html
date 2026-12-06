@@ -7,8 +7,8 @@
 
     <title>{% block title %}AjoCircle{% endblock %}</title>
     <meta name="theme-color" content="#07834e">
-    <link rel="icon" type="image/svg+xml" href="/static/images/ajocircle-logo.svg">
-    <link rel="shortcut icon" type="image/svg+xml" href="/static/images/ajocircle-logo.svg">
+    <link rel="icon" type="image/svg+xml" href="{% static 'images/ajocircle-logo.svg' %}">
+    <link rel="shortcut icon" type="image/svg+xml" href="{% static 'images/ajocircle-logo.svg' %}">
 
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/css/bootstrap.min.css" rel="stylesheet">
     <link rel="stylesheet" href="{% static 'css/app.css' %}">
@@ -19,7 +19,7 @@
 <div class="app-shell">
     <aside class="app-sidebar d-none d-lg-flex">
         <a class="app-brand" href="{% url 'home' %}" aria-label="AjoCircle home">
-            <img class="app-brand-logo" src="/static/images/ajocircle-logo.svg" alt="">
+            <img class="app-brand-logo" src="{% static 'images/ajocircle-logo.svg' %}" alt="">
             <span>
                 <span class="app-brand-name">AjoCircle</span>
                 <span class="app-brand-caption">Save together. Grow together.</span>

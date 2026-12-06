@@ -14,7 +14,8 @@ User = get_user_model()
 
 
 class ApiTestDataMixin:
-    def create_user(self, email, **overrides):
+    @staticmethod
+    def create_user(email, **overrides):
         values = {
             "email": email,
             "full_name": email.split("@")[0],
@@ -110,12 +111,13 @@ class GroupApiAccessTests(ApiTestDataMixin, APITestCase):
 
 
 class ContributionApiWorkflowTests(ApiTestDataMixin, APITestCase):
-    def setUp(self):
-        self.owner = self.create_user("workflow-owner@example.com")
-        self.member = self.create_user("workflow-member@example.com")
-        self.outsider = self.create_user("workflow-outsider@example.com")
-        self.group = AjoGroup.objects.create(
-            owner=self.owner,
+    @classmethod
+    def setUpTestData(cls):
+        cls.owner = cls.create_user("workflow-owner@example.com")
+        cls.member = cls.create_user("workflow-member@example.com")
+        cls.outsider = cls.create_user("workflow-outsider@example.com")
+        cls.group = AjoGroup.objects.create(
+            owner=cls.owner,
             name="Workflow Ajo",
             description="API workflow tests",
             contribution_amount=Decimal("5000.00"),
@@ -124,44 +126,44 @@ class ContributionApiWorkflowTests(ApiTestDataMixin, APITestCase):
             payout_method=AjoGroup.PayoutMethod.MANUAL,
             status=AjoGroup.Status.OPEN,
         )
-        self.owner_membership = GroupMembership.objects.create(
-            group=self.group, user=self.owner,
+        cls.owner_membership = GroupMembership.objects.create(
+            group=cls.group, user=cls.owner,
             role=GroupMembership.Role.OWNER,
             status=GroupMembership.Status.APPROVED,
         )
-        self.member_membership = GroupMembership.objects.create(
-            group=self.group, user=self.member,
+        cls.member_membership = GroupMembership.objects.create(
+            group=cls.group, user=cls.member,
             role=GroupMembership.Role.MEMBER,
             status=GroupMembership.Status.APPROVED,
         )
-        self.cycle = AjoCycle.objects.create(
-            group=self.group, cycle_number=1,
+        cls.cycle = AjoCycle.objects.create(
+            group=cls.group, cycle_number=1,
             onboarding_type=AjoCycle.OnboardingType.NEW,
-            contribution_amount=self.group.contribution_amount,
-            frequency=self.group.frequency,
-            payout_method=self.group.payout_method,
+            contribution_amount=cls.group.contribution_amount,
+            frequency=cls.group.frequency,
+            payout_method=cls.group.payout_method,
             status=AjoCycle.Status.ACTIVE,
         )
-        self.owner_participant = CycleParticipant.objects.create(
-            cycle=self.cycle, membership=self.owner_membership,
+        cls.owner_participant = CycleParticipant.objects.create(
+            cycle=cls.cycle, membership=cls.owner_membership,
             status=CycleParticipant.Status.ACTIVE,
         )
-        self.member_participant = CycleParticipant.objects.create(
-            cycle=self.cycle, membership=self.member_membership,
+        cls.member_participant = CycleParticipant.objects.create(
+            cycle=cls.cycle, membership=cls.member_membership,
             status=CycleParticipant.Status.ACTIVE,
         )
-        self.ajo_round = AjoRound.objects.create(
-            cycle=self.cycle, round_number=1,
-            participant=self.member_participant,
+        cls.ajo_round = AjoRound.objects.create(
+            cycle=cls.cycle, round_number=1,
+            participant=cls.member_participant,
             status=AjoRound.Status.ACTIVE,
         )
         update_group_payment_details(
-            group_id=self.group.pk, actor=self.owner,
-            bank_name="Test Bank", account_name=self.owner.full_name,
+            group_id=cls.group.pk, actor=cls.owner,
+            bank_name="Test Bank", account_name=cls.owner.full_name,
             account_number="1234567890",
             reason="API workflow test setup",
         )
-        self.contributions_url = f"/api/v1/groups/{self.group.pk}/contributions/"
+        cls.contributions_url = f"/api/v1/groups/{cls.group.pk}/contributions/"
 
     def test_cycle_participant_summary_is_limited_to_group_members(self):
         self.client.force_authenticate(user=self.member)
@@ -177,6 +179,81 @@ class ContributionApiWorkflowTests(ApiTestDataMixin, APITestCase):
             f"/api/v1/groups/{self.group.pk}/cycles/{self.cycle.pk}/"
         )
         self.assertEqual(denied.status_code, 404)
+
+    def create_private_cycle_for_other_member(self):
+        other_member = self.create_user("other-cycle-member@example.com")
+        other_membership = GroupMembership.objects.create(
+            group=self.group,
+            user=other_member,
+            role=GroupMembership.Role.MEMBER,
+            status=GroupMembership.Status.APPROVED,
+        )
+        other_cycle = AjoCycle.objects.create(
+            group=self.group,
+            cycle_number=2,
+            onboarding_type=AjoCycle.OnboardingType.NEW,
+            contribution_amount=self.group.contribution_amount,
+            frequency=self.group.frequency,
+            payout_method=self.group.payout_method,
+            status=AjoCycle.Status.ACTIVE,
+        )
+        other_participant = CycleParticipant.objects.create(
+            cycle=other_cycle,
+            membership=other_membership,
+            status=CycleParticipant.Status.ACTIVE,
+        )
+        other_round = AjoRound.objects.create(
+            cycle=other_cycle,
+            round_number=1,
+            participant=other_participant,
+            status=AjoRound.Status.ACTIVE,
+        )
+        return other_cycle, other_round
+
+    def test_member_cycle_list_only_includes_cycles_they_join(self):
+        other_cycle, _ = self.create_private_cycle_for_other_member()
+        self.client.force_authenticate(user=self.member)
+        response = self.client.get(f"/api/v1/groups/{self.group.pk}/cycles/")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(
+            [item["id"] for item in response.data["data"]],
+            [self.cycle.pk],
+        )
+        self.assertNotIn(other_cycle.pk, [item["id"] for item in response.data["data"]])
+
+    def test_member_cannot_read_cycle_they_do_not_participate_in(self):
+        other_cycle, _ = self.create_private_cycle_for_other_member()
+        self.client.force_authenticate(user=self.member)
+        response = self.client.get(
+            f"/api/v1/groups/{self.group.pk}/cycles/{other_cycle.pk}/"
+        )
+        self.assertEqual(response.status_code, 404)
+
+    def test_member_cannot_read_rounds_for_cycle_they_do_not_join(self):
+        other_cycle, _ = self.create_private_cycle_for_other_member()
+        self.client.force_authenticate(user=self.member)
+        response = self.client.get(
+            f"/api/v1/groups/{self.group.pk}/cycles/{other_cycle.pk}/rounds/"
+        )
+        self.assertEqual(response.status_code, 404)
+
+    def test_owner_can_read_all_group_cycles_and_rounds(self):
+        other_cycle, other_round = self.create_private_cycle_for_other_member()
+        self.client.force_authenticate(user=self.owner)
+        cycle_response = self.client.get(f"/api/v1/groups/{self.group.pk}/cycles/")
+        self.assertEqual(cycle_response.status_code, 200)
+        self.assertEqual(
+            {item["id"] for item in cycle_response.data["data"]},
+            {self.cycle.pk, other_cycle.pk},
+        )
+        round_response = self.client.get(
+            f"/api/v1/groups/{self.group.pk}/cycles/{other_cycle.pk}/rounds/"
+        )
+        self.assertEqual(round_response.status_code, 200)
+        self.assertEqual(
+            [item["id"] for item in round_response.data["data"]],
+            [other_round.pk],
+        )
 
     def submit_as(self, user, reference):
         self.client.force_authenticate(user=user)

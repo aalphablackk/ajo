@@ -66,27 +66,31 @@ User = get_user_model()
 
 class GroupTestBase(TestCase):
 
-    def setUp(self):
-        self.owner = User.objects.create_user(
+    @classmethod
+    def setUpTestData(cls):
+        # These fixtures are immutable defaults for each test method.
+        # Django deep-copies TestCase class attributes per test, so derived
+        # test classes can safely mutate their instance-level model objects.
+        cls.owner = User.objects.create_user(
             email="owner@example.com",
             full_name="Group Owner",
             password="StrongPassword123!"
         )
 
-        self.member = User.objects.create_user(
+        cls.member = User.objects.create_user(
             email="member@example.com",
             full_name="Group Member",
             password="StrongPassword123!"
         )
 
-        self.other_user = User.objects.create_user(
+        cls.other_user = User.objects.create_user(
             email="other@example.com",
             full_name="Other User",
             password="StrongPassword123!"
         )
 
-        self.group = AjoGroup.objects.create(
-            owner=self.owner,
+        cls.group = AjoGroup.objects.create(
+            owner=cls.owner,
             name="Test Ajo Group",
             contribution_amount=Decimal("10000.00"),
             frequency=AjoGroup.Frequency.MONTHLY,
@@ -95,38 +99,39 @@ class GroupTestBase(TestCase):
             status=AjoGroup.Status.OPEN,
         )
 
-        self.owner_membership = GroupMembership.objects.create(
-            group=self.group,
-            user=self.owner,
+        cls.owner_membership = GroupMembership.objects.create(
+            group=cls.group,
+            user=cls.owner,
             role=GroupMembership.Role.OWNER,
             status=GroupMembership.Status.APPROVED,
-            reviewed_by=self.owner,
+            reviewed_by=cls.owner,
             reviewed_at=timezone.now(),
         )
 
-        self.member_membership = GroupMembership.objects.create(
-            group=self.group,
-            user=self.member,
+        cls.member_membership = GroupMembership.objects.create(
+            group=cls.group,
+            user=cls.member,
             role=GroupMembership.Role.MEMBER,
             status=GroupMembership.Status.PENDING,
         )
-        self.cycle = AjoCycle.objects.create(
-            group=self.group,
+        cls.cycle = AjoCycle.objects.create(
+            group=cls.group,
             cycle_number=1,
             onboarding_type=AjoCycle.OnboardingType.NEW,
-            contribution_amount=self.group.contribution_amount,
-            frequency=self.group.frequency,
-            payout_method=self.group.payout_method,
-            start_date=self.group.start_date,
+            contribution_amount=cls.group.contribution_amount,
+            frequency=cls.group.frequency,
+            payout_method=cls.group.payout_method,
+            start_date=cls.group.start_date,
             status=AjoCycle.Status.SETUP,
         )
 
         CycleParticipant.objects.create(
-            cycle=self.cycle,
-            membership=self.owner_membership,
+            cycle=cls.cycle,
+            membership=cls.owner_membership,
             status=CycleParticipant.Status.ACTIVE,
         )
 
+    def setUp(self):
         self.client.force_login(self.owner)
 
 
@@ -188,6 +193,30 @@ class MembershipManagementTests(GroupTestBase):
         )
 
         self.assertEqual(response.status_code, 404)
+
+    def test_membership_decisions_require_post(self):
+        for action in ("approve_member", "reject_member"):
+            with self.subTest(action=action):
+                response = self.client.get(
+                    reverse(
+                        f"groups:{action}",
+                        args=[self.group.id, self.member_membership.id],
+                    )
+                )
+                self.assertEqual(response.status_code, 405)
+
+                self.member_membership.refresh_from_db()
+                self.assertEqual(
+                    self.member_membership.status,
+                    GroupMembership.Status.PENDING,
+                )
+
+                self.assertFalse(
+                    CycleParticipant.objects.filter(
+                        cycle=self.cycle,
+                        membership=self.member_membership,
+                    ).exists()
+                )
 
     def test_owner_can_approve_member(self):
         response = self.client.post(
@@ -492,7 +521,6 @@ class MembershipRejoinTests(GroupTestBase):
             status=CycleParticipant.Status.WITHDRAWN,
             payout_position=None,
         )
-
     def test_owner_can_readd_removed_member(self):
         response = self.client.post(
             reverse(
@@ -992,7 +1020,6 @@ class RotationManagementTests(GroupTestBase):
         ordered_ids = list(reversed(self.participant_ids))
 
         response = self.arrange_manually(ordered_ids)
-
         self.assertEqual(response.status_code, 302)
 
         participants = list(
@@ -1492,8 +1519,7 @@ class HistoricalReviewWorkflowServiceTests(GroupTestBase):
     def test_member_can_dispute_own_records(self):
         self.request_review()
 
-        review = submit_historical_record_review(
-            batch_id=self.batch.id,
+        review = submit_historical_record_review(            batch_id=self.batch.id,
             actor=self.member,
             decision="dispute",
             dispute_reason="My second contribution was not included.",
@@ -1993,7 +2019,6 @@ class HistoricalImportFinalizationTests(GroupTestBase):
 
         # Finalize the historical import.
         rounds = self.finalize()
-
         self.assertEqual(len(rounds), 2)
 
         rounds_by_number = {
@@ -2492,8 +2517,7 @@ class HistoricalContributionServiceTests(GroupTestBase):
         # Create the second cycle participant.
         self.member_participant = CycleParticipant.objects.create(
             cycle=self.cycle,
-            membership=self.member_membership,
-            status=CycleParticipant.Status.ACTIVE,
+            membership=self.member_membership,            status=CycleParticipant.Status.ACTIVE,
             payout_position=2,
         )
 
@@ -2541,22 +2565,28 @@ class HistoricalContributionServiceTests(GroupTestBase):
             contribution.amount,
             Decimal("5000.00"),
         )
-
         self.assertEqual(
             contribution.participant,
             self.member_participant,
         )
-
         self.assertEqual(
             contribution.ajo_round,
             self.historical_round,
         )
-
         self.assertEqual(contribution.batch, self.batch)
         self.assertEqual(
             contribution.reference,
             "BANK-TRANSFER-001",
         )
+
+    def test_future_contribution_date_is_rejected_by_service(self):
+        data = self.contribution_data.copy()
+        data["contribution_date"] = timezone.localdate() + timedelta(days=1)
+
+        with self.assertRaises(ValidationError):
+            create_historical_contribution(**data)
+
+        self.assertEqual(HistoricalContribution.objects.count(), 0)
 
     def test_multiple_partial_contributions_are_allowed(self):
         first_payment = create_historical_contribution(
@@ -2717,6 +2747,16 @@ class HistoricalPayoutServiceTests(GroupTestBase):
         self.assertEqual(payout.ajo_round, self.historical_round)
         self.assertEqual(payout.amount, Decimal("20000.00"))
         self.assertEqual(payout.reference, "HIST-PAYOUT-001")
+
+    def test_future_payout_date_is_rejected_by_service(self):
+        data = self.payout_data.copy()
+        data["payout_date"] = timezone.localdate() + timedelta(days=1)
+
+        with self.assertRaises(ValidationError):
+            record_historical_payout(**data)
+
+        self.assertEqual(HistoricalPayout.objects.count(), 0)
+
 
     def test_non_owner_cannot_record_historical_payout(self):
         data = self.payout_data.copy()
@@ -3476,7 +3516,6 @@ class ActivateCycleViewTests(GroupTestBase):
             )
 
         self.assertEqual(response.status_code, 200)
-
         form = mock_render.call_args.args[2]["form"]
 
         self.assertIn(
@@ -3976,7 +4015,6 @@ class WorkflowMembershipNotificationTests(GroupTestBase):
 
     def test_approval_notifies_applicant(self):
         self.client.force_login(self.owner)
-
         self.client.post(
             reverse(
                 "groups:approve_member",
@@ -4262,47 +4300,46 @@ class ContributionModelTests(GroupTestBase):
 
 class ContributionServiceTests(GroupTestBase):
 
-    def setUp(self):
-        super().setUp()
+    @classmethod
+    def setUpTestData(cls):
+        super().setUpTestData()
 
-        # Approve the member.
-        self.member_membership.status = GroupMembership.Status.APPROVED
-        self.member_membership.reviewed_by = self.owner
-        self.member_membership.reviewed_at = timezone.now()
-        self.member_membership.save(
+        # Shared workflow fixtures are created once per test class. Django
+        # deep-copies these model instances for each test method, preserving
+        # isolation while avoiding repeated fixture writes and service setup.
+        cls.member_membership.status = GroupMembership.Status.APPROVED
+        cls.member_membership.reviewed_by = cls.owner
+        cls.member_membership.reviewed_at = timezone.now()
+        cls.member_membership.save(
             update_fields=["status", "reviewed_by", "reviewed_at"]
         )
 
-        # Add the member as a cycle participant.
-        self.member_participant = CycleParticipant.objects.create(
-            cycle=self.cycle,
-            membership=self.member_membership,
+        cls.member_participant = CycleParticipant.objects.create(
+            cycle=cls.cycle,
+            membership=cls.member_membership,
             status=CycleParticipant.Status.ACTIVE,
         )
 
-        self.owner_participant = CycleParticipant.objects.get(
-            cycle=self.cycle,
-            membership=self.owner_membership,
+        cls.owner_participant = CycleParticipant.objects.get(
+            cycle=cls.cycle,
+            membership=cls.owner_membership,
         )
 
-        # Activate the cycle for contribution testing.
-        self.cycle.status = AjoCycle.Status.ACTIVE
-        self.cycle.save(update_fields=["status"])
+        cls.cycle.status = AjoCycle.Status.ACTIVE
+        cls.cycle.save(update_fields=["status"])
 
-        # Create an active round.
-        self.ajo_round = AjoRound.objects.create(
-            cycle=self.cycle,
+        cls.ajo_round = AjoRound.objects.create(
+            cycle=cls.cycle,
             round_number=1,
-            participant=self.owner_participant,
+            participant=cls.owner_participant,
             status=AjoRound.Status.ACTIVE,
         )
 
-        # Configure the group's payment destination.
-        self.payment_details = update_group_payment_details(
-            group_id=self.group.id,
-            actor=self.owner,
+        cls.payment_details = update_group_payment_details(
+            group_id=cls.group.id,
+            actor=cls.owner,
             bank_name="Test Bank",
-            account_name=self.owner.full_name,
+            account_name=cls.owner.full_name,
             account_number="1234567890",
             reason="Initial payment account setup",
         )
@@ -4406,6 +4443,48 @@ class ContributionServiceTests(GroupTestBase):
         )
         self.assertEqual(len(response.context["open_round_rows"]), 2)
 
+    def test_owner_report_query_count_does_not_grow_with_approved_members(self):
+        report_url = reverse("groups:group_report", args=[self.group.id])
+
+        with CaptureQueriesContext(connection) as baseline_queries:
+            baseline_response = self.client.get(report_url)
+        self.assertEqual(baseline_response.status_code, 200)
+
+        for index in range(3):
+            user = User.objects.create_user(
+                email=f"report-member-{index}@example.com",
+                full_name=f"Report Member {index}",
+                password="StrongPassword123!",
+            )
+            membership = GroupMembership.objects.create(
+                group=self.group,
+                user=user,
+                role=GroupMembership.Role.MEMBER,
+                status=GroupMembership.Status.APPROVED,
+                reviewed_by=self.owner,
+                reviewed_at=timezone.now(),
+            )
+            CycleParticipant.objects.create(
+                cycle=self.cycle,
+                membership=membership,
+                status=CycleParticipant.Status.ACTIVE,
+            )
+
+        with CaptureQueriesContext(connection) as expanded_queries:
+            expanded_response = self.client.get(report_url)
+        self.assertEqual(expanded_response.status_code, 200)
+
+        self.assertLessEqual(
+            len(expanded_queries),
+            len(baseline_queries) + 2,
+            msg=(
+                "Owner report query count should remain effectively constant "
+                "as approved members are added; "
+                f"baseline={len(baseline_queries)}, "
+                f"expanded={len(expanded_queries)}."
+            ),
+        )
+
     def test_unrelated_user_cannot_open_group_report(self):
         self.client.force_login(self.other_user)
 
@@ -4435,8 +4514,7 @@ class ContributionServiceTests(GroupTestBase):
         evidence = SimpleUploadedFile(
             "receipt.pdf",
             b"<html>This is not a PDF</html>",
-            content_type="application/pdf",
-        )
+            content_type="application/pdf",        )
 
         form = ContributionSubmissionForm(
             data={
@@ -4935,8 +5013,7 @@ class ContributionServiceTests(GroupTestBase):
         response = self.client.post(
             reverse(
                 "groups:reject_contribution",
-                args=[self.group.id, submission.id],
-            ),
+                args=[self.group.id, submission.id],            ),
             {"reason": ""},
         )
 
@@ -5212,6 +5289,23 @@ class PayoutFundingServiceTests(ContributionServiceTests):
         visible_cycle_ids = {cycle.id for cycle in response.context["cycles"]}
         self.assertNotIn(other_cycle.id, visible_cycle_ids)
 
+    def test_member_cycle_overview_hides_cycles_after_withdrawal(self):
+        participant = CycleParticipant.objects.get(
+            cycle=self.cycle,
+            membership=self.member_membership,
+        )
+        participant.status = CycleParticipant.Status.WITHDRAWN
+        participant.save(update_fields=["status"])
+
+        self.client.force_login(self.member)
+        response = self.client.get(
+            reverse("groups:cycle_overview", args=[self.group.id])
+        )
+
+        self.assertEqual(response.status_code, 200)
+        visible_cycle_ids = {cycle.id for cycle in response.context["cycles"]}
+        self.assertNotIn(self.cycle.id, visible_cycle_ids)
+
     def test_member_payout_tab_does_not_expose_unrelated_cycles(self):
         other_membership = GroupMembership.objects.create(
             group=self.group,
@@ -5253,6 +5347,70 @@ class PayoutFundingServiceTests(ContributionServiceTests):
         }
         self.assertIn(self.ajo_round.id, visible_round_ids)
         self.assertNotIn(other_round.id, visible_round_ids)
+
+    def test_payout_workspace_query_count_does_not_grow_with_rounds(self):
+        self.client.force_login(self.owner)
+
+        with CaptureQueriesContext(connection) as baseline_context:
+            baseline_response = self.client.get(
+                reverse("groups:group_workspace", args=[self.group.id]),
+                {"tab": "payouts"},
+            )
+
+        self.assertEqual(baseline_response.status_code, 200)
+        baseline_count = len(baseline_context)
+
+        for round_number in range(2, 6):
+            AjoRound.objects.create(
+                cycle=self.cycle,
+                round_number=round_number,
+                participant=(
+                    self.member_participant
+                    if round_number % 2 == 0
+                    else self.owner_participant
+                ),
+                status=AjoRound.Status.UPCOMING,
+            )
+
+        with CaptureQueriesContext(connection) as expanded_context:
+            expanded_response = self.client.get(
+                reverse("groups:group_workspace", args=[self.group.id]),
+                {"tab": "payouts"},
+            )
+
+        self.assertEqual(expanded_response.status_code, 200)
+        expanded_count = len(expanded_context)
+        self.assertEqual(
+            expanded_count,
+            baseline_count,
+            (
+                "Payout workspace queries should remain constant as rounds "
+                f"increase from one to five (baseline={baseline_count}, "
+                f"expanded={expanded_count})."
+            ),
+        )
+
+        summaries = expanded_response.context["payout_summaries"]
+        self.assertEqual(len(summaries), 5)
+        for item in summaries:
+            self.assertEqual(item["funding"]["participant_count"], 2)
+            self.assertEqual(
+                item["funding"]["expected_amount"],
+                Decimal("20000.00"),
+            )
+            self.assertEqual(
+                item["funding"]["verified_amount"],
+                Decimal("0.00"),
+            )
+            self.assertEqual(
+                item["funding"]["pending_amount"],
+                Decimal("0.00"),
+            )
+            self.assertEqual(
+                item["funding"]["outstanding_amount"],
+                Decimal("20000.00"),
+            )
+            self.assertFalse(item["funding"]["is_fully_funded"])
 
     def test_owner_can_record_full_payout_after_all_contributions_are_verified(self):
         owner_submission = submit_contribution(
@@ -5355,7 +5513,6 @@ class PayoutFundingServiceTests(ContributionServiceTests):
             "10000.00",
             f"{reference}-MEMBER",
         )
-
         verify_contribution_submission(
             submission_id=owner_submission.id,
             actor=self.owner,
@@ -5854,7 +6011,6 @@ class PayoutReviewServiceTests(ContributionServiceTests):
             PayoutReviewEvent.objects.filter(payout=payout).count(),
             1,
         )
-
     def test_disputed_payout_cannot_be_confirmed(self):
         payout = self.create_payout()
 
@@ -6391,6 +6547,22 @@ class PayoutEndpointTests(GroupTestBase):
 
         self.assertEqual(response.status_code, 405)
 
+    def test_resolution_endpoint_requires_post(self):
+        self.client.force_login(self.member)
+        self.client.post(
+            self.payout_url("dispute_round_payout"),
+            {"reason": "The transfer has not reflected in my account."},
+        )
+        self.client.force_login(self.owner)
+
+        response = self.client.get(
+            self.payout_url("resolve_round_payout_dispute")
+        )
+
+        self.assertEqual(response.status_code, 405)
+        self.payout.refresh_from_db()
+        self.assertEqual(self.payout.status, Payout.Status.DISPUTED)
+
     def attach_test_evidence(self):
         self.payout.evidence.save(
             "payout-proof.pdf",
@@ -6854,8 +7026,7 @@ class LeaveGroupTests(GroupTestBase):
                 event_type=GroupMembershipHistory.EventType.REMOVED,
                 performed_by=self.member,
                 reason="Left group voluntarily",
-            ).exists()
-        )
+            ).exists()        )
 
     def test_member_can_leave_before_cycle_activation_and_rotation_is_reset(self):
         self.cycle.status = AjoCycle.Status.READY
@@ -7329,4 +7500,418 @@ class HistoricalRecordCorrectionTests(GroupTestBase):
                 actor=self.member,
                 amount=Decimal("21000.00"),
                 payout_date=date(2026, 11, 2),
+            )
+
+
+
+class HistoricalImportViewQueryGrowthTests(GroupTestBase):
+
+    def setUp(self):
+        super().setUp()
+
+        self.cycle.onboarding_type = AjoCycle.OnboardingType.EXISTING
+        self.cycle.status = AjoCycle.Status.READY
+        self.cycle.rotation_confirmed_at = timezone.now()
+        self.cycle.rotation_confirmed_by = self.owner
+        self.cycle.save(update_fields=[
+            "onboarding_type",
+            "status",
+            "rotation_confirmed_at",
+            "rotation_confirmed_by",
+        ])
+
+        self.member_membership.status = GroupMembership.Status.APPROVED
+        self.member_membership.reviewed_by = self.owner
+        self.member_membership.reviewed_at = timezone.now()
+        self.member_membership.save()
+
+        self.member_participant = CycleParticipant.objects.create(            cycle=self.cycle,
+            membership=self.member_membership,
+            status=CycleParticipant.Status.ACTIVE,
+            payout_position=2,
+        )
+        self.owner_participant = CycleParticipant.objects.get(
+            cycle=self.cycle,
+            membership=self.owner_membership,
+        )
+        self.owner_participant.payout_position = 1
+        self.owner_participant.save(update_fields=["payout_position"])
+
+        self.batch = HistoricalImportBatch.objects.create(
+            cycle=self.cycle,
+            created_by=self.owner,
+            total_completed_rounds=1,
+        )
+
+    def add_historical_round(self, round_number):
+        recipient = (
+            self.owner_participant
+            if round_number % 2
+            else self.member_participant
+        )
+        ajo_round = AjoRound.objects.create(
+            cycle=self.cycle,
+            round_number=round_number,
+            participant=recipient,
+            record_source=AjoRound.RecordSource.HISTORICAL,
+            status=AjoRound.Status.COMPLETED,
+        )
+        record_date = date(2026, 1, 1) + timedelta(days=round_number)
+        HistoricalPayout.objects.create(
+            batch=self.batch,
+            ajo_round=ajo_round,
+            amount=Decimal("20000.00"),
+            payout_date=record_date,
+        )
+        HistoricalContribution.objects.create(
+            batch=self.batch,
+            ajo_round=ajo_round,
+            participant=self.member_participant,
+            amount=Decimal("10000.00"),
+            contribution_date=record_date,
+        )
+
+    def capture_workspace_query_count(self):
+        with CaptureQueriesContext(connection) as queries:
+            response = self.client.get(
+                reverse(
+                    "groups:manage_historical_import",
+                    args=[self.group.id, self.cycle.id],
+                )
+            )
+        self.assertEqual(response.status_code, 200)
+        return len(queries)
+
+    def test_workspace_query_count_does_not_grow_with_historical_rounds(self):
+        self.add_historical_round(1)
+        one_round_queries = self.capture_workspace_query_count()
+
+        for round_number in range(2, 6):
+            self.add_historical_round(round_number)
+
+        five_round_queries = self.capture_workspace_query_count()
+
+        self.assertLessEqual(
+            five_round_queries,
+            one_round_queries + 1,
+            msg=(
+                "Historical import workspace queries should remain batched "
+                f"as rounds grow: one={one_round_queries}, "
+                f"five={five_round_queries}."
+            ),
+        )
+
+    def capture_review_post_query_count(self):
+        with CaptureQueriesContext(connection) as queries:
+            response = self.client.post(
+                reverse(
+                    "groups:manage_historical_import",
+                    args=[self.group.id, self.cycle.id],
+                ),
+                {"action": "request_review"},
+            )
+        self.assertEqual(response.status_code, 200)
+        return len(queries)
+
+    def test_review_readiness_query_count_does_not_grow_with_rounds(self):
+        self.add_historical_round(1)
+        one_round_queries = self.capture_review_post_query_count()
+
+        for round_number in range(2, 6):
+            self.add_historical_round(round_number)
+
+        five_round_queries = self.capture_review_post_query_count()
+
+        self.assertLessEqual(
+            five_round_queries,
+            one_round_queries + 1,
+            msg=(
+                "Historical review-readiness queries should remain batched "
+                f"as rounds grow: one={one_round_queries}, "
+                f"five={five_round_queries}."
+            ),
+        )
+
+
+class PriorRoundContributionEligibilityTests(GroupTestBase):
+    """A member must settle earlier rounds before paying into a later round."""
+
+    @classmethod
+    def setUpTestData(cls):
+        super().setUpTestData()
+        cls.member_membership.status = GroupMembership.Status.APPROVED
+        cls.member_membership.reviewed_by = cls.owner
+        cls.member_membership.reviewed_at = timezone.now()
+        cls.member_membership.save(
+            update_fields=["status", "reviewed_by", "reviewed_at"]
+        )
+        cls.member_participant = CycleParticipant.objects.create(
+            cycle=cls.cycle,
+            membership=cls.member_membership,
+            status=CycleParticipant.Status.ACTIVE,
+        )
+        cls.owner_participant = CycleParticipant.objects.get(
+            cycle=cls.cycle,
+            membership=cls.owner_membership,
+        )
+        cls.cycle.status = AjoCycle.Status.ACTIVE
+        cls.cycle.save(update_fields=["status"])
+        cls.ajo_round = AjoRound.objects.create(
+            cycle=cls.cycle,
+            round_number=1,
+            participant=cls.owner_participant,
+            status=AjoRound.Status.ACTIVE,
+        )
+        update_group_payment_details(
+            group_id=cls.group.id,
+            actor=cls.owner,
+            bank_name="Test Bank",
+            account_name=cls.owner.full_name,
+            account_number="1234567890",
+            reason="Initial payment account setup",
+        )
+
+    def submit(self, amount="10000.00", reference="TXN-001"):
+        return submit_contribution(
+            round_id=self.ajo_round.id,
+            participant_id=self.member_participant.id,
+            actor=self.member,
+            amount=Decimal(amount),
+            payment_reference=reference,
+        )
+
+    def create_current_round(self, round_number=2):
+        self.ajo_round.status = AjoRound.Status.COMPLETED
+        self.ajo_round.contributions_open = True
+        self.ajo_round.save(update_fields=["status", "contributions_open"])
+        return AjoRound.objects.create(
+            cycle=self.cycle,
+            round_number=round_number,
+            participant=self.owner_participant,
+            status=AjoRound.Status.ACTIVE,
+            contributions_open=True,
+        )
+
+    def submit_to_round(self, ajo_round, reference, amount="10000.00",
+                        participant=None, actor=None):
+        participant = participant or self.member_participant
+        actor = actor or self.member
+        return submit_contribution(
+            round_id=ajo_round.id,
+            participant_id=participant.id,
+            actor=actor,
+            amount=Decimal(amount),
+            payment_reference=reference,
+        )
+
+    def test_pending_prior_payment_does_not_clear_obligation(self):
+        current_round = self.create_current_round()
+        self.submit(
+            amount="10000.00",
+            reference="PRIOR-PENDING-001",
+        )
+
+        with self.assertRaisesMessage(
+            ValidationError,
+            "Only owner-verified payments count as settled.",
+        ):
+            self.submit_to_round(
+                current_round,
+                "CURRENT-BLOCKED-PENDING-001",
+            )
+
+    def test_rejected_prior_payment_does_not_clear_obligation(self):
+        current_round = self.create_current_round()
+        submission = self.submit(
+            amount="10000.00",
+            reference="PRIOR-REJECTED-001",
+        )
+        reject_contribution_submission(
+            submission_id=submission.id,
+            actor=self.owner,
+            reason="Evidence does not match the transfer.",
+        )
+
+        with self.assertRaisesMessage(
+            ValidationError,
+            "Only owner-verified payments count as settled.",
+        ):
+            self.submit_to_round(
+                current_round,
+                "CURRENT-BLOCKED-REJECTED-001",
+            )
+
+    def test_verified_prior_payment_clears_obligation_for_next_round(self):
+        current_round = self.create_current_round()
+        submission = self.submit(
+            amount="10000.00",
+            reference="PRIOR-VERIFIED-001",
+        )
+        verify_contribution_submission(
+            submission_id=submission.id,
+            actor=self.owner,
+        )
+
+        current_submission = self.submit_to_round(
+            current_round,
+            "CURRENT-AFTER-VERIFICATION-001",
+        )
+        self.assertEqual(
+            current_submission.status,
+            ContributionSubmission.Status.PENDING,
+        )
+
+    def test_multiple_verified_partial_payments_clear_prior_obligation(self):
+        current_round = self.create_current_round()
+        first = self.submit(
+            amount="4000.00",
+            reference="PRIOR-PARTIAL-001",
+        )
+        verify_contribution_submission(
+            submission_id=first.id,
+            actor=self.owner,
+        )
+        second = self.submit(
+            amount="6000.00",
+            reference="PRIOR-PARTIAL-002",
+        )
+        verify_contribution_submission(
+            submission_id=second.id,
+            actor=self.owner,
+        )
+
+        current_submission = self.submit_to_round(
+            current_round,
+            "CURRENT-AFTER-PARTIALS-001",
+        )
+        self.assertEqual(
+            current_submission.status,
+            ContributionSubmission.Status.PENDING,
+        )
+
+    def test_one_members_prior_debt_does_not_block_another_member(self):
+        current_round = self.create_current_round()
+        self.submit(
+            amount="10000.00",
+            reference="MEMBER-PRIOR-DEBT-001",
+        )
+        # The owner also owes Round 1 unless their own payment is verified.
+        # Settle only the owner's obligation to prove another participant's
+        # arrears do not block an otherwise eligible member.
+        owner_prior_submission = self.submit_to_round(
+            self.ajo_round,
+            "OWNER-PRIOR-SETTLED-001",
+            participant=self.owner_participant,
+            actor=self.owner,
+        )
+        verify_contribution_submission(
+            submission_id=owner_prior_submission.id,
+            actor=self.owner,
+        )
+
+        owner_submission = self.submit_to_round(
+            current_round,
+            "OWNER-CURRENT-NO-DEBT-001",
+            participant=self.owner_participant,
+            actor=self.owner,
+        )
+        self.assertEqual(
+            owner_submission.status,
+            ContributionSubmission.Status.PENDING,
+        )
+
+    def create_reviewed_historical_import(self, mode, status):
+        batch = HistoricalImportBatch.objects.create(
+            cycle=self.cycle,
+            created_by=self.owner,
+            total_completed_rounds=1,
+            migration_mode=mode,
+            status=status,
+        )
+        self.ajo_round.record_source = AjoRound.RecordSource.HISTORICAL
+        self.ajo_round.save(update_fields=["record_source"])
+        return batch
+
+    def test_reviewed_detailed_historical_contribution_counts_as_settled(self):
+        batch = self.create_reviewed_historical_import(
+            HistoricalImportBatch.MigrationMode.DETAILED,
+            HistoricalImportBatch.Status.READY,
+        )
+        HistoricalContribution.objects.create(
+            batch=batch,
+            ajo_round=self.ajo_round,
+            participant=self.member_participant,
+            amount=Decimal("10000.00"),
+            contribution_date=timezone.localdate(),
+        )
+        current_round = self.create_current_round()
+
+        submission = self.submit_to_round(
+            current_round,
+            "CURRENT-AFTER-HISTORICAL-SETTLEMENT-001",
+        )
+        self.assertEqual(
+            submission.status,
+            ContributionSubmission.Status.PENDING,
+        )
+
+    def test_unpaid_reviewed_detailed_historical_round_blocks_next_round(self):
+        self.create_reviewed_historical_import(
+            HistoricalImportBatch.MigrationMode.DETAILED,
+            HistoricalImportBatch.Status.READY,
+        )
+        current_round = self.create_current_round()
+
+        with self.assertRaisesMessage(
+            ValidationError,
+            "Round 1",
+        ):
+            self.submit_to_round(
+                current_round,
+                "CURRENT-BLOCKED-HISTORICAL-001",
+            )
+
+    def test_basic_historical_migration_does_not_invent_contribution_debt(self):
+        self.create_reviewed_historical_import(
+            HistoricalImportBatch.MigrationMode.BASIC,
+            HistoricalImportBatch.Status.READY,
+        )
+        current_round = self.create_current_round()
+
+        submission = self.submit_to_round(
+            current_round,
+            "CURRENT-AFTER-BASIC-MIGRATION-001",
+        )
+        self.assertEqual(
+            submission.status,
+            ContributionSubmission.Status.PENDING,
+        )
+
+    def test_debt_in_any_earlier_round_blocks_later_round_submission(self):
+        current_round = self.create_current_round()
+        first_round_payment = self.submit(
+            amount="10000.00",
+            reference="EARLIER-ROUND-PAID-001",
+        )
+        verify_contribution_submission(
+            submission_id=first_round_payment.id,
+            actor=self.owner,
+        )
+        current_round.round_number = 3
+        current_round.save(update_fields=["round_number"])
+        AjoRound.objects.create(
+            cycle=self.cycle,
+            round_number=2,
+            participant=self.owner_participant,
+            status=AjoRound.Status.COMPLETED,
+            contributions_open=True,
+        )
+
+        with self.assertRaisesMessage(
+            ValidationError,
+            "Round 2",
+        ):
+            self.submit_to_round(
+                current_round,
+                "CURRENT-BLOCKED-SECOND-PRIOR-001",
             )
