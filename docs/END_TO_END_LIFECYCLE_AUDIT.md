@@ -133,3 +133,10 @@ The user reports successful local execution on the authorized feature branch:
 - Working tree clean and synchronized with origin at `34a4ca9`.
 
 The 648 result supersedes the previous 646-test baseline. The connected multi-round scenario is now locally verified. This closes the automated Django test checkpoint for the covered scenario, not the entire end-to-end release gate. Real MySQL concurrency, browser role/device walkthroughs and staging/production operational checks remain open.
+
+
+## MariaDB concurrency test implementation — 2026-12-06
+
+The user confirmed MariaDB 12.3.2, READ-COMMITTED isolation, autocommit enabled, and InnoDB for the group, cycle, round, contribution-submission and payout tables. Django system check is clean. Added `groups/test_mariadb_concurrency.py`, a TransactionTestCase suite using independent thread connections and synchronization barriers. It covers concurrent over-contribution attempts, duplicate contribution references, duplicate open payout attempts, and competing round advancement. Added `docs/MARIADB_CONCURRENCY_TESTS.md` with scope and commands.
+
+**Verification status: pending user execution.** These are implemented tests, not passing tests yet. Run the focused module and full suite against the configured MariaDB test database. Contribution-verification/payout races, deadlock/retry recovery, multi-process traffic, browser and staging checks remain open.
