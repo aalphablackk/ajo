@@ -287,3 +287,16 @@ User-reported local verification on the authorized feature branch, HEAD `a30cee6
 The five tested races cover contribution overpayment cap, duplicate contribution reference, concurrent payout creation, competing round advancement, and contribution verification racing with payout recording. The fifth test permits payout only if it observes committed full funding; otherwise payout must reject without creating a payout row.
 
 This supersedes the prior pending-verification note for the fifth race. The local automated concurrency gate is now verified at 5/5, and the full suite at 653/653. Next work should assess deadlock/lock-timeout behaviour, transient retry/idempotency and multi-process traffic. Browser, staging and production operational gates remain outstanding. Continue only on `feature/functional-audit-ui-ux-polish`.
+
+
+## Production-readiness continuation — 2026-12-06
+
+The current release-gate source of truth is `docs/PRODUCTION_READINESS_AUDIT.md`. It records the source-review findings, the new MariaDB-backed CI workflow, the production `PRIVATE_MEDIA_ROOT` guard, and the remaining staging/production acceptance work.
+
+Latest audit commits on the authorized branch:
+- `6e87eedfd999d3d5da7230e180e95c5f9a500cf4` — add MariaDB-backed GitHub Actions workflow.
+- `f1d420b5b540e3c2075876987fb597fb83af456c` — require explicit absolute private evidence storage path in production.
+- `34711eaeafcafd62ce0f0ee59713bb549786bc51` — document persistent private evidence storage configuration.
+- `2db4c498744cb6b3fe873a58bf78b475319712a5` — add production-readiness audit.
+
+No local execution or successful CI run has yet been reported for these latest changes. Keep the branch on `feature/functional-audit-ui-ux-polish`; do not merge or deploy until the audit's P0/P1 gates have evidence.
