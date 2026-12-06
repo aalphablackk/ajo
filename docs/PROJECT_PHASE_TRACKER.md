@@ -307,3 +307,34 @@ The owner pulled the update and installed Pillow 13.0.0. User-reported local res
 GitHub Actions run #14 for commit `463ed50923a98a97651ee91013d0312616343620` passed all steps, including `pip-audit`, production `check --deploy`, migration drift, the full MariaDB suite and collectstatic.
 
 The Pillow security-update verification gate is now closed. This is not production approval: provider/persistent private media, backup/restore, live SMTP, reminder scheduler, cache-table setup, staging role walkthroughs, monitoring and rollback remain open.
+
+## Consolidated phase status — 2026-12-06
+
+This is the current status summary and supersedes older table rows or pending notes above when they conflict with later evidence.
+
+| Workstream | Current status | Evidence / remaining acceptance |
+|---|---|---|
+| Core functional and authorization source review | Source review completed for inspected account, group, evidence and API paths | Route/object scopes and role rules documented in `FUNCTIONAL_UX_SECURITY_AUDIT.md`; browser authorization walkthrough remains open |
+| Financial invariants and contribution arrears | Implemented and locally verified | Nine arrears tests and lifecycle coverage; retain verified-only settlement semantics |
+| Connected multi-round lifecycle | Automated scenario locally verified | 2/2 integration tests passed; full suite subsequently reached 653/653 |
+| MariaDB concurrency | Locally verified for five named races | 5/5 passed; deadlock/retry and multi-process behaviour remain open |
+| Performance improvements | Implemented and locally verified for identified dashboard, reporting, historical import and payout-workspace hotspots | Query-growth tests passed; exact SQL query counts and realistic load tests are not recorded |
+| Dependency and CI security checks | Verified on CI run #14 | `pip-audit`, production `check --deploy`, MariaDB suite, migration drift and collectstatic passed for commit 463ed50 |
+| Local regression baseline | Verified by owner after Pillow 13.0.0 | 653/653 tests; concurrency 5/5; system/migration/static/diff checks clean |
+| Notification reliability | Partially complete | In-app records persist; email exceptions are logged; durable outbox/retry and deployed scheduler remain open |
+| UI/UX responsive and accessibility | Not yet accepted | Requires browser walkthroughs and keyboard/screen-reader/contrast review |
+| PostgreSQL compatibility | Not yet verified | Settings support PostgreSQL, but current test evidence is MariaDB; verify against the intended PostgreSQL service before database adoption |
+| Production readiness | Not approved | SMTP, scheduler, private media persistence, backup/restore, cache table, staging, monitoring and rollback remain |
+| Final acceptance | Open | Requires browser and staging evidence; do not merge/deploy without owner authorization |
+
+### Current technical checkpoint
+
+- Authorized branch: `feature/functional-audit-ui-ux-polish`.
+- Latest local code verification reported at `463ed50`; later commits through `f06fb42` are documentation updates.
+- Latest documentation checkpoint: `f06fb42`.
+- Latest CI run independently verified: run #14 for commit `463ed50923a98a97651ee91013d0312616343620`. No CI success is claimed for the later documentation-only HEAD unless a run is explicitly observed.
+- The project owner's intended later deployment components are Vercel, Cloudinary and Prisma Console/PostgreSQL. Deployment is deliberately out of scope until the audit and staging plan are accepted. Prisma Console is not Prisma ORM; Django's ORM remains the application data layer unless a separate architecture decision is made.
+
+### Audit closure rule
+
+The source-level audit and automated regression checkpoint can be considered complete for the inspected code paths. The overall product acceptance and production-readiness phases remain open until browser, PostgreSQL and staging/operational gates have evidence.
