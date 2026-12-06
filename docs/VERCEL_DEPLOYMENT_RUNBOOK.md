@@ -71,13 +71,16 @@ The command preserves existing names stored in MySQL. It uses public upload deli
 
 Cloudinary PDF note: confirm PDF/raw delivery is enabled for the Cloudinary product environment, and verify an authenticated PDF receipt can be streamed through AjoCircle. Do not make receipts public to work around an account-level PDF delivery restriction.
 
-After the upload command reports success, run the application-level retrieval verification:
+After the upload command reports success, run the storage regression tests and application-level retrieval verification:
 
 ```powershell
+python manage.py test groups.test_cloudinary_storage accounts.test_cloudinary_profile_storage accounts.test_cloudinary_media_verification
 python manage.py verify_cloudinary_media
 ```
 
-This read-only command opens every distinct referenced profile image, contribution receipt and payout receipt through its configured Django storage backend. It reads each complete object, checks its non-empty content and known PDF/image signature, then compares the downloaded byte count with Cloudinary's stored byte count. It does not upload, delete or modify media or database records. A successful result ends with `ALL REFERENCED CLOUDINARY MEDIA WAS RETRIEVED AND SIZE-VERIFIED.`; any failed object causes a non-zero command failure. Signed delivery URLs are redacted from error output.
+The storage backends import Cloudinary's `api`, `uploader` and `utils` submodules explicitly; do not rely on those modules being exposed as attributes of the top-level `cloudinary` package.
+
+The read-only verification command opens every distinct referenced profile image, contribution receipt and payout receipt through its configured Django storage backend. It reads each complete object, checks its non-empty content and known PDF/image signature, then compares the downloaded byte count with Cloudinary's stored byte count. It does not upload, delete or modify media or database records. A successful result ends with `ALL REFERENCED CLOUDINARY MEDIA WAS RETRIEVED AND SIZE-VERIFIED.`; any failed object causes a non-zero command failure. Signed delivery URLs are redacted from error output. Do not proceed to database cutover if any retrieval check fails.
 
 After retrieval verification:
 - Sign in locally and verify profile pictures load.
