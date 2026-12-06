@@ -37,9 +37,19 @@ class PrivateEvidenceStorage(FileSystemStorage):
         return bool(settings.CLOUDINARY_STORAGE_ACTIVE)
 
     @staticmethod
-    def _cloudinary():
-        import cloudinary
-        return cloudinary
+    def _cloudinary_api():
+        from cloudinary import api
+        return api
+
+    @staticmethod
+    def _cloudinary_uploader():
+        from cloudinary import uploader
+        return uploader
+
+    @staticmethod
+    def _cloudinary_utils():
+        from cloudinary import utils
+        return utils
 
     def get_available_name(self, name, max_length=None):
         if not self._cloudinary_enabled():
@@ -57,13 +67,12 @@ class PrivateEvidenceStorage(FileSystemStorage):
         if not self._cloudinary_enabled():
             return super()._save(name, content)
 
-        cloudinary = self._cloudinary()
         public_id, _format, resource_type = cloudinary_asset_details(name)
 
         if hasattr(content, "seek"):
             content.seek(0)
 
-        cloudinary.uploader.upload(
+        self._cloudinary_uploader().upload(
             content,
             public_id=public_id,
             resource_type=resource_type,
@@ -81,9 +90,8 @@ class PrivateEvidenceStorage(FileSystemStorage):
         if mode != "rb":
             raise ValueError("Authenticated evidence storage is read-only.")
 
-        cloudinary = self._cloudinary()
         public_id, file_format, resource_type = cloudinary_asset_details(name)
-        signed_url = cloudinary.utils.private_download_url(
+        signed_url = self._cloudinary_utils().private_download_url(
             public_id,
             file_format,
             resource_type=resource_type,
@@ -108,15 +116,16 @@ class PrivateEvidenceStorage(FileSystemStorage):
         if not self._cloudinary_enabled():
             return super().exists(name)
 
-        cloudinary = self._cloudinary()
+        from cloudinary.exceptions import NotFound
+
         public_id, _format, resource_type = cloudinary_asset_details(name)
         try:
-            cloudinary.api.resource(
+            self._cloudinary_api().resource(
                 public_id,
                 resource_type=resource_type,
                 type="authenticated",
             )
-        except cloudinary.exceptions.NotFound:
+        except NotFound:
             return False
         return True
 
@@ -124,9 +133,8 @@ class PrivateEvidenceStorage(FileSystemStorage):
         if not self._cloudinary_enabled():
             return super().delete(name)
 
-        cloudinary = self._cloudinary()
         public_id, _format, resource_type = cloudinary_asset_details(name)
-        cloudinary.uploader.destroy(
+        self._cloudinary_uploader().destroy(
             public_id,
             resource_type=resource_type,
             type="authenticated",
@@ -137,9 +145,8 @@ class PrivateEvidenceStorage(FileSystemStorage):
         if not self._cloudinary_enabled():
             return super().size(name)
 
-        cloudinary = self._cloudinary()
         public_id, _format, resource_type = cloudinary_asset_details(name)
-        result = cloudinary.api.resource(
+        result = self._cloudinary_api().resource(
             public_id,
             resource_type=resource_type,
             type="authenticated",
