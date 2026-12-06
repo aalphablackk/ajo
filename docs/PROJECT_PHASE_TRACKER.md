@@ -253,3 +253,14 @@ The two new tests are discovered by the full suite; the suite total is now 648, 
 - Both valid lock orderings are asserted: payout succeeds only if it observes committed full funding; otherwise it must reject, with no payout record. The verified contribution must persist and the round must end fully funded.
 - This is a new test added after the previously verified 4/4 focused and 652/652 full-suite checkpoint. **The fifth test is pending local execution.**
 - After pull, expected discovery is 5 focused tests and 653 total tests. Do not describe the expanded concurrency suite as verified until actual output is supplied.
+
+
+## Expanded MariaDB concurrency regression — verified locally (2026-12-06)
+
+- User pulled and tested commit `a30cee6` on `feature/functional-audit-ui-ux-polish`.
+- Focused `groups.test_mariadb_concurrency`: **5/5 passed** in 2.789s; all five tests discovered and no skips reported.
+- Full serial Django suite: **653/653 passed** in 41.756s; total 45.578s including DB setup/teardown.
+- Python compilation, `manage.py check`, migration drift check and `git diff --check`: all passed.
+- Git working tree clean and synchronized with origin.
+- The fifth case (contribution verification racing with payout recording) is now verified in addition to the four prior races.
+- This supersedes the previous pending-execution note for the fifth test. Remaining: deadlock/lock-timeout recovery, retry/idempotency under transient failures, multi-process traffic, browser role/device walkthroughs, staging notifications/scheduler, private evidence access, backup/restore and production monitoring.
