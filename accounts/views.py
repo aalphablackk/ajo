@@ -7,7 +7,7 @@ from django.contrib.auth import authenticate, login, logout
 from django.contrib.auth import views as auth_views
 from django.contrib.auth.forms import AuthenticationForm
 from django.contrib.auth.decorators import login_required
-from django.views.decorators.http import require_POST
+from django.views.decorators.http import require_POST, require_http_methods
 from django.core.cache import cache
 from django.conf import settings
 from django.contrib.auth import get_user_model
@@ -28,7 +28,7 @@ from .notifications import (
     notify_admins_of_owner_request,
     notify_applicant_owner_request_received,
 )
-from .email_verification import queue_email_verification, email_verification_token, send_email_verification
+from .email_verification import email_verification_token, send_email_verification
 from .dashboard_actions import get_dashboard_actions
 
 
@@ -69,11 +69,17 @@ def register_view(request):
                 else:
                     raise
             else:
-                queue_email_verification(user, next_url=next_url)
-                messages.success(
-                    request,
-                    "Your account has been created. Verify your email address before signing in. Check your inbox and Spam/Junk folder for the verification link. If it lands in Spam/Junk, mark it as Not spam so future AjoCircle emails reach your inbox."
-                )
+                email_sent = send_email_verification(user, next_url=next_url)
+                if email_sent:
+                    messages.success(
+                        request,
+                        "Your account has been created. Verify your email address before signing in. Check your inbox and Spam/Junk folder for the verification link. If it lands in Spam/Junk, mark it as Not spam so future AjoCircle emails reach your inbox."
+                    )
+                else:
+                    messages.warning(
+                        request,
+                        "Your account has been created, but we could not send the verification email. Try signing in again shortly to request another link, and check your inbox and Spam/Junk folder."
+                    )
 
                 return redirect(f"{reverse('accounts:login')}?{urlencode({'next': next_url})}" if next_url else "accounts:login")
     else:
@@ -200,11 +206,17 @@ def login_view(request):
 
 
 
+
+@require_http_methods(["GET", "POST"])
 def verify_email(request, uidb64, token):
     next_url = _safe_next_url(
         request,
-        request.GET.get("next") or request.POST.get("next"),
+        request.POST.get("next") or request.GET.get("next"),
     )
+    login_url = reverse("accounts:login")
+    if next_url:
+        login_url = f"{login_url}?{urlencode({'next': next_url})}"
+
     UserModel = get_user_model()
     try:
         user_id = force_str(urlsafe_base64_decode(uidb64))
@@ -212,21 +224,34 @@ def verify_email(request, uidb64, token):
     except (TypeError, ValueError, OverflowError, UserModel.DoesNotExist):
         user = None
 
-    if user and email_verification_token.check_token(user, token):
-        if not user.email_verified:
-            user.email_verified = True
-            user.save(update_fields=["email_verified"])
-        messages.success(request, "Your email address has been verified.")
-    else:
+    if user and user.email_verified:
+        messages.info(request, "Your email address is already verified.")
+        return redirect(login_url)
+
+    if not user or not email_verification_token.check_token(user, token):
         messages.error(
             request,
             "This verification link is invalid or has expired. Sign in and request a new link.",
         )
+        return redirect(login_url)
 
-    login_url = reverse("accounts:login")
-    if next_url:
-        login_url = f"{login_url}?{urlencode({'next': next_url})}"
-    return redirect(login_url)
+    if request.method == "POST":
+        user.email_verified = True
+        user.save(update_fields=["email_verified"])
+        messages.success(request, "Your email address has been verified.")
+        return redirect(login_url)
+
+    # Email security scanners often prefetch links with GET. Render an
+    # explicit confirmation form and only change account state on POST.
+    return render(
+        request,
+        "accounts/verify_email_confirm.html",
+        {
+            "uidb64": uidb64,
+            "token": token,
+            "next": next_url,
+        },
+    )
 
 
 @login_required
@@ -237,8 +262,14 @@ def resend_email_verification(request):
     else:
         key = f"ajo:verification-resend:{request.user.pk}"
         if cache.add(key, 1, timeout=60):
-            queue_email_verification(request.user)
-            messages.success(request, "A new verification link has been sent to your email address. Check your inbox and Spam/Junk folder. If it lands in Spam/Junk, mark it as Not spam so future AjoCircle emails reach your inbox.")
+            if send_email_verification(request.user):
+                messages.success(request, "A new verification link has been sent to your email address. Check your inbox and Spam/Junk folder. If it lands in Spam/Junk, mark it as Not spam so future AjoCircle emails reach your inbox.")
+            else:
+                cache.delete(key)
+                messages.error(
+                    request,
+                    "We could not send the verification email. Please try again shortly or contact support if the problem continues.",
+                )
         else:
             messages.info(request, "Please wait a minute before requesting another verification email. Check your inbox and Spam/Junk folder for the latest link.")
     return redirect("accounts:profile_edit")
