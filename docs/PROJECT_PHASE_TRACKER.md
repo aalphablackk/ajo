@@ -213,3 +213,16 @@ The contribution-arrears implementation/test gate is now locally verified. This 
 - Added `docs/MULTI_ROUND_LIFECYCLE_TEST_HARNESS.md` with scope, business rules and local commands.
 - **Verification pending:** run the focused module, full serial suite, Django system check, migration drift check and diff check. Expected full-suite count is 648 if both tests are discovered.
 - This does not close the overall release gate: actual MySQL concurrency, browser walkthroughs and staging/production operational evidence remain outstanding.
+
+## Multi-round lifecycle integration — verified locally (2026-12-06)
+
+- User ran `python -m py_compile groups\test_lifecycle_integration.py`: passed.
+- Focused lifecycle integration module: **2/2 passed** in 0.798s.
+- Full serial suite: **648/648 passed** in 31.443s; total 35.436s including DB setup/teardown.
+- `manage.py check`: no issues.
+- `makemigrations --check --dry-run`: no changes detected.
+- `git diff --check`: clean.
+- Git status: clean, synchronized with authorized branch.
+- Verified HEAD: `34a4ca9`.
+
+The two new tests are discovered by the full suite; the suite total is now 648, up from 646. Automated local lifecycle verification is complete for the scenario covered. Remaining acceptance gates: MySQL concurrency, browser walkthroughs at mobile/tablet/desktop, staging email and scheduler, private evidence access, backup/restore and production monitoring.
