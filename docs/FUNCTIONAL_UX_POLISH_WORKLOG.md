@@ -469,3 +469,11 @@ The fifth test covers contribution verification racing with payout recording. It
 ### CI verification — Spam/Junk guidance and production email guard
 
 GitHub Actions [run #47](https://github.com/aalphablackk/ajo/actions/runs/47648696731) passed for code commit `5c735c424f4bacba8d32804727cf573fe79fd2f8`. The successful MariaDB job included dependency auditing, Django checks, production `check --deploy`, the negative production email-backend assertion, migration drift, the full Django suite and collectstatic. The full suite includes the new Spam/Junk guidance assertions. Real SMTP delivery and inbox placement remain staging checks.
+
+
+## 2026-12-06 — POST-only authorization regression tests verified
+
+- The owner ran the focused membership decision and payout-dispute resolution GET-rejection tests.
+- Result: 2 tests passed in 1.396s; Django system check reported no issues.
+- The local working tree was reported clean and synchronized with the authorized feature branch afterward.
+- This confirms the two newly added regression tests; comprehensive browser, adversarial and staging acceptance remains outstanding.
