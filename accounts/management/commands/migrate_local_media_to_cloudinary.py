@@ -64,7 +64,7 @@ class Command(BaseCommand):
         references = (
             (
                 settings.MEDIA_ROOT,
-                User.objects.exclude(profile_picture="").values_list(
+                User.objects.filter(profile_picture__isnull=False).exclude(profile_picture="").values_list(
                     "profile_picture", flat=True
                 ),
                 "upload",
@@ -72,7 +72,7 @@ class Command(BaseCommand):
             ),
             (
                 settings.PRIVATE_MEDIA_ROOT,
-                ContributionSubmission.objects.exclude(evidence="").values_list(
+                ContributionSubmission.objects.filter(evidence__isnull=False).exclude(evidence="").values_list(
                     "evidence", flat=True
                 ),
                 "authenticated",
@@ -80,7 +80,7 @@ class Command(BaseCommand):
             ),
             (
                 settings.PRIVATE_MEDIA_ROOT,
-                Payout.objects.exclude(evidence="").values_list(
+                Payout.objects.filter(evidence__isnull=False).exclude(evidence="").values_list(
                     "evidence", flat=True
                 ),
                 "authenticated",

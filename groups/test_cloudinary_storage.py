@@ -12,7 +12,7 @@ from groups.storage import PrivateEvidenceStorage
 
 class CloudinaryEvidenceStorageTests(SimpleTestCase):
     @override_settings(CLOUDINARY_STORAGE_ACTIVE=True)
-    @patch("groups.storage.cloudinary.uploader.upload")
+    @patch("cloudinary.uploader.upload")
     def test_pdf_upload_uses_authenticated_raw_delivery(self, upload):
         upload.return_value = {"public_id": "contribution_evidence/2026/12/example.pdf"}
         storage = PrivateEvidenceStorage()
@@ -30,7 +30,7 @@ class CloudinaryEvidenceStorageTests(SimpleTestCase):
     @override_settings(CLOUDINARY_STORAGE_ACTIVE=True)
     @patch("groups.storage.urlopen", return_value=BytesIO(b"%PDF-1.4 private %%EOF"))
     @patch(
-        "groups.storage.cloudinary.utils.private_download_url",
+        "cloudinary.utils.private_download_url",
         return_value="https://signed.example/evidence",
     )
     def test_pdf_read_uses_short_lived_authenticated_download(self, signed_url, open_url):
