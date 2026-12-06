@@ -228,3 +228,25 @@ The full-suite result confirms both new integration tests are included. Treat th
 ## MariaDB concurrency verification — implementation awaiting local run (2026-12-06)
 
 Environment reported by user: MariaDB 12.3.2 via Django's MySQL backend; READ-COMMITTED; autocommit enabled; InnoDB confirmed for the group, cycle, round, contribution-submission and payout tables. Added `groups/test_mariadb_concurrency.py` with four real concurrent transaction scenarios and `docs/MARIADB_CONCURRENCY_TESTS.md`. Pull the latest authorized branch and run the focused test module before the full suite. These tests are not yet verified; the prior 648/648 full-suite result predates this module. Continue only on `feature/functional-audit-ui-ux-polish`. Remaining gaps include contribution-verification/payout races, deadlock/retry recovery, multi-process testing, browser journeys and staging/production operations.
+
+
+## Latest verified engineering checkpoint — MariaDB concurrency (2026-12-06)
+
+Authorized branch: `feature/functional-audit-ui-ux-polish`.
+
+The user pulled through `be7042a` and reports:
+
+- `python -m py_compile groups\\test_mariadb_concurrency.py`: passed.
+- `python manage.py test groups.test_mariadb_concurrency`: **4/4 passed** in 2.826s.
+- `python manage.py test --timing`: **652/652 passed** in 58.380s; 62.353s total including database setup/teardown.
+- `python manage.py check`: clean.
+- `python manage.py makemigrations --check --dry-run`: no changes detected.
+- `git diff --check`: clean.
+- `git status --short --branch`: clean and synchronized with origin.
+- `git log -1 --oneline`: `be7042a docs: record MariaDB concurrency test checkpoint`.
+
+The four concurrent scenarios passed without skips in the configured MariaDB-backed test run: simultaneous contribution submissions cannot exceed one member's outstanding obligation; duplicate payment references are serialized; competing payout recordings do not create multiple open attempts; and concurrent round advancement does not skip a round.
+
+This supersedes the earlier “implementation awaiting local run” note. Treat this as local automated verification, not proof of production readiness.
+
+Next engineering slice: inspect and add a focused race test for contribution verification occurring concurrently with payout recording, without weakening financial invariants. Then investigate deadlock/lock-timeout handling, transient retry/idempotency and multi-process behaviour. Keep browser walkthroughs (owner/member/recipient on mobile/tablet/desktop), staging email/scheduler, private evidence access, backup/restore and production monitoring on the release-blocker list. Continue only on `feature/functional-audit-ui-ux-polish`; do not switch to or push to `master`/`main`.
