@@ -413,3 +413,10 @@ The user ran the new concurrency module and full regression suite on the authori
 This verifies the four implemented concurrent scenarios against the configured MariaDB-backed Django test setup: participant contribution cap, duplicate payment reference, single open payout attempt and competing round advancement. It supersedes the earlier pending-verification entry in the concurrency test workstream.
 
 Next: test the contribution-verification versus payout-recording race, then review deadlock/timeout recovery, transient retry/idempotency and multi-process traffic. Browser, staging and production operational gates remain outstanding.
+
+
+## Follow-up MariaDB race test added — 2026-12-06
+
+Added a fifth concurrency regression test for contribution verification racing with payout recording. It exercises the shared transaction lock path with one pending final contribution. The valid outcomes are explicit: payout may be created only if verification commits first and the payout sees full funding; otherwise payout recording must reject and leave no payout row. In either case the contribution verification must persist and the round must be fully funded after both workers finish.
+
+The prior four concurrency tests and 652-test suite had passed before this addition. This fifth test is **pending user-side local execution**; expected expanded discovery is five focused tests and 653 total tests. No pass is claimed yet.
