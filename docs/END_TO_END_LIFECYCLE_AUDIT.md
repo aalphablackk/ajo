@@ -119,3 +119,17 @@ Added `groups/test_lifecycle_integration.py` with two connected integration test
 Added `docs/MULTI_ROUND_LIFECYCLE_TEST_HARNESS.md` with the scenario, commands and verification boundary.
 
 **Status: implementation committed; local verification pending.** Do not count these tests as passing until the user runs the focused module and full suite. Expected full-suite discovery count is 648 (646 previously reported + 2 new tests), subject to confirmation. Real MySQL concurrency, browser role walkthroughs and staging/production operational evidence remain open release gates.
+
+## Multi-round lifecycle harness — local verification passed (2026-12-06)
+
+The user reports successful local execution on the authorized feature branch:
+
+- Focused `groups.test_lifecycle_integration`: **2/2 passed**.
+- Full serial Django suite: **648/648 passed** in 31.443s (35.436s total including database setup/teardown).
+- Python compilation passed.
+- Django system check reported no issues.
+- Migration drift check reported no changes.
+- `git diff --check` clean.
+- Working tree clean and synchronized with origin at `34a4ca9`.
+
+The 648 result supersedes the previous 646-test baseline. The connected multi-round scenario is now locally verified. This closes the automated Django test checkpoint for the covered scenario, not the entire end-to-end release gate. Real MySQL concurrency, browser role/device walkthroughs and staging/production operational checks remain open.
