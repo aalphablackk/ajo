@@ -121,7 +121,7 @@ jobs:
             exit 1
           fi
           if ! printf '%s' "$output" | grep -Fq "Production must use a real email delivery backend"; then
-            printf '%s\\n' "$output"
+            printf '%s\n' "$output"
             echo "Production failed for an unexpected reason."
             exit 1
           fi
