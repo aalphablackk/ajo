@@ -338,3 +338,11 @@ This is the current status summary and supersedes older table rows or pending no
 ### Audit closure rule
 
 The source-level audit and automated regression checkpoint can be considered complete for the inspected code paths. The overall product acceptance and production-readiness phases remain open until browser, PostgreSQL and staging/operational gates have evidence.
+
+## Production email configuration hardening — 2026-12-06
+
+The production email-backend configuration gap found in the source audit has been addressed in `config/settings.py`: production now rejects Django console, dummy and locmem backends. The CI workflow includes a negative configuration assertion, and `.env.example` documents the development-only console backend.
+
+Commits: `a67aa01`, `9f686c2`, `0682ebd`, `fef10ff`.
+
+Status: **implemented; latest CI execution pending**. Do not mark the guard verified until CI and owner-side checks run. Live provider delivery remains a staging requirement.
