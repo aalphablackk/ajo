@@ -160,3 +160,17 @@ Still open: contribution verification racing with payout recording; deadlock/loc
 ### Additional concurrency coverage — pending local execution (2026-12-06)
 
 A fifth race test was added after the four-case MariaDB concurrency checkpoint: contribution verification and payout recording now execute concurrently against a round with one final pending contribution. The invariant is that payout recording can create a payout only if it observes committed, fully verified funding; if it checks first, it must reject without creating a payout. The contribution verification must persist in either ordering. The original four concurrency scenarios remain user-verified; this fifth case and the expanded 653-test suite are pending a fresh local run.
+
+
+### Expanded MariaDB concurrency regression — locally verified (2026-12-06)
+
+After adding the contribution-verification versus payout-recording race, the user reports:
+
+- Focused `groups.test_mariadb_concurrency`: **5/5 passed** in 2.789s, with all five discovered and no skips shown.
+- Full serial Django suite: **653/653 passed** in 41.756s (45.578s total including database setup/teardown).
+- Python compilation, Django system check, migration drift check and `git diff --check`: passed.
+- Working tree clean and synchronized with `origin/feature/functional-audit-ui-ux-polish`; verified HEAD `a30cee6`.
+
+All five current concurrency scenarios are now locally verified: concurrent contribution cap enforcement, duplicate payment-reference rejection, one open payout attempt, competing round advancement without skipping, and contribution verification racing with payout recording. The latter asserts that a payout can be created only after the final verification commits and full funding is visible.
+
+This closes the current five-scenario local concurrency test gate, not all possible concurrency/recovery paths. Still open: deadlock/lock-timeout recovery, retry/idempotency under transient failures, multi-process traffic, browser role/device walkthroughs, staging email and scheduler, private evidence access, backup/restore, and production monitoring/logging.
