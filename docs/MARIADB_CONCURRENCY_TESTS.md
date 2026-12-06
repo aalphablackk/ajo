@@ -102,3 +102,17 @@ The user pulled commit `a30cee6` and reports:
 The fifth scenario (contribution verification racing with payout recording) is now locally verified alongside the four original concurrency cases. The expanded local automated concurrency gate is **5/5 passed**, and the full regression suite is **653/653 passed**.
 
 This is evidence from the configured MariaDB-backed Django test environment; it does not prove every production interleaving. Still outstanding: deadlock/lock-timeout and retry recovery, transient-failure idempotency, multi-process web-server testing, browser role/device journeys, staging notifications/scheduler, private evidence access, backup/restore and production monitoring.
+
+## Current verified concurrency baseline — 2026-12-06
+
+The fifth race described in the earlier section is no longer pending. The owner reports the expanded module was run against the configured MariaDB-backed Django test database:
+
+1. Concurrent participant contribution cap — passed.
+2. Duplicate contribution reference — passed.
+3. Single open payout attempt — passed.
+4. Competing round advancement without skipping — passed.
+5. Contribution verification racing with payout recording — passed.
+
+Focused module: **5/5 passed** in 2.533s after Pillow 13.0.0 was installed. The owner also reports the full serial Django suite **653/653 passed** in 35.113s, with Django system check, migration drift check, collectstatic and diff check clean.
+
+This supersedes the earlier paragraph saying the fifth test was pending. It verifies these five races only; it does not cover every possible interleaving, PostgreSQL behaviour, deadlock/lock-timeout recovery, transient-failure injection or multi-process web-server traffic.
