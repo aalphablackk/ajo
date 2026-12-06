@@ -140,3 +140,18 @@ The 648 result supersedes the previous 646-test baseline. The connected multi-ro
 The user confirmed MariaDB 12.3.2, READ-COMMITTED isolation, autocommit enabled, and InnoDB for the group, cycle, round, contribution-submission and payout tables. Django system check is clean. Added `groups/test_mariadb_concurrency.py`, a TransactionTestCase suite using independent thread connections and synchronization barriers. It covers concurrent over-contribution attempts, duplicate contribution references, duplicate open payout attempts, and competing round advancement. Added `docs/MARIADB_CONCURRENCY_TESTS.md` with scope and commands.
 
 **Verification status: pending user execution.** These are implemented tests, not passing tests yet. Run the focused module and full suite against the configured MariaDB test database. Contribution-verification/payout races, deadlock/retry recovery, multi-process traffic, browser and staging checks remain open.
+
+
+## MariaDB concurrency regression — locally verified (2026-12-06)
+
+The user reports the configured database is MariaDB 12.3.2 through Django's MySQL backend, with READ-COMMITTED isolation, autocommit enabled, and InnoDB confirmed for the group, cycle, round, contribution-submission and payout tables. The new `groups/test_mariadb_concurrency.py` module was then executed successfully:
+
+- Focused concurrency suite: **4/4 passed** in 2.826s; Django discovered four tests and showed no skips.
+- Full serial suite: **652/652 passed** in 58.380s (62.353s total including database setup/teardown).
+- Python compilation, Django system check, migration drift check and `git diff --check`: passed.
+- Working tree clean and synchronized with `origin/feature/functional-audit-ui-ux-polish`.
+- Verified HEAD for this run: `be7042a`.
+
+This closes the local automated concurrency gate for the four tested races: concurrent contribution cap enforcement, duplicate payment-reference rejection, single open payout-attempt enforcement, and competing round advancement without skipping. It is not proof of all possible production interleavings.
+
+Still open: contribution verification racing with payout recording; deadlock/lock-timeout and transient failure recovery; multi-process web-server traffic; browser owner/member/recipient walkthroughs at mobile, tablet and desktop widths; staging email and reminder scheduler delivery; private evidence access; backup/restore; and production monitoring/logging. Do not claim full operational or production readiness until these are evidenced.
