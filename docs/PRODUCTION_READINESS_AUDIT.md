@@ -8,15 +8,20 @@
 
 ## Current regression evidence
 
-The project owner reports that, before this audit's latest changes:
+The project owner has now verified the audit changes locally on `feature/functional-audit-ui-ux-polish`:
 
-- MariaDB concurrency module: 5/5 passed.
-- Full Django suite: 653/653 passed.
-- `python manage.py check`: clean.
-- `python manage.py makemigrations --check --dry-run`: no changes.
+- `python -m py_compile config\\settings.py`: passed.
+- `python manage.py check`: no issues.
+- `python manage.py makemigrations --check --dry-run`: no changes detected.
+- `python manage.py test groups.test_mariadb_concurrency`: 5/5 passed in 3.143s.
+- `python manage.py test --timing`: 653/653 passed in 54.466s; total run 58.513s.
+- `python manage.py collectstatic --noinput`: 6 copied, 168 unmodified, 453 post-processed.
 - `git diff --check`: clean.
+- `git status --short --branch` immediately after pull showed a clean, synchronized branch before the later audit commits.
 
-These are owner-reported local results for the earlier tested commit. The changes in this audit have not yet been run locally or by GitHub Actions.
+GitHub Actions run #6 for commit `c710a9d75e59477378c817354683c6f434cc11b3` completed successfully. Its MariaDB job passed dependency installation, Django system checks, migration drift checks, the full Django test suite and collectstatic.
+
+A further CI hardening update is now being tested in run #7. It adds `pip-audit` and `python manage.py check --deploy` under production-like environment settings. Do not treat those additional gates as passed until run #7 completes.
 
 ## Source review: positive findings
 
@@ -48,7 +53,17 @@ Commit: `6e87eedfd999d3d5da7230e180e95c5f9a500cf4`.
 
 Workflow file was confirmed present and active in GitHub. No workflow run or status check was returned for the new commit at the time of this audit. Therefore CI is **implemented, execution not yet verified**.
 
-### 2. Explicit persistent private-evidence storage configuration
+### 2. CI verification and production checks
+
+The initial MariaDB-backed CI workflow completed successfully in GitHub Actions run #6 for commit `c710a9d`. The owner also reran all 653 tests locally after pulling the storage guard and workflow changes.
+
+A follow-up workflow update adds:
+- Python dependency vulnerability scanning with `pip-audit -r requirements.txt`.
+- `python manage.py check --deploy` with production-like environment values, including an explicit HTTPS host, SMTP configuration and absolute private media path.
+
+Commit: `a9d9ce54e3c57218323e35a5f0f09e288bce476d`. Run #7 is in progress; its result is pending.
+
+### 3. Explicit persistent private-evidence storage configuration
 
 Changed `config/settings.py` so `PRIVATE_MEDIA_ROOT` can be supplied by the hosting environment. In production, startup now fails unless the setting is explicitly supplied and is an absolute path. This prevents silently deploying private financial evidence to the default application directory, which may be ephemeral.
 
@@ -71,7 +86,7 @@ This is a configuration guard, not proof that a chosen hosting volume is durable
 
 ### P1 — Required for a safe initial public launch
 
-5. **Execute CI successfully.** The workflow exists but has not yet produced a verified run. Confirm all jobs pass on the current feature branch and on the eventual release pull request. Resolve any CI-only MariaDB, dependency or static-manifest failures.
+5. **Complete the enhanced CI run and release PR checks.** Initial MariaDB CI run #6 passed. The follow-up run adds dependency vulnerability scanning and production deployment checks; confirm run #7 and the eventual release pull request pass. Resolve any CI-only MariaDB, dependency or static-manifest failures.
 6. **Configure and test SMTP.** Set production credentials and verified sender identity; test registration verification, password reset and notifications using real inboxes. Confirm SPF, DKIM and DMARC for the sending domain. The source configuration alone does not prove deliverability.
 7. **Configure the reminder scheduler.** Run `python manage.py send_contribution_reminders` daily at 20:00 Africa/Lagos. Monitor command exit status and logs. The command exists; a production scheduler has not been evidenced.
 8. **Create the production database cache table.** With `CACHE_BACKEND=database`, run `python manage.py createcachetable` once against the production database, in addition to migrations.
@@ -116,4 +131,4 @@ For a real production-settings smoke check, use a staging environment with the a
 
 ## Release status
 
-**Not yet approved for production.** The application has a substantial automated regression baseline and several production safeguards, but persistent storage, deployment configuration, CI execution, live email, scheduled reminders, backup/restore, browser acceptance and operational monitoring still need evidence.
+**Not yet approved for production.** Local verification is now green (653/653 tests and all listed checks), and the initial MariaDB CI run passed. The enhanced CI run is pending. A real persistent volume, provider-specific deployment, live email, scheduled reminders, backup/restore, browser acceptance and operational monitoring still need evidence.
