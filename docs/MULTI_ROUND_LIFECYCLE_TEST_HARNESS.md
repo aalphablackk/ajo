@@ -76,3 +76,18 @@ The user pulled commit `34a4ca9` and reported the following local results:
 The full-suite count increased from the previously reported 646 to 648, with both new integration tests discovered and passing.
 
 This is user-reported local Django test verification. It does not prove MySQL concurrent-request safety, browser/device workflows, staging email/scheduler delivery, private media deployment or production recovery.
+
+## Current regression baseline — 2026-12-06
+
+The original local verification section above records the harness checkpoint at 2/2 focused tests and 648/648 total tests. The owner subsequently reports the expanded current branch regression baseline after the MariaDB concurrency suite and Pillow 13.0.0 update:
+
+- `groups.test_lifecycle_integration`: **2/2 passed** at the harness checkpoint.
+- `groups.test_mariadb_concurrency`: **5/5 passed** in the later MariaDB-backed run.
+- Full serial Django suite after Pillow 13.0.0: **653/653 passed** in 35.113s.
+- Django system check: clean.
+- Migration drift check: no changes.
+- `collectstatic --noinput`: successful.
+- `git diff --check`: clean.
+- Local branch was clean and synchronized at `463ed50` before subsequent documentation-only commits.
+
+These are owner-supplied local results. They do not replace PostgreSQL verification, browser/device walkthroughs, staging delivery, backup/restore or production operational acceptance.
