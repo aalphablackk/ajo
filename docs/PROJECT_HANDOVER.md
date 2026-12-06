@@ -270,3 +270,20 @@ git log -1 --oneline
 ```
 
 Expected discovery: five focused tests and 653 total tests, subject to actual test discovery. Continue only on `feature/functional-audit-ui-ux-polish`.
+
+
+## Latest verified checkpoint — expanded MariaDB concurrency (2026-12-06)
+
+User-reported local verification on the authorized feature branch, HEAD `a30cee6`:
+
+- Python compilation of `groups\\test_mariadb_concurrency.py`: passed.
+- Focused concurrency module: **5/5 passed** in 2.789s, all discovered, no skips shown.
+- Full serial Django suite: **653/653 passed** in 41.756s; 45.578s total including DB setup/teardown.
+- Django system check: clean.
+- Migration drift check: no changes detected.
+- `git diff --check`: clean.
+- Git status: clean and synchronized with origin.
+
+The five tested races cover contribution overpayment cap, duplicate contribution reference, concurrent payout creation, competing round advancement, and contribution verification racing with payout recording. The fifth test permits payout only if it observes committed full funding; otherwise payout must reject without creating a payout row.
+
+This supersedes the prior pending-verification note for the fifth race. The local automated concurrency gate is now verified at 5/5, and the full suite at 653/653. Next work should assess deadlock/lock-timeout behaviour, transient retry/idempotency and multi-process traffic. Browser, staging and production operational gates remain outstanding. Continue only on `feature/functional-audit-ui-ux-polish`.
