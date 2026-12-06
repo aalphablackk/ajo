@@ -132,3 +132,16 @@ For a real production-settings smoke check, use a staging environment with the a
 ## Release status
 
 **Not yet approved for production.** Local verification is now green (653/653 tests and all listed checks), and the initial MariaDB CI run passed. The enhanced CI run is pending. A real persistent volume, provider-specific deployment, live email, scheduled reminders, backup/restore, browser acceptance and operational monitoring still need evidence.
+
+
+## Latest dependency and CI verification — 2026-12-06
+
+The owner supplied local results from the checkout at commit `c710a9d` before the Pillow constraint update: Python compilation passed; Django system checks were clean; migration drift check reported no changes; MariaDB concurrency tests passed 5/5; the full Django suite passed 653/653 in 54.466s (58.513s including database setup/teardown); collectstatic copied 6 files, left 168 unchanged and post-processed 453; and `git diff --check` was clean.
+
+A dependency audit in CI identified known vulnerabilities in the resolved Pillow 12.3.0 release. The project requirement was tightened from `Pillow>=11,<13` to `Pillow>=13,<14` in commit `a17fcc3eeb74e82091dab1d80ef26d5ae1743ba5`.
+
+GitHub Actions run #11 for that exact commit completed successfully. All job steps passed, including dependency installation, `pip-audit`, Django system checks, production-mode settings and `check --deploy`, migration drift, the full Django suite against MariaDB, and the production static asset build. This supersedes earlier notes that the enhanced CI run was pending.
+
+**Local post-upgrade verification is still outstanding.** The owner must pull the Pillow update, install the new requirement and rerun the focused concurrency suite, full suite and standard checks. Do not attribute the earlier 653/653 local result to Pillow 13 until that rerun is supplied.
+
+The release remains **not approved for production**. CI success does not verify a real hosting provider, persistent private media volume, live SMTP deliverability, production reminder scheduler, database cache table, backup/restore, browser role journeys, monitoring or rollback.
