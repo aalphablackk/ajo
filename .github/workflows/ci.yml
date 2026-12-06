@@ -90,7 +90,12 @@ jobs:
           ALLOWED_HOSTS: ajocircle.example
           CSRF_TRUSTED_ORIGINS: https://ajocircle.example
           SITE_URL: https://ajocircle.example
-          PRIVATE_MEDIA_ROOT: /tmp/ajocircle-private-media
+          DATABASE_URL: postgresql://ci:ci@127.0.0.1:5432/ajocircle_ci?sslmode=require
+          CLOUDINARY_ENABLED: "True"
+          CLOUDINARY_CLOUD_NAME: ci-cloud
+          CLOUDINARY_API_KEY: "123456"
+          CLOUDINARY_API_SECRET: ci-only-not-a-real-cloudinary-secret
+          CRON_SECRET: ci-only-cron-secret-with-more-than-32-characters
           EMAIL_BACKEND: django.core.mail.backends.smtp.EmailBackend
           EMAIL_HOST: smtp.example.invalid
           EMAIL_PORT: "587"
@@ -107,7 +112,12 @@ jobs:
           SECRET_KEY: ci-only-production-check-secret
           ALLOWED_HOSTS: ajocircle.example
           SITE_URL: https://ajocircle.example
-          PRIVATE_MEDIA_ROOT: /tmp/ajocircle-private-media
+          DATABASE_URL: postgresql://ci:ci@127.0.0.1:5432/ajocircle_ci?sslmode=require
+          CLOUDINARY_ENABLED: "True"
+          CLOUDINARY_CLOUD_NAME: ci-cloud
+          CLOUDINARY_API_KEY: "123456"
+          CLOUDINARY_API_SECRET: ci-only-not-a-real-cloudinary-secret
+          CRON_SECRET: ci-only-cron-secret-with-more-than-32-characters
           EMAIL_BACKEND: django.core.mail.backends.console.EmailBackend
           DEFAULT_FROM_EMAIL: AjoCircle <ci@example.invalid>
           TRUST_PROXY_SSL_HEADER: "True"
