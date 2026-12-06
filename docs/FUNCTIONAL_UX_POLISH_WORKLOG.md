@@ -444,3 +444,12 @@ The fifth test covers contribution verification racing with payout recording. It
 - No application code or financial behaviour was changed in this documentation checkpoint.
 - Deployment remains out of scope. Owner's intended later stack is Vercel, Cloudinary and Prisma Console/PostgreSQL; do not add Prisma ORM to Django by assumption.
 - Authorized branch only: `feature/functional-audit-ui-ux-polish`.
+
+## 2026-12-06 — production email backend fail-fast guard
+
+- Closed the source-level configuration gap that allowed a non-delivering email backend to be selected in production.
+- Added fail-fast rejection for Django console, dummy and locmem backends when `ENVIRONMENT=production`.
+- Added a CI negative configuration assertion and clarified the local-only console backend in `.env.example`.
+- Commits: `a67aa01`, `9f686c2`, `0682ebd`, `fef10ff`.
+- CI execution for the latest code/config checkpoint is pending; no local pass is claimed.
+- No changes to financial semantics or database schema.
