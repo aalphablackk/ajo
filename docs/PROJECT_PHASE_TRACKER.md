@@ -273,3 +273,19 @@ The two new tests are discovered by the full suite; the suite total is now 648, 
 - Added `docs/PRODUCTION_READINESS_AUDIT.md` as the current launch-gate checklist.
 - The previous owner-reported local baseline remains 5/5 MariaDB concurrency tests and 653/653 full tests. These results predate the settings and CI changes in this checkpoint.
 - Production remains blocked on host/domain selection, persistent-volume provisioning, CI execution, staging/browser lifecycle walkthrough, live SMTP, scheduler, cache-table setup, backup/restore, monitoring and release rollback.
+
+
+## Production-readiness verification update — 2026-12-06
+
+Owner-run local verification after pulling the production storage guard and CI workflow:
+- Python compile: passed.
+- Django system check: clean.
+- Migration drift: none.
+- MariaDB concurrency tests: 5/5 passed (3.143s).
+- Full Django suite: 653/653 passed (54.466s; 58.513s total including setup/teardown).
+- collectstatic: 6 copied, 168 unchanged, 453 post-processed.
+- git diff --check: clean.
+
+GitHub Actions run #6 passed on MariaDB for the original CI workflow. Follow-up run #7 on commit `a9d9ce5` adds `pip-audit` and a production-like `check --deploy`; result is pending at this checkpoint.
+
+The remaining production gates are infrastructure and operational acceptance: actual host/domain, persistent private volume, SMTP delivery, scheduler, cache-table provisioning, backup/restore, staging browser lifecycle walkthrough, monitoring and rollback. See `docs/PRODUCTION_READINESS_AUDIT.md`.
