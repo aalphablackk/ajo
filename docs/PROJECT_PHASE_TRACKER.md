@@ -2,15 +2,16 @@
 
 Last reconciled: 2026-12-06  
 Authorized branch: `feature/functional-audit-ui-ux-polish`  
-Latest branch checkpoint: `706dfaaf9915b6806e04fdc41e58da920474d661`
+Latest code checkpoint: `9d46684a9f7ebcd0136c0c9b9309efc9ae2af537`
 
 > **How to use this tracker:** This opening dashboard is the current source of truth for what is complete and what remains. The dated sections below are the evidence/history log. Older statements marked pending may be superseded by a later dated verification entry; do not treat an old pending paragraph as a current blocker without checking this dashboard.
 
 ## Latest verified checkpoint
 
-- The owner pulled the authorized branch through `706dfaa`; the supplied `git status --short --branch` shows a clean working tree synchronized with `origin/feature/functional-audit-ui-ux-polish`.
+- The owner last reported a clean local checkout synchronized at `7f48cdc`. Subsequent audit fixes have advanced the remote feature branch through `9d46684`; pull the latest remote commits before local continuation.
 - The owner-reported focused authorization run passed: `MembershipManagementTests.test_membership_decisions_require_post` and `PayoutEndpointTests.test_resolution_endpoint_requires_post` — **2/2 passed in 1.396s**, with a clean Django system check.
-- GitHub Actions [run #63](https://github.com/aalphablackk/ajo/actions/runs/47655802952) passed on the latest branch HEAD `706dfaa`. The run completed dependency auditing, Django system checks, production deployment checks, rejection of non-delivering production email backends, migration-drift checking, the full MariaDB Django suite and the production static-asset build.
+- New CI-covered regression cases protect explicit POST email verification, honest registration/resend delivery feedback and requester isolation from internal support notes.
+- GitHub Actions [run #77](https://github.com/aalphablackk/ajo/actions/runs/47658568858) passed on code checkpoint `9d46684`: dependency audit, Django checks, production deployment checks, rejection of non-delivering email backends, migration drift, all 658 MariaDB tests (18.813s) and production static collection (174 copied, 500 post-processed).
 - Previously owner-verified local baseline after Pillow 13.0.0: **653/653 tests passed**, **5/5 MariaDB concurrency scenarios passed**, plus Django check, migration drift, collectstatic and diff checks. Treat 653 as that recorded local checkpoint's count; run #63 is the newer full-suite CI confirmation, but its exact test count is not recorded in this document.
 - Connected lifecycle integration scenario: **2/2 locally passed** for the documented three-participant/three-round scenario.
 - Performance query-growth regression tests for reporting, dashboard actions, historical imports and payout workspace were reported passing. Exact SQL query totals and realistic production-like load results have not been recorded.
@@ -20,12 +21,12 @@ Latest branch checkpoint: `706dfaaf9915b6806e04fdc41e58da920474d661`
 | Workstream | Current status | What is still required |
 |---|---|---|
 | Targeted source/security review | **Source review completed for inspected paths** | Finish adversarial route/object-scope review, staff/admin support permissions and browser authorization walkthroughs. This is not a penetration test or a full line-by-line review of every repository file. |
-| Authorization regression tests | **Focused tests and latest CI suite passed** | Complete the remaining cross-group, pending/removed-member, recipient-only, evidence-download and support/staff/admin test matrix; confirm invitation-page disclosure is intentional. |
+| Authorization regression tests | **Automated tests passed for inspected paths** | Complete any remaining adversarial cross-group/object-ID cases and confirm staff/admin support permissions and invitation-page disclosure are intentional. Browser authorization walkthrough remains open. |
 | Financial invariants and lifecycle services | **Automated coverage verified for documented scenarios** | Extend coverage for failure/retry recovery as needed, and complete role-based browser and staging acceptance. |
 | Three-round connected lifecycle | **2/2 integration tests locally verified** | Browser walkthrough for owner/member/recipient; separate start-tracking and basic-migration path verification. Detailed historical import remains optional. |
 | MariaDB concurrency | **5/5 named races locally verified** | Deadlock/lock-timeout recovery, transient-failure idempotency and multi-process web-worker traffic. The five tests do not prove every possible interleaving. |
 | Performance | **Identified query-growth optimizations verified** | Capture actual query counts/query plans and test realistic group/list sizes; review pagination and reminder-generation scale. |
-| UI/UX consistency and responsive behaviour | **Partially reviewed; not accepted** | Browser-check public and authenticated screens, all important role journeys, navigation, forms, upload states, modals, loading/empty/error states and mobile/tablet/desktop layouts. |
+| UI/UX consistency and responsive behaviour | **Template/source scan completed; browser acceptance open** | Static checks covered all 68 templates and found no missing POST CSRF tokens, upload multipart attributes, unresolved named route tags, placeholder links, missing image alt text or unsafe `safe` filters. Browser-check the rendered experience and mobile/tablet/desktop layouts. |
 | Accessibility | **Not yet accepted** | Keyboard-only operation, focus visibility/order, semantic labels, contrast, reduced motion and screen-reader checks. |
 | Notifications and email | **Application guard/copy checks passed in CI; operational delivery open** | Real SMTP delivery and SPF/DKIM/DMARC/inbox testing; deploy and verify reminder scheduler; decide/implement durable email outbox and retry. |
 | Database compatibility | **MariaDB verified; PostgreSQL unverified** | Before adopting the intended PostgreSQL service, run migrations, full tests and critical concurrency scenarios against that actual PostgreSQL service. |
@@ -442,3 +443,28 @@ System check identified no issues (0 silenced).
 ```
 
 This verifies that membership approve/reject and payout-dispute resolution endpoints reject GET requests for the targeted cases. The working tree was reported clean and synchronized with `origin/feature/functional-audit-ui-ux-polish` immediately afterward. This is focused local evidence only; broader authorization, browser and staging acceptance remains open.
+
+
+## Source-audit follow-up — email verification, support privacy and template quality (2026-12-06)
+
+The following issues were found and corrected on the authorized branch:
+
+- Email-verification links previously changed account state on GET. The endpoint now renders a confirmation form on GET and verifies only after an explicit POST. This reduces accidental verification by mail-security link prefetchers. Tests cover GET non-mutation, POST confirmation, safe/unsafe next destinations and invalid tokens.
+- Registration and verification-resend messages now reflect the result returned by the email backend. Failed registration delivery is reported without losing the created account; failed resend reports the error and releases its one-minute throttle so the user can retry.
+- Added requester-facing support regression coverage: a requester sees a public staff response but cannot see an internal staff note.
+- Replaced direct `/static/images/...` logo paths in the error, shared layout, footer, navigation, login and registration templates with Django's static template tag. Added the explicit `type="button"` to the cycle-overview disabled action.
+- Corrected the template inheritance order in `cycle_overview.html`: `{% extends %}` remains the first template tag.
+- Updated the shared loading-state code to insert the loading label as text instead of concatenating the label into HTML.
+
+### Template and production-source static review
+
+- Inspected all 68 repository HTML/text templates with structural checks. No missing CSRF token was found in POST forms; no file-upload form was missing multipart encoding; no placeholder `href="#"`, `javascript:` link, `safe` filter, image without `alt`, or unresolved named Django URL reference was found in the checked templates.
+- The scan found the single cycle-overview button without an explicit type and the hard-coded static logo paths listed above; those were corrected and rechecked.
+- Scanned the principal production Python modules for common dangerous constructs. No `csrf_exempt`, `mark_safe`, raw/extra ORM SQL, direct cursor execution, `eval`/`exec`, shell command execution or hard-coded secret key was found in the scanned modules. Broad exception catches remain in email delivery helpers and are logged intentionally so mail failure cannot roll back committed business records.
+- This is a repeatable source-oriented review and pattern scan, not a penetration test, runtime browser audit or proof that every possible vulnerability is absent.
+
+### Verification
+
+GitHub Actions [run #77](https://github.com/aalphablackk/ajo/actions/runs/47658568858) passed on code checkpoint `9d46684a9f7ebcd0136c0c9b9309efc9ae2af537`. It passed the dependency audit (no known vulnerabilities reported), Django system checks, production deployment checks, production rejection of non-delivering email backends, migration-drift check, the full MariaDB suite (**658 tests passed in 18.813s**) and production static collection (**174 files copied, 500 post-processed**).
+
+The six template errors in the preceding CI attempt #76 were caused by putting `{% load static %}` before `{% extends %}` in `cycle_overview.html`. The order was corrected in `9d46684`; run #77 above verifies the corrected template and all 658 tests.
