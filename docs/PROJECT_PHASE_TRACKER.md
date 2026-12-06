@@ -245,3 +245,11 @@ The two new tests are discovered by the full suite; the suite total is now 648, 
 - Git status clean and synchronized on `feature/functional-audit-ui-ux-polish`; verified HEAD before this docs update: `be7042a`.
 - The four covered races are now locally verified: contribution cap, duplicate payment reference, one open payout attempt, and competing round advancement.
 - This supersedes the preceding pending-execution note for the concurrency module. Remaining work: contribution-verification/payout race, deadlock/timeout and retry recovery, multi-process traffic, browser role/device walkthroughs, staging notifications/scheduler, private media access, backup/restore and production monitoring.
+
+
+## Follow-up concurrency case added — verification versus payout (2026-12-06)
+
+- Added a fifth concurrent transaction scenario to `groups/test_mariadb_concurrency.py`: owner verification of the final pending contribution races with payout recording.
+- Both valid lock orderings are asserted: payout succeeds only if it observes committed full funding; otherwise it must reject, with no payout record. The verified contribution must persist and the round must end fully funded.
+- This is a new test added after the previously verified 4/4 focused and 652/652 full-suite checkpoint. **The fifth test is pending local execution.**
+- After pull, expected discovery is 5 focused tests and 653 total tests. Do not describe the expanded concurrency suite as verified until actual output is supplied.
