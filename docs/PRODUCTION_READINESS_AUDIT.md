@@ -353,3 +353,21 @@ The findings are documented in `docs/CINEFLOW_VERCEL_DEPLOYMENT_REVIEW.md`. Key 
 - Keep current WhiteNoise manifest static configuration until a real Vercel Preview confirms whether it should change.
 
 No application code or deployment credentials were modified. This source review does not reveal CineFlow's private Vercel dashboard settings or prove its live deployment health.
+
+## 2026-12-06 — Deployment implementation checkpoint
+
+Implemented on the feature branch:
+- PostgreSQL `DATABASE_URL` parsing and TLS in production. Direct database URL is for operator-run local migration/backup work; pooled URL is for Vercel requests.
+- Cloudinary public profile image storage and authenticated private contribution/payout evidence storage. Evidence bytes are streamed only through existing authorized Django endpoints.
+- Dry-run-first command for moving existing local profile images and receipts to Cloudinary while preserving database file names.
+- Bearer-protected Vercel Cron route for the existing idempotent reminder service plus daily 19:00 UTC schedule.
+- Python 3.12 runtime pin and full owner runbook.
+
+Outstanding release gates:
+1. CI passes on the exact deployment implementation commit.
+2. Owner provisions Cloudinary keys and successfully migrates/validates source media.
+3. Owner rehearses MySQL backup + Django fixture export -> PostgreSQL migrations + fixture import using the direct URL and validates financial totals/relationships.
+4. A Vercel Preview passes static, auth/CSRF, SMTP, profile-image, private evidence, Cron and product workflow tests.
+5. PostgreSQL and Cloudinary backups restore successfully and rollback is documented.
+
+Production is not approved until these steps are evidenced.

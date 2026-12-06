@@ -566,3 +566,22 @@ Next AjoCircle actions:
 4. Keep WhiteNoise static configuration until a Vercel Preview proves any change is required.
 5. Add protected reminder endpoint and `vercel.json` Cron entry.
 6. Validate all of this on a Vercel Preview before data cutover.
+
+## 2026-12-06 — Vercel / PostgreSQL / Cloudinary implementation
+
+Implemented on the feature branch:
+- PostgreSQL `DATABASE_URL` parsing via `dj-database-url`; production requires a PostgreSQL URL and enforces TLS. The default Django persistent connection lifetime is zero for pooled serverless traffic. The provider's direct URL is reserved for local migration/backup work.
+- Separate Cloudinary storage: public `upload` delivery for profile images and `authenticated` delivery for contribution/payout evidence. Private evidence is read only after the existing owner/submitter/recipient authorization checks and is streamed through Django using a short-lived signed Cloudinary download request.
+- Production no longer requires a persistent local `PRIVATE_MEDIA_ROOT`; Vercel's ephemeral function disk is not used for financial evidence.
+- Added a dry-run-first `migrate_local_media_to_cloudinary` command. It scans existing database references, checks that local files exist, uploads them to matching Cloudinary IDs, verifies byte size, and leaves file names stored in MySQL unchanged.
+- Added a Bearer-protected Cron route that reuses the existing idempotent reminder service and a daily Vercel schedule at 19:00 UTC / 20:00 Africa/Lagos.
+- Added Python 3.12 pin, Vercel Cron configuration, updated environment example and `docs/VERCEL_DEPLOYMENT_RUNBOOK.md`.
+
+Owner tasks remaining:
+1. Pull the feature branch and install the updated requirements.
+2. Add Cloudinary credentials locally while MySQL is still connected; run the media command once as a dry run, then with `--execute`. Verify profile photos and permitted/denied private evidence access.
+3. Export a native MySQL backup and a Django data fixture. Create the PostgreSQL schema with Django migrations and load the fixture using the provider's direct connection URL. Do not restore a MySQL SQL dump directly into PostgreSQL.
+4. Configure Vercel environment variables with the pooled PostgreSQL URL, Cloudinary and SMTP credentials, Cron secret, actual hostname and HTTPS CSRF origins.
+5. Deploy a Preview, test all workflows/static files/email/Cron/Cloudinary, perform DB and media restore drills, and cut over only after validation.
+
+No database was migrated, no real provider credentials were supplied, no media was uploaded to Cloudinary, and no Vercel deployment was triggered by this code work.

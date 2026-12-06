@@ -514,3 +514,12 @@ The six template errors in the preceding CI attempt #76 were caused by putting `
 - CineFlow repo contains no committed Vercel Cron schedule; AjoCircle needs a protected HTTP reminder endpoint and explicit Cron configuration.
 - Detailed review: `docs/CINEFLOW_VERCEL_DEPLOYMENT_REVIEW.md`.
 - No AjoCircle app code, provider credentials, Cloudinary settings or deployment resources changed in this review. This is an architecture/source-learning checkpoint only.
+
+## 2026-12-06 — Deployment code checkpoint
+
+- Implemented PostgreSQL `DATABASE_URL` parsing, production TLS enforcement, and serverless-safe default connection lifetime. Direct DB connections are reserved for local migrations/backups.
+- Implemented public Cloudinary storage for profile pictures and authenticated Cloudinary storage for financial evidence. Existing evidence download authorization and private/no-store response headers remain in place.
+- Added a dry-run-first legacy media migration command that preserves existing database file names and verifies Cloudinary uploads.
+- Added a protected HTTP endpoint for the existing idempotent reminder service plus a Vercel Cron schedule at 19:00 UTC each day.
+- Added the owner deployment runbook with Windows commands, environment settings, MySQL fixture export, PostgreSQL import, Cloudinary media migration, Preview tests and cutover checks.
+- CI on the exact implementation commit is still a release gate. Live Cloudinary, PostgreSQL provider, Vercel runtime, SMTP and data/media cutover remain unverified.

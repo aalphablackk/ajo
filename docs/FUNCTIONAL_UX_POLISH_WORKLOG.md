@@ -540,3 +540,13 @@ GitHub Actions [run #47](https://github.com/aalphablackk/ajo/actions/runs/476486
 - Confirmed no Vercel Cron configuration in the reference repository. AjoCircle's protected reminder route and `vercel.json` schedule remain separate work.
 - Added `docs/CINEFLOW_VERCEL_DEPLOYMENT_REVIEW.md` and updated the deployment runbook, handover, phase tracker, production audit and worklog.
 - No AjoCircle application code, cloud resources, environment secrets, uploaded assets or production database was changed.
+
+## 2026-12-06 — Vercel deployment implementation
+
+- Added PostgreSQL URL parsing and production TLS through `dj-database-url`; Vercel should use the provider's pooled `DATABASE_URL`, while local migration/backup sessions use the direct URL.
+- Cloudinary is integrated as two separate storage paths: public profile image delivery and authenticated private contribution/payout evidence. Private evidence is proxied through authorized Django views, which continue to add `Cache-Control: private, no-store` and existing role restrictions.
+- Removed the requirement for a persistent local private-media disk in production.
+- Added the `migrate_local_media_to_cloudinary` management command with dry-run default, path-traversal protection, missing-file preflight, deterministic public IDs, authenticated receipt uploads, Cloudinary byte-size verification and rerun-safe conflict checks.
+- Added protected Vercel Cron endpoint and schedule (daily 19:00 UTC), reusing the existing idempotent reminder service.
+- Added `.python-version`, `vercel.json`, updated `.env.example`, CI production-check fixtures and `docs/VERCEL_DEPLOYMENT_RUNBOOK.md`.
+- No user secrets, provider accounts, production database, Cloudinary assets or Vercel deployments were changed. CI and provider-backed Preview verification are pending.

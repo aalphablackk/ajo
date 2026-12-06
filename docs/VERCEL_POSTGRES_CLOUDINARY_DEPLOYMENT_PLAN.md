@@ -233,3 +233,4 @@ The reference repo's deployment commits are:
 - [`0c7b8c0`](https://github.com/aalphablackk/Cineflow/commit/0c7b8c07ede1be1429882f71317c04841e1c818a) — profile image support.
 
 The reference repository contains no Vercel Cron configuration. Implement AjoCircle reminders separately through a protected HTTP endpoint plus `vercel.json`. The repository also cannot show the private Vercel dashboard variables or exact database provider, so do not assume those values.
+undefined
