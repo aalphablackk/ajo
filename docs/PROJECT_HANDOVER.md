@@ -471,3 +471,36 @@ Source checks covered all 68 templates and the principal production Python modul
 GitHub Actions run #77 passed all 658 MariaDB tests in 18.813s, dependency auditing, Django checks, production deployment checks, production email-backend rejection, migration drift and collectstatic (174 copied, 500 post-processed).
 
 This is source and automated verification. Browser/device and accessibility walkthroughs, actual SMTP/DNS, deployed scheduler, PostgreSQL if selected, persistent private media, backup/restore, monitoring and rollback remain open. Do not mark production readiness complete until those gates have evidence.
+
+
+## Production deployment continuation — architecture assessment (2026-12-06)
+
+Latest remote documentation checkpoint before this section: `4bbf4bd80bd50e3083f3e89517e2c3cabe257eb0` on `feature/functional-audit-ui-ux-polish`. GitHub Actions run #84 for that documentation-head commit completed successfully. Code checkpoint run #77 remains the verified 658-test CI result for the associated code changes.
+
+The owner has now confirmed that the complete end-to-end functional workflows have been exercised and remain operational. Do not keep repeating already-passed manual workflows without a concrete defect. The next phase is deployment architecture and operational readiness.
+
+Read `docs/DEPLOYMENT_ARCHITECTURE_DECISION.md` before implementation. Its current recommendation is:
+- Railway Django web service and scheduled command service in Singapore.
+- Prisma Postgres in Singapore, retaining Django ORM.
+- Cloudflare R2 private bucket for contribution and payout evidence.
+- Cloudinary only as an optional, separately configured profile-picture service.
+- Real SMTP/transactional email provider.
+
+This is a proposal, not an approved hosting decision. Vercel remains possible but requires its Python Functions/serverless model, an external private file store and an authenticated HTTP reminder trigger. The repository currently has no deployment files for either host.
+
+Critical code observations for continuation:
+- `groups/storage.py` uses local `FileSystemStorage` under `PRIVATE_MEDIA_ROOT`; `url()` deliberately raises.
+- Contribution/payout evidence views enforce owner/submitter/recipient access, then call `FieldFile.open("rb")` and return `FileResponse`. Preserve this privacy boundary exactly if storage is migrated.
+- `accounts.User.profile_picture` is a standard `ImageField`; current default storage is local filesystem despite Cloudinary package/app being installed.
+- PostgreSQL support exists, but current Django settings use separate `DB_*` environment variables and do not parse Prisma's pooled/direct connection strings.
+- Existing reminder command: `python manage.py send_contribution_reminders`; target 20:00 Africa/Lagos = 19:00 UTC for Railway Cron.
+
+### Next implementation sequence
+1. Obtain owner approval for provider combination, domain, email service and expected budget; do not create provider-specific deployment files before this is clear.
+2. Add and test Prisma/PostgreSQL connection configuration, then run migration checks, complete suite, lifecycle integration tests and critical transaction/concurrency tests against the actual PostgreSQL service.
+3. Implement private R2 storage with authorization-preserving read semantics and a safe migration procedure for existing evidence.
+4. Add deployment settings, static build and Gunicorn start command for the selected host.
+5. Configure and validate daily reminder execution, live email, cache table, staging, backups/restores, monitoring and rollback.
+6. Update this handover, phase tracker, production audit and worklog with actual test evidence after each step.
+
+Never switch branches or touch `master`/`main`. All repository work remains on `feature/functional-audit-ui-ux-polish`.
