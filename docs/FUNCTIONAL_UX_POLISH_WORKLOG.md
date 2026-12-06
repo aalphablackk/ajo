@@ -453,3 +453,14 @@ The fifth test covers contribution verification racing with payout recording. It
 - Commits: `a67aa01`, `9f686c2`, `0682ebd`, `fef10ff`.
 - CI execution for the latest code/config checkpoint is pending; no local pass is claimed.
 - No changes to financial semantics or database schema.
+
+
+## Email verification delivery guidance — 2026-12-06
+
+- Updated the post-registration success message to tell users to check both Inbox and Spam/Junk for the verification link.
+- When a verification email is sent or a resend is rate-limited, the feedback message now explicitly points users to Spam/Junk. Where the message confirms delivery, it also advises marking the message as "Not spam" so future AjoCircle messages can reach the inbox.
+- The unverified-login flow includes the same spam-folder guidance.
+- Password-reset completion already tells users to check the inbox and spam folder; retained that behaviour.
+- Added regression assertions for registration, unverified login and authenticated resend feedback.
+- Implementation commits: `1c1a48f` (registration/login/resend copy), `816729c` (regression assertions), plus the resend-throttle copy follow-up.
+- Verification: pending local focused account tests and full regression suite on the updated branch. GitHub Actions run #42 was observed in progress for the test commit; check its final result before marking CI verified.
