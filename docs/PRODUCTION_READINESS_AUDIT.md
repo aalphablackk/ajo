@@ -217,3 +217,17 @@ The latest commit did not yet have an observable push-triggered workflow run whe
 - GitHub Actions run #46 was observed in progress for the latest documentation/code branch head `78a2115`; do not record CI success until its completed conclusion and job steps are checked.
 
 The production email-backend configuration guard is now locally verified. The overall production readiness gate remains open for real SMTP delivery, reminder scheduling, persistent private evidence storage, backup/restore, production cache-table setup, staging lifecycle acceptance, monitoring and rollback.
+
+
+## CI closure — email-backend guard and verification-email UX
+
+GitHub Actions run [#47](https://github.com/aalphablackk/ajo/actions/runs/47648696731) completed successfully for code commit `5c735c424f4bacba8d32804727cf573fe79fd2f8`. All job steps passed:
+- Python dependency installation and `pip-audit`.
+- Django system checks.
+- Production settings and `check --deploy`.
+- Explicit negative check proving production rejects the console/dummy/locmem email backends.
+- Migration drift check.
+- Full Django test suite against MariaDB.
+- Production static asset build.
+
+The full suite includes the registration, unverified-login and resend Spam/Junk guidance regression assertions. This closes the CI verification gap for the production email-backend guard and the new email-feedback copy. It does not prove live SMTP delivery, SPF/DKIM/DMARC, inbox placement, scheduler execution or staging operations; those remain release gates.
