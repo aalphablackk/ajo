@@ -420,3 +420,15 @@ User-reported local results on the branch after `bb66e59`: full Django suite 653
 3. Run `python manage.py test --timing` once after focused tests pass; expect 653 tests plus any new test methods discovered.
 4. Check GitHub Actions run #42 and the workflow for the latest branch head; do not infer success from a run still in progress or cancelled.
 5. Continue bounded source-review reconciliation, then browser/accessibility acceptance and staging operational checks. Do not repeat previously verified concurrency/lifecycle tests without a code change.
+
+
+## Route authorization inventory — 2026-12-06
+
+Added `docs/ROUTE_AUTHORIZATION_MATRIX.md` on the authorized feature branch. It inventories the registered account, group and API route families and records the source-observed authentication, object-scope and role boundaries. Important details:
+- Public invitation detail is intentionally read-only and displays selected group details to anyone with the invitation token.
+- Support tickets are scoped to the requester in the inspected detail/reply views; admin/staff support access needs separate review.
+- API views require an authenticated, active, email-verified user and apply group/cycle scoping; financial writes delegate to shared services.
+- Several multi-action form views write only inside explicit POST branches even where the view itself is not decorated with `require_POST`.
+- Email verification uses a token-bearing GET URL; automated email scanners may prefetch links. Treat this as a design consideration, not a confirmed exploit; any POST-confirmation redesign requires a product decision and tests.
+
+The matrix is a source inventory, not exhaustive adversarial proof. Remaining work is targeted wrong-group/removed-member/recipient/evidence authorization testing, browser acceptance, accessibility and staging operations.
