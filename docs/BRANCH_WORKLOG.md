@@ -347,3 +347,32 @@ The feature branch is clean locally, has no migration drift, and passes the repo
 - The corrected storage code and expanded regression tests are committed to the feature branch. Their execution is still pending on the operator workstation and in GitHub Actions.
 - The actual Cloudinary retrieval test must be rerun after pulling the correction. Do not claim that all 19 assets are end-to-end readable until the corrected command reports all assets passed.
 - No database rows or Cloudinary assets were changed by this correction. The earlier 19 uploads remain in place.
+
+## 17. Cloudinary retrieval verified against live account — 6 December 2026
+
+### Operator-reported workstation verification
+
+- Pulled feature branch through commit `91a58dd38c3d6b60d3b4155a84a4a422afbfe10e`.
+- Focused command:
+  `python manage.py test accounts.test_cloudinary_media_verification accounts.test_cloudinary_profile_storage groups.test_cloudinary_storage`
+  Result: **17 tests passed** in 0.013 seconds; Django system check reported no issues.
+- Real Cloudinary retrieval command:
+  `python manage.py verify_cloudinary_media`
+  Result: **19 distinct assets passed, zero failures**, covering two public profile images, contribution images/PDFs and payout images/PDFs.
+- The command downloaded each complete object through its configured Django storage backend, validated known file signatures and compared downloaded byte counts with Cloudinary metadata. The output ended:
+  `ALL REFERENCED CLOUDINARY MEDIA WAS RETRIEVED AND SIZE-VERIFIED.`
+- This confirms real-account retrieval and byte-size agreement for the 19 media assets referenced by the current local MySQL database. It does not by itself replace browser-based authorization testing of evidence views.
+
+### GitHub Actions
+
+- Checked the push workflow for source commit `91a58dd38c3d6b60d3b4155a84a4a422afbfe10e`, run `47702022846`.
+- PostgreSQL job: success, including Django checks, migration drift check, full Django suite and production static asset build.
+- MariaDB job: success, including dependency audit, Django checks, production settings/deployment checks, email backend guard, migration drift check, full Django suite and production static asset build.
+- Workflow URL: https://github.com/aalphablackk/ajo/actions/runs/47702022846
+
+### Remaining deployment gates
+
+- Perform browser-level evidence authorization tests (owner, submitting member, payout recipient, unrelated user) for both image and PDF evidence.
+- Create and validate a native MySQL backup; the previously validated Django JSON fixture is not a substitute.
+- Rehearse PostgreSQL schema creation, portable data import and integrity/financial-total comparison.
+- Complete Vercel Preview checks before any production cutover.
