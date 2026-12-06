@@ -442,3 +442,17 @@ This closes the CI evidence gap for the email-backend guard and spam-folder mess
 
 ### Latest authorization review checkpoint — 2026-12-06
 The route authorization matrix now includes a focused follow-up source review. No new authorization defect was confirmed. Regression coverage was added for GET requests against membership approval/rejection and payout-dispute resolution; run the focused tests before treating these new assertions as passed. Existing API object-scoping and evidence-access coverage remains documented in `docs/ROUTE_AUTHORIZATION_MATRIX.md`. Do not treat this as completion of browser, staff/admin support, or staging acceptance.
+
+
+## Authorization regression verification — 2026-12-06
+
+The owner reports the following local command completed successfully after pulling the latest feature-branch updates:
+
+```text
+python manage.py test groups.tests.MembershipManagementTests.test_membership_decisions_require_post groups.tests.PayoutEndpointTests.test_resolution_endpoint_requires_post
+Ran 2 tests in 1.396s
+OK
+System check identified no issues (0 silenced).
+```
+
+This verifies that membership approve/reject and payout-dispute resolution endpoints reject GET requests for the targeted cases. The working tree was reported clean and synchronized with `origin/feature/functional-audit-ui-ux-polish` immediately afterward. This is focused local evidence only; broader authorization, browser and staging acceptance remains open.
