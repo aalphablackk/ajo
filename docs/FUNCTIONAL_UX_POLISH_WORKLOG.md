@@ -420,3 +420,15 @@ Next: test the contribution-verification versus payout-recording race, then revi
 Added a fifth concurrency regression test for contribution verification racing with payout recording. It exercises the shared transaction lock path with one pending final contribution. The valid outcomes are explicit: payout may be created only if verification commits first and the payout sees full funding; otherwise payout recording must reject and leave no payout row. In either case the contribution verification must persist and the round must be fully funded after both workers finish.
 
 The prior four concurrency tests and 652-test suite had passed before this addition. This fifth test is **pending user-side local execution**; expected expanded discovery is five focused tests and 653 total tests. No pass is claimed yet.
+
+
+## Expanded MariaDB concurrency verification — 2026-12-06
+
+The user reports successful local execution after pulling `a30cee6`:
+
+- Focused concurrency module: **5/5 passed** in 2.789s, all five discovered with no skips reported.
+- Full serial suite: **653/653 passed** in 41.756s (45.578s including database setup/teardown).
+- Python compilation, Django system check, migration drift check and `git diff --check`: passed.
+- Working tree clean and synchronized on the authorized feature branch.
+
+The fifth test covers contribution verification racing with payout recording. It verifies that the payout transaction cannot create a payout against a pool that is not yet fully verified. All five current concurrency scenarios are now locally verified. Remaining reliability investigation: deadlock/lock-timeout recovery, retry/idempotency under transient failures and multi-process behaviour; browser/staging/production acceptance remains separate.
