@@ -260,3 +260,31 @@ The six template errors in the preceding CI attempt #76 were caused by putting `
 ## Production release decision remains open
 
 Run #77 is strong CI evidence for the audited code checkpoint; it does not replace staging proof. Before production approval, still require live email/DNS verification, deployed reminder scheduling, persistent private media and access checks, encrypted backup/restore, the production cache table, staging owner/member/recipient walkthroughs, PostgreSQL tests if that is the chosen target, monitoring and rollback. The audit has not performed a live browser or production deployment test.
+
+
+## Deployment architecture assessment — 2026-12-06
+
+Added `docs/DEPLOYMENT_ARCHITECTURE_DECISION.md` after inspecting the current settings, storage backends, evidence views, dependencies and provider requirements.
+
+Key repository findings:
+- The application uses Django WSGI; Gunicorn and psycopg are already in `requirements.txt`.
+- PostgreSQL support exists, but settings currently use separate `DB_*` variables; Prisma-style pooled/direct connection URLs are not parsed by the current configuration.
+- Contribution and payout evidence use a local private FileSystemStorage and owner/submitter/recipient-authorized Django download views. Evidence download currently opens the storage object in Django and returns FileResponse.
+- Cloudinary is installed in `INSTALLED_APPS`, but the default Django storage remains FileSystemStorage and profile pictures are ordinary ImageFields. No completed Cloudinary storage integration was confirmed.
+- The existing reminder management command can run directly as a scheduled task.
+
+### Proposed architecture (pending owner approval)
+
+Recommend Railway web service + Railway Cron in Singapore, Prisma Postgres in Singapore, and a private Cloudflare R2 bucket for financial evidence. Cloudinary can remain an optional profile-picture service only after configuration. Keep Django's ORM and avoid Prisma ORM.
+
+Railway Cron uses UTC; the existing 20:00 Africa/Lagos schedule maps to `0 19 * * *`. The scheduled service must execute `python manage.py send_contribution_reminders`, close resources and exit successfully. See the architecture decision document for evidence, security requirements and official provider documentation.
+
+Vercel can technically run Django through its Python Functions runtime, but that runtime is documented as Beta and requires a serverless-specific reminder trigger plus external durable storage. It remains a viable alternative if the product owner explicitly prefers it; it is not the simplest fit for the current direct-management-command workflow.
+
+### Functional acceptance update
+
+The owner has confirmed that the application's end-to-end workflows have been exercised and are still functioning normally, with no current functional issue reported. This is recorded as owner-reported functional acceptance. It does not claim that production infrastructure, real-provider email, deployed scheduling, PostgreSQL, evidence object storage or backup restoration has been verified.
+
+### Release gates remain open
+
+No hosting provider, production database, bucket, domain or live email provider has been provisioned. No storage migration or deployment files have been implemented. Before doing so, confirm the proposed architecture and budget, then implement PostgreSQL compatibility and private evidence storage as separate, tested changes. Production remains **not approved** pending staging and operational evidence.
