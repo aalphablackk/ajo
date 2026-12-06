@@ -329,3 +329,51 @@ The owner has now installed and confirmed Pillow 13.0.0 on the authorized featur
 GitHub Actions run #14 for commit `463ed50923a98a97651ee91013d0312616343620` passed dependency auditing, production deployment checks, migration drift, the full MariaDB test suite and static asset build.
 
 The dependency upgrade is verified both locally and in CI. Production deployment is still not approved. Remaining gates: persistent private evidence storage, tested encrypted database/evidence backup and restore, real SMTP delivery, daily reminder scheduling, production cache table, owner/member/recipient staging walkthrough, monitoring and rollback.
+
+## Current handover checkpoint — 2026-12-06
+
+This section supersedes earlier pending notes where later verified evidence is recorded. Preserve the earlier entries as chronological history; do not delete them.
+
+### Repository state
+
+- Repository: `aalphablackk/ajo`.
+- Authorized branch: `feature/functional-audit-ui-ux-polish`.
+- Latest local code-verification checkpoint reported by the owner: `463ed50`.
+- Latest documentation checkpoint: `f06fb42`.
+- The owner has pulled `f06fb42`; local status is clean and synchronized with origin.
+- No work is authorized on `master` or `main`. Do not switch, merge or push there.
+
+### Latest verified engineering evidence
+
+Owner-reported local results after installing Pillow 13.0.0:
+- MariaDB concurrency suite: **5/5 passed** in 2.533s.
+- Full Django suite: **653/653 passed** in 35.113s.
+- Django system check: clean.
+- Migration drift: none.
+- `collectstatic --noinput`: successful.
+- `git diff --check`: clean.
+- Working tree clean and synchronized at `463ed50` before documentation-only updates.
+
+GitHub Actions run #14 passed dependency installation, `pip-audit`, Django system checks, production `check --deploy`, migration drift, full MariaDB suite and collectstatic for code commit `463ed50923a98a97651ee91013d0312616343620`. Later documentation-only commits were not independently confirmed by a new CI run.
+
+### Audit conclusion
+
+- Core route/API authorization, evidence access and financial service paths have been source-reviewed and documented.
+- The connected three-round lifecycle test and five MariaDB concurrency scenarios have local passing evidence.
+- Dashboard/report/historical-import/payout-workspace query-growth improvements are implemented and included in the verified regression baseline.
+- The source audit identified remaining hardening items: production must reject non-delivering email backends; PostgreSQL behaviour has not yet been tested; notification email lacks durable retry; reminder/list scale and PDF validation merit follow-up.
+- Browser responsive/accessibility acceptance and staging operational checks have not been performed. The application is not declared production-ready.
+
+See `docs/FUNCTIONAL_UX_SECURITY_AUDIT.md`, `docs/END_TO_END_LIFECYCLE_AUDIT.md`, `docs/PRODUCTION_READINESS_AUDIT.md` and `docs/PROJECT_PHASE_TRACKER.md` for the detailed evidence and remaining gates.
+
+### Intended deployment direction — not yet in scope
+
+The owner clarified the intended later components as Vercel for application hosting, Cloudinary for media and Prisma Console/PostgreSQL for the database platform. The supplied Prisma Console dashboard is a platform/dashboard reference, not an instruction to add Prisma ORM to Django. Keep the existing Django ORM architecture unless the owner explicitly approves a separate service or ORM change. Do not perform deployment configuration during the current audit phase.
+
+### Next continuation
+
+1. Continue only if a concrete source-level audit finding requires a bounded fix or regression test; do not repeat already-passed broad suites without a code change.
+2. Resolve/document the production email-backend guard and PostgreSQL verification plan before the production phase.
+3. Close the browser owner/member/recipient UX and accessibility checklist when a local browser environment is available.
+4. Keep all findings, fixes, test output and decisions in the repository documentation.
+5. Before any future edits, verify branch/status/log and fast-forward pull only the authorized branch.
