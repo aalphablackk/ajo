@@ -2,10 +2,13 @@
 deployment-backups/
 media/
 private_media/
-staticfiles/
 *.sql
 *.dump
 *.bak
+
+.env
+.env.*
+!.env.example
 
 # Local Python environments and repository metadata.
 venv/
