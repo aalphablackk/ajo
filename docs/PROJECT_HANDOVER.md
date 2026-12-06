@@ -398,3 +398,25 @@ The latest code/config commit has not yet produced an observable push-triggered 
 - GitHub Actions run #29 for the new configuration commit was cancelled by a later push. No successful workflow run has been confirmed for the subsequent documentation-only branch head; no pass is claimed for the new email-backend guard.
 - No local test output has yet been supplied after the email-backend settings change. The prior 653/653 local and run #14 CI results apply to the earlier code checkpoint, before this guard.
 - Pull the latest authorized branch and verify the guard and full checks before treating this final code/config change as verified.
+
+
+## Continuation handover — email UX and final audit focus (2026-12-06)
+
+Authorized branch remains `feature/functional-audit-ui-ux-polish`; never switch to or merge into `master`/`main`.
+
+### Email UX update
+- Registration, unverified-login, resend-success and resend-throttle feedback directs users to check Inbox and Spam/Junk for verification messages.
+- Successful resend/registration notices advise marking a message as "Not spam" if it lands in Spam/Junk.
+- Password-reset completion already includes spam-folder guidance.
+- Regression assertions were added for registration, unverified login and resend feedback.
+- Latest implementation commits: `1c1a48f`, `816729c`, and a resend-throttle copy follow-up. Pull the latest branch head before testing.
+
+### Latest verified baseline before the email-copy edits
+User-reported local results on the branch after `bb66e59`: full Django suite 653/653; MariaDB concurrency 5/5; Django check clean; migration drift none; collectstatic successful; diff check clean; working tree clean. The production email-backend negative check raised the expected `ImproperlyConfigured` error when console backend was selected in production mode. These results predate the new email-copy/test edits.
+
+### Immediate next steps
+1. Pull the latest authorized feature branch with `git pull --ff-only origin feature/functional-audit-ui-ux-polish`.
+2. Run `python manage.py test accounts.tests` and resolve any focused failures.
+3. Run `python manage.py test --timing` once after focused tests pass; expect 653 tests plus any new test methods discovered.
+4. Check GitHub Actions run #42 and the workflow for the latest branch head; do not infer success from a run still in progress or cancelled.
+5. Continue bounded source-review reconciliation, then browser/accessibility acceptance and staging operational checks. Do not repeat previously verified concurrency/lifecycle tests without a code change.
