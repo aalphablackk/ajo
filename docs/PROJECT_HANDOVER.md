@@ -212,3 +212,14 @@ git log -1 --oneline
 ```
 
 Previously reported local baseline: 646 tests passed. Expected new total: 648 if the two integration tests are discovered and pass. MySQL concurrency, browser journeys and staging/production operations remain separate acceptance gates.
+
+## Latest verified checkpoint — 2026-12-06
+
+User-reported local verification on `feature/functional-audit-ui-ux-polish`, HEAD `34a4ca9`:
+
+- New multi-round integration module: **2/2 passed**.
+- Full serial Django suite: **648/648 passed** in 31.443s (35.436s including database setup/teardown).
+- Python compilation, Django system check, migration drift check and `git diff --check`: all passed.
+- Working tree clean and branch synchronized with origin.
+
+The full-suite result confirms both new integration tests are included. Treat this as verified local automated testing, not as production certification. Outstanding: real MySQL concurrency and locking tests, browser role journeys and responsive-device checks, staging email/scheduler delivery, private evidence storage/access, backups and restore validation, and production monitoring/logging.
