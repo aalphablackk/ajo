@@ -562,3 +562,10 @@ Added explicit transaction-pool compatibility for the production serverless conn
 - Added `deployment-backups/`, `*.sql`, `*.dump` and `*.bak` to `.gitignore`.
 - Added `.vercelignore` to prevent local media/private evidence, deployment backups and build artifacts from entering the Vercel bundle.
 - Expanded the deployment runbook with a password-prompting Windows `mysqldump` command and local secret-generation commands. No backup files or secrets were generated or committed.
+
+
+### Local PostgreSQL cache-table preparation — 2026-12-06
+
+- Made the database cache backend configurable in development as well as production, while preserving production's fail-closed requirement for shared database caching.
+- The PostgreSQL rehearsal runbook now instructs setting `CACHE_BACKEND=database` locally before creating `django_cache`, and specifies `createcachetable django_cache`.
+- Added Cloudinary PDF delivery verification to the media checklist. Keep authenticated evidence protected; do not resolve PDF delivery restrictions by making assets public.

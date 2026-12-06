@@ -69,6 +69,8 @@ python manage.py migrate_local_media_to_cloudinary --execute
 
 The command preserves existing names stored in MySQL. It uses public upload delivery for profile pictures and authenticated delivery for contribution/payout evidence. It verifies existing Cloudinary assets by byte size and can safely skip size-matched assets on reruns.
 
+Cloudinary PDF note: confirm PDF/raw delivery is enabled for the Cloudinary product environment, and verify an authenticated PDF receipt can be streamed through AjoCircle. Do not make receipts public to work around an account-level PDF delivery restriction.
+
 After upload:
 - Sign in locally and verify profile pictures load.
 - As a group owner, open a member's contribution receipt.
@@ -113,6 +115,7 @@ The fixture is an application-data export, not a replacement for the native MySQ
 4. For the local import session, change only local .env:
    - Set DATABASE_URL to the direct PostgreSQL URL.
    - Set DB_TRANSACTION_POOLING=False for the local direct connection (or leave it unset in development; it defaults to False).
+   - Set CACHE_BACKEND=database in the local .env before creating the PostgreSQL cache table and keep it for the PostgreSQL rehearsal.
    - DIRECT_URL is documentation/operator reference; Django commands use DATABASE_URL.
    - DATABASE_URL takes precedence over DB_ENGINE and DB_*.
 5. Verify the project connects to PostgreSQL and create its schema with the committed Django migrations:
@@ -120,7 +123,7 @@ The fixture is an application-data export, not a replacement for the native MySQ
 ```powershell
 python manage.py check
 python manage.py migrate --noinput
-python manage.py createcachetable
+python manage.py createcachetable django_cache
 ```
 
 If Django reports that the cache table already exists, inspect the table and migration state rather than repeatedly forcing creation.

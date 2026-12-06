@@ -149,18 +149,27 @@ PASSWORD_RESET_RATE_LIMIT_WINDOW_SECONDS = config(
     cast=int,
 )
 
-if ENVIRONMENT == "production":
-    CACHE_BACKEND = config("CACHE_BACKEND", default="database")
-    if CACHE_BACKEND != "database":
-        raise ImproperlyConfigured(
-            "Production must use the shared database cache for authentication throttling."
-        )
+CACHE_BACKEND = config(
+    "CACHE_BACKEND",
+    default=("database" if ENVIRONMENT == "production" else "locmem"),
+).strip().lower()
+
+if ENVIRONMENT == "production" and CACHE_BACKEND != "database":
+    raise ImproperlyConfigured(
+        "Production must use the shared database cache for authentication throttling."
+    )
+
+if CACHE_BACKEND == "database":
     CACHES = {
         "default": {
             "BACKEND": "django.core.cache.backends.db.DatabaseCache",
             "LOCATION": "django_cache",
         }
     }
+elif CACHE_BACKEND != "locmem":
+    raise ImproperlyConfigured(
+        "CACHE_BACKEND must be either 'database' or 'locmem'."
+    )
 
 
 
