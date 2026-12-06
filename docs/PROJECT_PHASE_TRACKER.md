@@ -349,6 +349,6 @@ Status: **implemented; latest CI execution pending**. Do not mark the guard veri
 
 ## Final branch and CI status — 2026-12-06
 
-Latest inspected branch checkpoint: `bec9d5e95815cbfcb4babbab3dc0b3ab07c4fdec` on `feature/functional-audit-ui-ux-polish`. The production email-backend fail-fast guard and its CI negative configuration check are now committed. CI run #29 was cancelled by a subsequent push; run #34 for the latest checkpoint was pending at the time of review. No CI pass is claimed for this change yet.
+Latest application/configuration checkpoint: `fef10ff5d7e099fc6a4e246236e8aa28e13a1d90` on `feature/functional-audit-ui-ux-polish`; subsequent commits update documentation only. The production email-backend fail-fast guard and its CI negative configuration check are now committed. CI run #29 was cancelled by a subsequent push; run #34 for the latest checkpoint was pending at the time of review. No CI pass is claimed for this change yet.
 
 The owner-reported 653/653 local suite and CI run #14 remain valid evidence for the preceding Pillow 13 code checkpoint, but must not be attributed to the newly changed settings/CI files. Re-run the relevant local checks and wait for a successful workflow before closing this small configuration-hardening verification item.
