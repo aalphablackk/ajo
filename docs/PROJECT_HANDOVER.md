@@ -223,3 +223,8 @@ User-reported local verification on `feature/functional-audit-ui-ux-polish`, HEA
 - Working tree clean and branch synchronized with origin.
 
 The full-suite result confirms both new integration tests are included. Treat this as verified local automated testing, not as production certification. Outstanding: real MySQL concurrency and locking tests, browser role journeys and responsive-device checks, staging email/scheduler delivery, private evidence storage/access, backups and restore validation, and production monitoring/logging.
+
+
+## MariaDB concurrency verification — implementation awaiting local run (2026-12-06)
+
+Environment reported by user: MariaDB 12.3.2 via Django's MySQL backend; READ-COMMITTED; autocommit enabled; InnoDB confirmed for the group, cycle, round, contribution-submission and payout tables. Added `groups/test_mariadb_concurrency.py` with four real concurrent transaction scenarios and `docs/MARIADB_CONCURRENCY_TESTS.md`. Pull the latest authorized branch and run the focused test module before the full suite. These tests are not yet verified; the prior 648/648 full-suite result predates this module. Continue only on `feature/functional-audit-ui-ux-polish`. Remaining gaps include contribution-verification/payout races, deadlock/retry recovery, multi-process testing, browser journeys and staging/production operations.
