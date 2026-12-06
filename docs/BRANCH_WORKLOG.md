@@ -376,3 +376,31 @@ The feature branch is clean locally, has no migration drift, and passes the repo
 - Create and validate a native MySQL backup; the previously validated Django JSON fixture is not a substitute.
 - Rehearse PostgreSQL schema creation, portable data import and integrity/financial-total comparison.
 - Complete Vercel Preview checks before any production cutover.
+
+## 18. Source database engine identification and initial native export — 6 December 2026
+
+### Confirmed environment
+
+- Django's active connection reports:
+  - Server version: `12.3.2-MariaDB`
+  - `CURRENT_USER()`: `root@localhost`
+  - `USER()`: `root@localhost`
+  - Django backend: `django.db.backends.mysql`
+  - Database: `ajo_db`
+- This is expected: Django uses its shared MySQL backend to connect to both MySQL and MariaDB. The backend setting does not identify the server product. Django's current 6.1 database documentation identifies MariaDB 10.11+ support and instructs users to use the shared MySQL backend.
+- The XAMPP client tools report MariaDB 10.4.32, while the separate MySQL Server installation provides a MySQL `mysqldump` 8.4.9 executable. These are client/backup tools, not proof of which database server is running.
+
+### Initial native export
+
+- Used MySQL `mysqldump` 8.4.9 against the active MariaDB 12.3.2 source with `--column-statistics=0`, `--single-transaction`, `--routines`, `--triggers`, `--events`, `--hex-blob`, `--no-tablespaces` and UTF-8 configuration.
+- Command exit code: `0`.
+- Created local, untracked artifact: `deployment-backups/ajocircle-mysql-full-20261206.sql`.
+- Initial structural check: 154,008 bytes, 32 `CREATE TABLE` statements and 27 `INSERT INTO` statements. This is a basic file check, not yet a restore test or proof that all routines were captured.
+- `SHOW EVENTS FROM ajo_db` returned no events; `SHOW TRIGGERS FROM ajo_db` returned no triggers.
+- The initial `SHOW PROCEDURE STATUS` and `SHOW FUNCTION STATUS` checks were not filtered to `ajo_db`; their reported totals of 29 and 22 are server-wide and must not be attributed to this application schema.
+
+### Required backup follow-up
+
+- Run schema-scoped routine checks using `WHERE Db = DATABASE()` and compare routine names with the SQL dump. Confirm table storage engines before relying on `--single-transaction` consistency.
+- Treat the existing dump as provisional until routines are accounted for and a separate-database restore test is completed.
+- Do not use the older XAMPP 10.4.32 client against MariaDB 12.3.2 without compatibility validation.
