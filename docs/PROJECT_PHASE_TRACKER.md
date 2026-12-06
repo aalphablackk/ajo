@@ -390,3 +390,17 @@ The full CI suite includes the new account-message assertions for Inbox and Spam
 - Confirmed multi-action form handlers write only in POST branches; dedicated state-changing endpoints use POST protection.
 - Added regression tests for GET rejection on membership approve/reject and payout-dispute resolution. These tests are pending local/CI execution.
 - No new authorization defect confirmed in this targeted source pass. Browser, staff/admin support and staging acceptance remain open.
+
+
+## Authorization regression verification — 2026-12-06
+
+The owner reports the following local command completed successfully after pulling the latest feature-branch updates:
+
+```text
+python manage.py test groups.tests.MembershipManagementTests.test_membership_decisions_require_post groups.tests.PayoutEndpointTests.test_resolution_endpoint_requires_post
+Ran 2 tests in 1.396s
+OK
+System check identified no issues (0 silenced).
+```
+
+This verifies that membership approve/reject and payout-dispute resolution endpoints reject GET requests for the targeted cases. The working tree was reported clean and synchronized with `origin/feature/functional-audit-ui-ux-polish` immediately afterward. This is focused local evidence only; broader authorization, browser and staging acceptance remains open.
