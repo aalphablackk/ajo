@@ -231,3 +231,32 @@ GitHub Actions run [#47](https://github.com/aalphablackk/ajo/actions/runs/476486
 - Production static asset build.
 
 The full suite includes the registration, unverified-login and resend Spam/Junk guidance regression assertions. This closes the CI verification gap for the production email-backend guard and the new email-feedback copy. It does not prove live SMTP delivery, SPF/DKIM/DMARC, inbox placement, scheduler execution or staging operations; those remain release gates.
+
+
+## Source-audit follow-up — email verification, support privacy and template quality (2026-12-06)
+
+The following issues were found and corrected on the authorized branch:
+
+- Email-verification links previously changed account state on GET. The endpoint now renders a confirmation form on GET and verifies only after an explicit POST. This reduces accidental verification by mail-security link prefetchers. Tests cover GET non-mutation, POST confirmation, safe/unsafe next destinations and invalid tokens.
+- Registration and verification-resend messages now reflect the result returned by the email backend. Failed registration delivery is reported without losing the created account; failed resend reports the error and releases its one-minute throttle so the user can retry.
+- Added requester-facing support regression coverage: a requester sees a public staff response but cannot see an internal staff note.
+- Replaced direct `/static/images/...` logo paths in the error, shared layout, footer, navigation, login and registration templates with Django's static template tag. Added the explicit `type="button"` to the cycle-overview disabled action.
+- Corrected the template inheritance order in `cycle_overview.html`: `{% extends %}` remains the first template tag.
+- Updated the shared loading-state code to insert the loading label as text instead of concatenating the label into HTML.
+
+### Template and production-source static review
+
+- Inspected all 68 repository HTML/text templates with structural checks. No missing CSRF token was found in POST forms; no file-upload form was missing multipart encoding; no placeholder `href="#"`, `javascript:` link, `safe` filter, image without `alt`, or unresolved named Django URL reference was found in the checked templates.
+- The scan found the single cycle-overview button without an explicit type and the hard-coded static logo paths listed above; those were corrected and rechecked.
+- Scanned the principal production Python modules for common dangerous constructs. No `csrf_exempt`, `mark_safe`, raw/extra ORM SQL, direct cursor execution, `eval`/`exec`, shell command execution or hard-coded secret key was found in the scanned modules. Broad exception catches remain in email delivery helpers and are logged intentionally so mail failure cannot roll back committed business records.
+- This is a repeatable source-oriented review and pattern scan, not a penetration test, runtime browser audit or proof that every possible vulnerability is absent.
+
+### Verification
+
+GitHub Actions [run #77](https://github.com/aalphablackk/ajo/actions/runs/47658568858) passed on code checkpoint `9d46684a9f7ebcd0136c0c9b9309efc9ae2af537`. It passed the dependency audit (no known vulnerabilities reported), Django system checks, production deployment checks, production rejection of non-delivering email backends, migration-drift check, the full MariaDB suite (**658 tests passed in 18.813s**) and production static collection (**174 files copied, 500 post-processed**).
+
+The six template errors in the preceding CI attempt #76 were caused by putting `{% load static %}` before `{% extends %}` in `cycle_overview.html`. The order was corrected in `9d46684`; run #77 above verifies the corrected template and all 658 tests.
+
+## Production release decision remains open
+
+Run #77 is strong CI evidence for the audited code checkpoint; it does not replace staging proof. Before production approval, still require live email/DNS verification, deployed reminder scheduling, persistent private media and access checks, encrypted backup/restore, the production cache table, staging owner/member/recipient walkthroughs, PostgreSQL tests if that is the chosen target, monitoring and rollback. The audit has not performed a live browser or production deployment test.
