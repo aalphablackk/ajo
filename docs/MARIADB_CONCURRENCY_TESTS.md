@@ -1,0 +1,52 @@
+# MariaDB concurrency regression tests
+
+## Environment confirmed by the project owner — 2026-12-06
+
+The local application database reports:
+
+- MariaDB 12.3.2 through Django's MySQL backend.
+- Transaction isolation: `READ-COMMITTED`.
+- Autocommit: enabled.
+- InnoDB for `groups_ajogroup`, `groups_ajocycle`, `groups_ajoround`, `groups_contributionsubmission`, and `groups_payout`.
+- `python manage.py check`: no issues.
+
+These are the conditions required to exercise the application's row-level locking strategy. The default database probe alone does not prove a test database uses the same server, so the test run must be performed with the configured MariaDB backend and its generated test database.
+
+## New test module
+
+`groups/test_mariadb_concurrency.py` uses Django `TransactionTestCase`, a two-worker thread pool, a synchronization barrier, and separate thread-local database connections. It is guarded by Django's `has_select_for_update` database feature, so it is not presented as a meaningful SQLite locking test.
+
+Scenarios:
+
+1. Two concurrent partial contribution submissions for one participant must not exceed that participant's round obligation.
+2. Two concurrent contribution submissions using the same group payment reference must result in only one accepted submission.
+3. Two concurrent payout recordings for one fully funded round must not create two open payout attempts.
+4. Two concurrent round-advance requests must not skip the next scheduled round.
+
+The test module deliberately tests the service entry points rather than mocking locks. A pass is evidence for these specific races on the database used by the test runner; it is not proof of every possible production interleaving.
+
+## Local verification commands
+
+Run from the activated project virtual environment:
+
+```powershell
+python -m py_compile groups\test_mariadb_concurrency.py
+python manage.py test groups.test_mariadb_concurrency
+python manage.py test --timing
+python manage.py check
+python manage.py makemigrations --check --dry-run
+git diff --check
+git status --short --branch
+git log -1 --oneline
+```
+
+Expected focused discovery: four tests. Record the actual database vendor/version for the test environment if possible. If tests are skipped, investigate why the configured backend does not advertise `has_select_for_update`; do not count skipped tests as passed concurrency verification.
+
+## Scope still not covered
+
+- Contribution verification racing with payout recording.
+- Deadlock recovery, retry/idempotency under injected transient failures, and lock timeout behaviour.
+- Real multi-process / multi-worker web-server traffic.
+- Browser walkthroughs, staging delivery, backup/restore, and production monitoring.
+
+Do not mark the concurrency gate complete until the owner reports the focused and full-suite results from MariaDB. Keep all work on `feature/functional-audit-ui-ux-polish`; do not switch to or push to `master` or `main`.
