@@ -119,11 +119,14 @@ jobs:
           CLOUDINARY_API_SECRET: ci-only-not-a-real-cloudinary-secret
           CRON_SECRET: ci-only-cron-secret-with-more-than-32-characters
           EMAIL_BACKEND: django.core.mail.backends.console.EmailBackend
+          EMAIL_HOST: ""
+          EMAIL_HOST_USER: ""
+          EMAIL_HOST_PASSWORD: ""
           DEFAULT_FROM_EMAIL: AjoCircle <ci@example.invalid>
           TRUST_PROXY_SSL_HEADER: "True"
         run: |
           set +e
-          output="$(python manage.py check --deploy 2>&1)"
+          output="$(python -c 'from decouple import config; print("EMAIL_BACKEND=" + repr(config("EMAIL_BACKEND", default="")))' && python manage.py check --deploy 2>&1)"
           status=$?
           set -e
           if [ "$status" -eq 0 ]; then

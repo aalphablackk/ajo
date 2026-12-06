@@ -35,7 +35,7 @@ ALLOWED_HOSTS = config(
     cast=Csv()
 )
 
-ENVIRONMENT = config("ENVIRONMENT", default="development")
+ENVIRONMENT = config("ENVIRONMENT", default="development").strip().lower()
 
 CLOUDINARY_ENABLED = config("CLOUDINARY_ENABLED", default=(ENVIRONMENT == "production"), cast=bool)
 CLOUDINARY_CLOUD_NAME = config("CLOUDINARY_CLOUD_NAME", default="").strip()
@@ -363,7 +363,7 @@ EMAIL_BACKEND = config(
         if ENVIRONMENT == "production"
         else "django.core.mail.backends.console.EmailBackend"
     ),
-)
+).strip()
 
 NON_DELIVERING_EMAIL_BACKENDS = {
     "django.core.mail.backends.console.EmailBackend",
