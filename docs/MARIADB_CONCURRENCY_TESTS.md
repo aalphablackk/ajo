@@ -84,3 +84,21 @@ python manage.py test --timing
 ```
 
 Expected discovery is now five focused concurrency tests and 653 total Django tests, subject to actual discovery and results. Do not count the fifth test as verified until the user reports a successful MariaDB-backed run.
+
+
+## Expanded MariaDB concurrency verification — passed (2026-12-06)
+
+The user pulled commit `a30cee6` and reports:
+
+- `python -m py_compile groups\\test_mariadb_concurrency.py`: passed.
+- Focused concurrency module: **5/5 passed** in 2.789s; Django discovered five tests and all passed without skips.
+- Full serial Django suite: **653/653 passed** in 41.756s (45.578s total including test database setup/teardown).
+- `python manage.py check`: clean.
+- `python manage.py makemigrations --check --dry-run`: no changes detected.
+- `git diff --check`: clean.
+- Working tree clean and synchronized on `feature/functional-audit-ui-ux-polish`.
+- Verified HEAD for this run: `a30cee6`.
+
+The fifth scenario (contribution verification racing with payout recording) is now locally verified alongside the four original concurrency cases. The expanded local automated concurrency gate is **5/5 passed**, and the full regression suite is **653/653 passed**.
+
+This is evidence from the configured MariaDB-backed Django test environment; it does not prove every production interleaving. Still outstanding: deadlock/lock-timeout and retry recovery, transient-failure idempotency, multi-process web-server testing, browser role/device journeys, staging notifications/scheduler, private evidence access, backup/restore and production monitoring.
