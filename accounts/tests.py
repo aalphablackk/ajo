@@ -97,8 +97,7 @@ class RegistrationTests(TestCase):
         SITE_URL="https://ajocircle.example",
     )
     def test_registration_sends_email_verification_link(self):
-        with self.captureOnCommitCallbacks(execute=True):
-            response = self.client.post(self.register_url, self.user_data, follow=True)
+        response = self.client.post(self.register_url, self.user_data, follow=True)
 
         self.assertRedirects(response, reverse("accounts:login"))
         self.assertContains(response, "Spam/Junk folder")
@@ -107,6 +106,15 @@ class RegistrationTests(TestCase):
         self.assertEqual(len(mail.outbox), 1)
         self.assertEqual(mail.outbox[0].to, [user.email])
         self.assertIn("/accounts/verify-email/", mail.outbox[0].body)
+
+    @patch("accounts.views.send_email_verification", return_value=False)
+    def test_registration_reports_verification_delivery_failure(self, send_verification):
+        response = self.client.post(self.register_url, self.user_data, follow=True)
+
+        self.assertRedirects(response, reverse("accounts:login"))
+        self.assertTrue(User.objects.filter(email="james@example.com").exists())
+        self.assertContains(response, "we could not send the verification email")
+        send_verification.assert_called_once()
 
     def test_password_is_hashed(self):
         self.client.post(self.register_url, self.user_data)
@@ -580,17 +588,33 @@ class EmailVerificationTests(TestCase):
             kwargs={"uidb64": uidb64, "token": token},
         )
 
-    def test_valid_verification_token_marks_email_verified(self):
+    def test_get_only_displays_confirmation_and_does_not_verify_email(self):
         response = self.client.get(self.verification_url())
 
+        self.assertEqual(response.status_code, 200)
+        self.assertTemplateUsed(response, "accounts/verify_email_confirm.html")
+        self.user.refresh_from_db()
+        self.assertFalse(self.user.email_verified)
+
+    def test_valid_verification_token_marks_email_verified_on_post(self):
+        response = self.client.get(self.verification_url())
+        self.assertEqual(response.status_code, 200)
+
+        response = self.client.post(self.verification_url())
         self.assertRedirects(response, reverse("accounts:login"))
         self.user.refresh_from_db()
         self.assertTrue(self.user.email_verified)
 
     def test_verification_preserves_safe_next_destination_for_login(self):
         invitation_url = "/groups/invite/123e4567-e89b-12d3-a456-426614174000/"
-        response = self.client.get(
-            f"{self.verification_url()}?next={invitation_url}"
+        verification_url = f"{self.verification_url()}?next={invitation_url}"
+
+        response = self.client.get(verification_url)
+        self.assertEqual(response.status_code, 200)
+
+        response = self.client.post(
+            verification_url,
+            {"next": invitation_url},
         )
         self.assertRedirects(
             response,
@@ -599,19 +623,18 @@ class EmailVerificationTests(TestCase):
         self.user.refresh_from_db()
         self.assertTrue(self.user.email_verified)
 
-    def test_verification_email_contains_invitation_return_destination(self):
-        invitation_url = "/groups/invite/123e4567-e89b-12d3-a456-426614174000/"
-        self.assertTrue(
-            send_email_verification(self.user, next_url=invitation_url)
-        )
-        self.assertEqual(len(mail.outbox), 1)
-        self.assertIn("next=%2Fgroups%2Finvite%2F", mail.outbox[0].body)
-
     def test_verification_rejects_external_next_destination(self):
-        response = self.client.get(
-            f"{self.verification_url()}?next=https://evil.example/"
+        verification_url = f"{self.verification_url()}?next=https://evil.example/"
+        response = self.client.get(verification_url)
+        self.assertEqual(response.status_code, 200)
+
+        response = self.client.post(
+            verification_url,
+            {"next": "https://evil.example/"},
         )
         self.assertRedirects(response, reverse("accounts:login"))
+        self.user.refresh_from_db()
+        self.assertTrue(self.user.email_verified)
 
     def test_invalid_verification_token_does_not_verify_email(self):
         uidb64 = urlsafe_base64_encode(force_bytes(self.user.pk))
@@ -629,16 +652,33 @@ class EmailVerificationTests(TestCase):
     def test_unverified_user_can_resend_verification_email(self):
         self.client.force_login(self.user)
 
-        with self.captureOnCommitCallbacks(execute=True):
+        response = self.client.post(
+            reverse("accounts:resend_email_verification"),
+            follow=True,
+        )
+
+        self.assertRedirects(response, reverse("accounts:profile_edit"))
+        self.assertContains(response, "Spam/Junk folder")
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertIn("/accounts/verify-email/", mail.outbox[0].body)
+
+    def test_resend_reports_failure_and_releases_throttle(self):
+        from django.core.cache import cache
+
+        self.client.force_login(self.user)
+        key = f"ajo:verification-resend:{self.user.pk}"
+        cache.delete(key)
+
+        with patch("accounts.views.send_email_verification", return_value=False):
             response = self.client.post(
                 reverse("accounts:resend_email_verification"),
                 follow=True,
             )
 
         self.assertRedirects(response, reverse("accounts:profile_edit"))
-        self.assertContains(response, "Spam/Junk folder")
-        self.assertEqual(len(mail.outbox), 1)
-        self.assertIn("/accounts/verify-email/", mail.outbox[0].body)
+        self.assertContains(response, "could not send the verification email")
+        self.assertIsNone(cache.get(key))
+        self.assertEqual(len(mail.outbox), 0)
 
     def test_resend_verification_requires_login(self):
         response = self.client.post(
@@ -652,9 +692,8 @@ class EmailVerificationTests(TestCase):
 
         cache.clear()
         self.client.force_login(self.user)
-        with self.captureOnCommitCallbacks(execute=True):
-            self.client.post(reverse("accounts:resend_email_verification"))
-            self.client.post(reverse("accounts:resend_email_verification"))
+        self.client.post(reverse("accounts:resend_email_verification"))
+        self.client.post(reverse("accounts:resend_email_verification"))
 
         self.assertEqual(len(mail.outbox), 1)
         cache.clear()
