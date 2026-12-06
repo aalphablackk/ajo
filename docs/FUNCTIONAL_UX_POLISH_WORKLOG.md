@@ -477,3 +477,15 @@ GitHub Actions [run #47](https://github.com/aalphablackk/ajo/actions/runs/476486
 - Result: 2 tests passed in 1.396s; Django system check reported no issues.
 - The local working tree was reported clean and synchronized with the authorized feature branch afterward.
 - This confirms the two newly added regression tests; comprehensive browser, adversarial and staging acceptance remains outstanding.
+
+
+## 2026-12-06 — consolidated source audit and regression verification
+
+- Changed email verification so GET only renders a confirmation page and POST performs the account-state change; added regression tests for GET non-mutation, valid/invalid token handling and safe redirect handling.
+- Corrected registration and verification-resend feedback to report actual delivery failure; resend failure releases the throttle.
+- Added support privacy regression proving requester sees public staff replies but not internal notes.
+- Replaced remaining hard-coded static logo paths in the shared/public/auth templates, added explicit button type in cycle overview, and corrected `extends` tag order after CI exposed the template syntax regression.
+- Changed button loading indicator construction to treat the label as text instead of an HTML fragment.
+- Static review covered all 68 templates and the principal production Python modules; no missing POST CSRF tokens, broken named template route references or listed dangerous dynamic execution/raw-SQL patterns were found in the inspected scope.
+- GitHub Actions run #77 passed 658/658 tests in 18.813s against MariaDB; dependency audit, Django checks, production deployment checks, email-backend guard, migration drift and collectstatic also passed.
+- Scope limitation: no live browser/device, screen-reader, SMTP/provider, scheduler, PostgreSQL, persistent media, backup/restore, monitoring or rollback test was available in this source-only audit pass. Overall release approval remains open.
