@@ -206,3 +206,14 @@ The earlier P1 finding that production could be configured with a non-delivering
 Relevant commits: `a67aa01`, `9f686c2`, `0682ebd`, `fef10ff`.
 
 The latest commit did not yet have an observable push-triggered workflow run when checked. The new guard therefore remains **implemented, CI execution pending**. Real SMTP/provider delivery, DNS authentication and inbox acceptance remain separate staging gates.
+
+
+## Follow-up verification — production email guard and verification UX (2026-12-06)
+
+- The owner ran the production-mode negative check with `ENVIRONMENT=production` and the Django console email backend selected. Django raised the expected `ImproperlyConfigured` error: "Production must use a real email delivery backend; console, dummy, and locmem backends are not allowed." This confirms the fail-fast guard locally.
+- The negative check does not prove SMTP connectivity, sender-domain authentication, inbox placement or delivery. Real SMTP testing with controlled inboxes and SPF/DKIM/DMARC remains a staging requirement.
+- Registration, unverified-login, verification-resend success and resend-throttle feedback now tell users to check Inbox and Spam/Junk. Successful-delivery messages advise marking a message as "Not spam" if it lands in Spam/Junk. Password-reset completion already contained spam-folder guidance.
+- Regression assertions were added for registration, unverified login and resend feedback. Local execution of these newest account tests and the full suite is pending.
+- GitHub Actions run #46 was observed in progress for the latest documentation/code branch head `78a2115`; do not record CI success until its completed conclusion and job steps are checked.
+
+The production email-backend configuration guard is now locally verified. The overall production readiness gate remains open for real SMTP delivery, reminder scheduling, persistent private evidence storage, backup/restore, production cache-table setup, staging lifecycle acceptance, monitoring and rollback.
