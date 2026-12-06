@@ -70,6 +70,11 @@ if ENVIRONMENT == "production" and not CLOUDINARY_ENABLED:
 CLOUDINARY_STORAGE_ACTIVE = CLOUDINARY_ENABLED and "test" not in sys.argv
 CRON_SECRET = config("CRON_SECRET", default="").strip()
 DATABASE_URL = config("DATABASE_URL", default="").strip()
+DB_TRANSACTION_POOLING = config(
+    "DB_TRANSACTION_POOLING",
+    default=(ENVIRONMENT == "production"),
+    cast=bool,
+)
 
 if ENVIRONMENT == "development":
     # Local development configuration
@@ -219,13 +224,18 @@ DB_ENGINE = config("DB_ENGINE", default="mysql")
 
 if DATABASE_URL:
     try:
-        DATABASES = {
-            "default": dj_database_url.parse(
-                DATABASE_URL,
-                conn_max_age=config("DB_CONN_MAX_AGE", default=0, cast=int),
-                ssl_require=(ENVIRONMENT == "production"),
-            )
-        }
+        database_config = dj_database_url.parse(
+            DATABASE_URL,
+            conn_max_age=config("DB_CONN_MAX_AGE", default=0, cast=int),
+            ssl_require=(ENVIRONMENT == "production"),
+        )
+        if DB_TRANSACTION_POOLING:
+            # Managed serverless poolers commonly use transaction pooling.
+            # Disable session-bound cursors and Psycopg prepared statements
+            # unless the selected pooler explicitly supports them.
+            database_config["DISABLE_SERVER_SIDE_CURSORS"] = True
+            database_config.setdefault("OPTIONS", {})["prepare_threshold"] = None
+        DATABASES = {"default": database_config}
     except (TypeError, ValueError) as exc:
         raise ImproperlyConfigured("DATABASE_URL is not a valid database connection URL.") from exc
     if DATABASES["default"]["ENGINE"] != "django.db.backends.postgresql":

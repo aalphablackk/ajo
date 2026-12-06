@@ -11,7 +11,7 @@ This runbook separates application preparation from the account, data and deploy
 - Root Django manage.py and config.wsgi.application are compatible with Vercel's automatic Django detection. No custom api/index.py or routing rewrite is currently required.
 - Python 3.12 is pinned in .python-version.
 - Vercel Cron calls /api/cron/contribution-reminders/ daily at 19:00 UTC (20:00 Africa/Lagos).
-- DATABASE_URL is parsed as PostgreSQL. Production enforces TLS. The provider's pooled URL is for Vercel application traffic; the direct URL is for local migration and backup work.
+- DATABASE_URL is parsed as PostgreSQL. Production enforces TLS and transaction-pool compatibility (server-side cursors and Psycopg automatic prepared statements are disabled). The provider's pooled URL is for Vercel application traffic; the direct URL is for local migration and backup work.
 - Profile pictures use public Cloudinary image delivery. Contribution and payout evidence use Cloudinary authenticated delivery and are streamed by Django only after the existing owner/submitter/recipient permission checks.
 - Local development and the standard automated test process continue to use filesystem storage unless Cloudinary is explicitly enabled outside the test process.
 
@@ -104,6 +104,7 @@ The fixture is an application-data export, not a replacement for the native MySQ
 3. Keep the source MySQL database unchanged while preparing PostgreSQL.
 4. For the local import session, change only local .env:
    - Set DATABASE_URL to the direct PostgreSQL URL.
+   - Set DB_TRANSACTION_POOLING=False for the local direct connection (or leave it unset in development; it defaults to False).
    - DIRECT_URL is documentation/operator reference; Django commands use DATABASE_URL.
    - DATABASE_URL takes precedence over DB_ENGINE and DB_*.
 5. Verify the project connects to PostgreSQL and create its schema with the committed Django migrations:
@@ -159,6 +160,7 @@ Add these values in Vercel Project Settings for the appropriate Preview/Producti
 | CSRF_TRUSTED_ORIGINS | Exact HTTPS origins with https:// |
 | SITE_URL | Canonical HTTPS Vercel URL or custom domain |
 | DATABASE_URL | Pooled PostgreSQL URL for application requests |
+| DB_TRANSACTION_POOLING | True for the pooled transaction-mode URL |
 | CLOUDINARY_ENABLED | True |
 | CLOUDINARY_CLOUD_NAME | Cloudinary cloud name |
 | CLOUDINARY_API_KEY | Cloudinary API key |
@@ -192,12 +194,12 @@ Before production:
 7. Confirm payout evidence upload, inline preview and download for permitted users.
 8. Confirm unrelated users cannot access evidence.
 9. Confirm SMTP delivery in real inboxes and verify SPF, DKIM and DMARC for the sender domain.
-10. Confirm the daily Cron job appears in Vercel and succeeds only with the correct Bearer secret. Verify logs and duplicate protection.
+10. Manually call the protected Cron endpoint from Preview to verify authentication and response behaviour. Vercel schedules in vercel.json run only on Production deployments, so verify the scheduled invocation after the production deployment. On Hobby, execution has hour-level rather than minute-level precision and may occur any time within the configured hour. Confirm logs and duplicate protection.
 11. Exercise group, cycle, contribution, payout, dispute, review and reporting workflows against PostgreSQL.
 12. Inspect logs, function duration, Cloudinary usage and database connection behaviour.
 
 Cron path: /api/cron/contribution-reminders/  
-Schedule: 0 19 * * * UTC (20:00 in Nigeria).
+Schedule: 0 19 * * * UTC (20:00 Nigeria time; Hobby execution may occur within the scheduled hour).
 
 ## 9. Backup and cutover
 

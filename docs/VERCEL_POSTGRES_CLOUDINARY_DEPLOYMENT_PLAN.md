@@ -50,7 +50,7 @@ If Prisma Postgres is the selected managed service, it supplies:
 
 Both Prisma Postgres TCP connection strings require TLS (`sslmode=require`). Implement explicit URL parsing in Django settings (or use a maintained database-URL parser) and validate that the username, password, host, database and SSL requirements are applied correctly. Do not place a connection string in source control or chat.
 
-The application setting should use the pooled URL. Controlled migration and backup commands should use the direct URL. Do not run long-running backup/migration commands through the pooled endpoint.
+The application setting should use the pooled URL. Controlled migration and backup commands should use the direct URL. Do not run long-running backup/migration commands through the pooled endpoint. For transaction-mode PgBouncer pools, set Django's `DISABLE_SERVER_SIDE_CURSORS=True` and Psycopg's `prepare_threshold=None` unless the provider explicitly documents compatible session/prepared-statement support. AjoCircle now enables these settings with `DB_TRANSACTION_POOLING=True` (defaults to true in production); local direct-connection work defaults to false.
 
 Official references:
 - [Prisma Postgres connection strings](https://www.prisma.io/docs/postgres/database/connecting-to-your-database)
@@ -134,7 +134,7 @@ Vercel Cron calls an HTTP GET path; it does not directly execute this Django man
 - Preserves the reminder command's duplicate protection and repeat-safe behaviour.
 - Cannot be triggered by unauthenticated visitors.
 
-The target schedule is 20:00 Africa/Lagos, which is 19:00 UTC:
+The target schedule is 20:00 Africa/Lagos, which is 19:00 UTC. Vercel Cron entries execute only on Production deployments; manually test the authenticated route from Preview and verify the scheduled execution only after Production is deployed. On the Hobby plan, scheduled jobs have hour-level precision, so execution may occur any time within the configured hour:
 
 ```json
 {
