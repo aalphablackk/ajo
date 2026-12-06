@@ -98,9 +98,10 @@ class RegistrationTests(TestCase):
     )
     def test_registration_sends_email_verification_link(self):
         with self.captureOnCommitCallbacks(execute=True):
-            response = self.client.post(self.register_url, self.user_data)
+            response = self.client.post(self.register_url, self.user_data, follow=True)
 
         self.assertRedirects(response, reverse("accounts:login"))
+        self.assertContains(response, "Spam/Junk folder")
         user = User.objects.get(email="james@example.com")
         self.assertFalse(user.email_verified)
         self.assertEqual(len(mail.outbox), 1)
@@ -298,6 +299,7 @@ class LoginTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertNotIn("_auth_user_id", self.client.session)
         self.assertContains(response, "Verify your email address before signing in.")
+        self.assertContains(response, "Spam/Junk folder")
         send_verification.assert_called_once_with(self.user, next_url="")
 
     @patch("accounts.views.send_email_verification", return_value=False)
@@ -629,10 +631,12 @@ class EmailVerificationTests(TestCase):
 
         with self.captureOnCommitCallbacks(execute=True):
             response = self.client.post(
-                reverse("accounts:resend_email_verification")
+                reverse("accounts:resend_email_verification"),
+                follow=True,
             )
 
         self.assertRedirects(response, reverse("accounts:profile_edit"))
+        self.assertContains(response, "Spam/Junk folder")
         self.assertEqual(len(mail.outbox), 1)
         self.assertIn("/accounts/verify-email/", mail.outbox[0].body)
 
