@@ -288,3 +288,12 @@ The owner has confirmed that the application's end-to-end workflows have been ex
 ### Release gates remain open
 
 No hosting provider, production database, bucket, domain or live email provider has been provisioned. No storage migration or deployment files have been implemented. Before doing so, confirm the proposed architecture and budget, then implement PostgreSQL compatibility and private evidence storage as separate, tested changes. Production remains **not approved** pending staging and operational evidence.
+
+
+## PostgreSQL CI coverage added — 2026-12-06
+
+A separate PostgreSQL 16 service job has been added to `.github/workflows/ci.yml` alongside the existing MariaDB job. It uses `DB_ENGINE=postgresql`, runs the complete Django suite, checks migration drift, performs Django system checks and builds static assets.
+
+The concurrency regression module now documents and names its tests as relational database locking tests. It runs when the active backend advertises `has_select_for_update`, which allows the same five transaction-race scenarios to execute under both MariaDB and PostgreSQL; SQLite-like backends skip them.
+
+**Status: implementation committed; PostgreSQL CI execution pending.** Do not claim PostgreSQL compatibility until the exact branch-head PostgreSQL job completes successfully. If Prisma Postgres is selected, still perform a staging test against that actual service using its connection settings and run migrations, all tests, transaction/concurrency scenarios and restore drills there.

@@ -481,3 +481,11 @@ The six template errors in the preceding CI attempt #76 were caused by putting `
 - Production readiness remains **OPEN / NOT APPROVED**. Functional acceptance does not establish live-provider, infrastructure, backup/restore, PostgreSQL, monitoring or rollback acceptance.
 - Next: obtain approval of provider combination/domain/email/budget, then implement PostgreSQL connection compatibility and private object storage in separately tested slices. Preserve the current evidence access checks and `FileResponse` semantics.
 
+
+## PostgreSQL compatibility CI — 2026-12-06
+
+- Added a separate PostgreSQL 16 job to the existing GitHub Actions workflow while preserving the MariaDB job.
+- The PostgreSQL job runs dependency installation/consistency, Django checks, migration drift check, the full suite and collectstatic under `DB_ENGINE=postgresql`.
+- Renamed/documented the locking race test class as database-agnostic; it runs on backends supporting `select_for_update`, including PostgreSQL, and skips SQLite-like backends without that feature.
+- **Status: implemented; CI result pending.** Do not mark PostgreSQL support verified until the new job passes against the exact branch-head commit.
+- This is platform-neutral preparation; no provider was selected, no production DB was provisioned and no data was migrated.

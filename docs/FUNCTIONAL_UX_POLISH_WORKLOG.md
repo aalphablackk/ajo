@@ -504,3 +504,12 @@ GitHub Actions [run #47](https://github.com/aalphablackk/ajo/actions/runs/476486
 - Documented the full proposal, alternatives, security constraints, current repository gaps and implementation sequence in `docs/DEPLOYMENT_ARCHITECTURE_DECISION.md`.
 - No provider accounts were provisioned, no deployment code was written, no secrets were collected and no production data/storage was migrated.
 - Production remains not approved until provider choice, PostgreSQL/storage migration, live email, scheduler, backup/restore, staging, monitoring and rollback are evidenced.
+
+
+## 2026-12-06 — PostgreSQL CI compatibility coverage
+
+- Added an independent PostgreSQL 16 service job to `.github/workflows/ci.yml`; the existing MariaDB 11.4 job and dependency audit remain in place.
+- PostgreSQL job uses Django's existing `DB_ENGINE=postgresql` settings and runs `pip check`, Django system checks, migration drift, full test suite and collectstatic.
+- Updated the locking/concurrency test module documentation and class naming because its `skipUnlessDBFeature("has_select_for_update")` guard is not MariaDB-specific; these scenarios can also execute on PostgreSQL.
+- No production database, hosting provider, credentials, object bucket or user data was changed.
+- PostgreSQL CI result is pending; database compatibility must not be claimed until that exact job passes, followed by staging validation against the chosen managed PostgreSQL service.

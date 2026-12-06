@@ -1,8 +1,9 @@
-"""MariaDB concurrency regression tests for critical Ajo lifecycle services.
+"""Relational database concurrency regression tests for critical Ajo lifecycle services.
 
 These tests use TransactionTestCase and independent worker-thread connections.
-They are intentionally skipped on non-MySQL backends because SQLite does not
-provide the row-level SELECT ... FOR UPDATE semantics under test.
+They run on databases that support row-level SELECT ... FOR UPDATE (including
+MySQL/MariaDB and PostgreSQL) and are skipped on backends such as SQLite that
+do not provide the locking semantics under test.
 """
 
 from concurrent.futures import ThreadPoolExecutor
@@ -37,7 +38,7 @@ from .tests import GroupTestBase
 
 
 @skipUnlessDBFeature("has_select_for_update")
-class MariaDBLifecycleConcurrencyTests(TransactionTestCase):
+class DatabaseLifecycleConcurrencyTests(TransactionTestCase):
     """Exercise service-level locks with real concurrent DB transactions."""
 
     reset_sequences = True

@@ -504,3 +504,12 @@ Critical code observations for continuation:
 6. Update this handover, phase tracker, production audit and worklog with actual test evidence after each step.
 
 Never switch branches or touch `master`/`main`. All repository work remains on `feature/functional-audit-ui-ux-polish`.
+
+
+## PostgreSQL compatibility CI continuation — 2026-12-06
+
+A PostgreSQL 16 CI job has been added beside the existing MariaDB job. It runs the full Django suite with `DB_ENGINE=postgresql`, migration drift checks, Django system checks and collectstatic. The five transaction/concurrency tests are now explicitly database-agnostic and will execute when the backend provides `select_for_update`.
+
+The test module filename `groups/test_mariadb_concurrency.py` is intentionally retained so previously documented commands continue to work; its test class and docstring now describe relational backend locking semantics.
+
+**Next:** verify the new PostgreSQL job on the current branch head. Diagnose and fix any backend-specific issues with regression tests. Do not state that PostgreSQL or Prisma Postgres is verified until the workflow passes and a later staging run against the actual chosen managed service is successful. The MariaDB CI job remains required.

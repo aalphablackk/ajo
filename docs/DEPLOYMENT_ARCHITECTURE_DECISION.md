@@ -139,3 +139,20 @@ Official documentation:
 - Approve the paid service budgets and backup retention appropriate for financial records.
 
 Until those are confirmed, do not add a provider-specific deployment configuration, migrate storage, expose secrets, provision a production database or deploy. Continue all repository changes only on `feature/functional-audit-ui-ux-polish`.
+
+
+## PostgreSQL compatibility verification — CI implementation
+
+The existing CI workflow previously exercised only MariaDB. A separate PostgreSQL 16 job has now been added to the same workflow so the application's existing PostgreSQL settings path is continuously tested without changing the production database or selecting a hosting provider.
+
+The PostgreSQL job:
+- Starts an ephemeral PostgreSQL 16 service for the GitHub Actions run.
+- Sets `DB_ENGINE=postgresql` and the corresponding `DB_*` settings.
+- Installs the same pinned/ranged project requirements and verifies dependency consistency.
+- Runs Django system checks and migration drift checks.
+- Runs the complete Django test suite, including lock/concurrency tests on backends advertising `has_select_for_update`.
+- Builds static assets with `collectstatic`.
+
+The concurrency test module's docstring and class name were updated to reflect that the locking scenarios are relational-backend tests, not MariaDB-exclusive tests. The module path is retained so existing commands and documentation remain stable.
+
+**Status: CI implementation committed; PostgreSQL execution result pending.** A successful PostgreSQL job is required before claiming database compatibility. Even after the job passes, test against the actual chosen Prisma Postgres service before production cutover, including its pooled/direct connection behaviour, TLS, migrations, critical transactions and restore procedures.

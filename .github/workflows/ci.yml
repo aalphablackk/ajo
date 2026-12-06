@@ -135,3 +135,73 @@ jobs:
 
       - name: Build production static assets
         run: python manage.py collectstatic --noinput
+
+  django-postgresql:
+    name: Django checks and full test suite (PostgreSQL)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: ajocircle_ci
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: root-ci-password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd="pg_isready -U postgres -d ajocircle_ci"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=12
+
+    env:
+      ENVIRONMENT: development
+      DEBUG: "False"
+      SECRET_KEY: ci-only-not-a-production-secret
+      ALLOWED_HOSTS: localhost,127.0.0.1
+      DB_ENGINE: postgresql
+      DB_NAME: ajocircle_ci
+      DB_USER: postgres
+      DB_PASSWORD: root-ci-password
+      DB_HOST: 127.0.0.1
+      DB_PORT: "5432"
+      EMAIL_BACKEND: django.core.mail.backends.locmem.EmailBackend
+      DEFAULT_FROM_EMAIL: ci@ajocircle.invalid
+      SITE_URL: http://localhost:8000
+      PYTHONUNBUFFERED: "1"
+
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements.txt
+
+      - name: Install database build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes pkg-config libmariadb-dev
+
+      - name: Install Python dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+          pip check
+
+      - name: Django system checks
+        run: python manage.py check
+
+      - name: Check migration drift
+        run: python manage.py makemigrations --check --dry-run
+
+      - name: Run full Django suite on PostgreSQL
+        run: python manage.py test --noinput
+
+      - name: Build production static assets
+        run: python manage.py collectstatic --noinput
