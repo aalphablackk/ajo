@@ -432,3 +432,10 @@ Added `docs/ROUTE_AUTHORIZATION_MATRIX.md` on the authorized feature branch. It 
 - Email verification uses a token-bearing GET URL; automated email scanners may prefetch links. Treat this as a design consideration, not a confirmed exploit; any POST-confirmation redesign requires a product decision and tests.
 
 The matrix is a source inventory, not exhaustive adversarial proof. Remaining work is targeted wrong-group/removed-member/recipient/evidence authorization testing, browser acceptance, accessibility and staging operations.
+
+
+## CI verification update — 2026-12-06
+
+GitHub Actions [run #47](https://github.com/aalphablackk/ajo/actions/runs/47648696731) passed for code commit `5c735c424f4bacba8d32804727cf573fe79fd2f8`. Dependency audit, Django checks, production deployment checks, production rejection of non-delivering email backends, migration drift, the full MariaDB Django suite and collectstatic all passed. The suite includes the new account-feedback tests that tell users to check Spam/Junk for verification emails. Later commits on the same authorized branch update audit documentation only.
+
+This closes the CI evidence gap for the email-backend guard and spam-folder messaging. It does not close real SMTP delivery, DNS authentication, scheduler, persistent private media, backup/restore, staging browser acceptance, monitoring or rollback.
