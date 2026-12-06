@@ -240,6 +240,83 @@ class MariaDBLifecycleConcurrencyTests(TransactionTestCase):
             1,
         )
 
+    def test_contribution_verification_racing_with_payout_recording_is_safe(self):
+        # Leave exactly one participant's contribution pending. If payout
+        # recording acquires the group/cycle/round locks first, it must reject
+        # the underfunded round. If verification commits first, payout may
+        # proceed. Neither ordering may create an underfunded payout.
+        pending_submission = None
+        for participant, actor, reference in (
+            (self.owner_participant, self.owner, "VERIFY-RACE-OWNER"),
+            (self.member_participant, self.member, "VERIFY-RACE-MEMBER"),
+            (self.other_participant, self.other_user, "VERIFY-RACE-OTHER"),
+        ):
+            submission = self._submit(
+                participant, actor, reference, "10000.00"
+            )
+            if participant == self.other_participant:
+                pending_submission = submission
+            else:
+                verify_contribution_submission(
+                    submission_id=submission.pk,
+                    actor=self.owner,
+                )
+
+        def verify_pending(_index):
+            return verify_contribution_submission(
+                submission_id=pending_submission.pk,
+                actor=self.owner,
+            ).pk
+
+        def record_payout_racing(_index):
+            return record_payout(
+                round_id=self.first_round.pk,
+                actor=self.owner,
+                amount=Decimal("30000.00"),
+                transfer_reference="VERIFY-RACE-PAYOUT",
+                payout_date=timezone.localdate(),
+            ).pk
+
+        results = self._concurrently(
+            lambda index: (
+                verify_pending(index)
+                if index == 0
+                else record_payout_racing(index)
+            )
+        )
+
+        # Verification is valid in either lock ordering. Payout is valid only
+        # if it observes the committed verification and fully funded round.
+        self.assertEqual(results[0][0], "ok")
+        self.assertIn(results[1][0], {"ok", "rejected"})
+
+        pending_submission.refresh_from_db()
+        self.assertEqual(
+            pending_submission.status,
+            ContributionSubmission.Status.VERIFIED,
+        )
+
+        payout_attempts = Payout.objects.filter(
+            ajo_round=self.first_round
+        )
+        if results[1][0] == "ok":
+            self.assertEqual(payout_attempts.count(), 1)
+            payout = payout_attempts.get()
+            self.assertEqual(
+                payout.status,
+                Payout.Status.AWAITING_CONFIRMATION,
+            )
+            self.assertEqual(payout.amount, Decimal("30000.00"))
+        else:
+            self.assertEqual(payout_attempts.count(), 0)
+
+        # Once verification has committed, the round must be fully funded.
+        from .services import get_round_funding_summary
+
+        funding = get_round_funding_summary(round_id=self.first_round.pk)
+        self.assertTrue(funding["is_fully_funded"])
+        self.assertEqual(funding["outstanding_amount"], Decimal("0.00"))
+
     def test_concurrent_round_advancement_does_not_skip_a_round(self):
         results = self._concurrently(
             lambda _index: advance_round(
