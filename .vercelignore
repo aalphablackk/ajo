@@ -1,0 +1,13 @@
+# Do not package local uploads or data exports with the serverless application.
+deployment-backups/
+media/
+private_media/
+staticfiles/
+*.sql
+*.dump
+*.bak
+
+# Local Python environments and repository metadata.
+venv/
+.venv/
+.git/

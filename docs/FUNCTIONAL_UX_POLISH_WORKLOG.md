@@ -555,3 +555,10 @@ GitHub Actions [run #47](https://github.com/aalphablackk/ajo/actions/runs/476486
 ### Pooled PostgreSQL settings — 2026-12-06
 
 Added explicit transaction-pool compatibility for the production serverless connection: disable server-side cursors and Psycopg auto-prepared statements unless the provider confirms support. PostgreSQL CI now exercises the database URL parsing branch with pooling compatibility enabled. Local direct migrations use unpooled mode. Actual managed-provider verification remains open.
+
+
+### Backup artifact protection — 2026-12-06
+
+- Added `deployment-backups/`, `*.sql`, `*.dump` and `*.bak` to `.gitignore`.
+- Added `.vercelignore` to prevent local media/private evidence, deployment backups and build artifacts from entering the Vercel bundle.
+- Expanded the deployment runbook with a password-prompting Windows `mysqldump` command and local secret-generation commands. No backup files or secrets were generated or committed.

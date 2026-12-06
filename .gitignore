@@ -25,3 +25,8 @@ media/
 .DS_Store
 Thumbs.db
 /private_media/
+# Local database/media migration backups (never commit these)
+/deployment-backups/
+*.sql
+*.dump
+*.bak

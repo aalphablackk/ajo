@@ -82,10 +82,18 @@ If the command reports missing files or a Cloudinary ID conflict, stop and resol
 
 ## 5. Export the MySQL application data
 
-Take a full native MySQL backup first for disaster recovery. Also create a Django application-data fixture for portable transfer.
+Take a full native MySQL backup first for disaster recovery. Also create a Django application-data fixture for portable transfer. The repository now ignores the deployment-backups folder, SQL dumps and backup files; keep the artifacts there locally and do not commit them.
 
-With the local .env still connected to MySQL:
+With the local .env still connected to MySQL, use the database name/user/host/port from your .env. This command prompts for the password (it is not placed in your command history):
 
+```powershell
+New-Item -ItemType Directory -Force .\deployment-backups
+mysqldump --host=127.0.0.1 --port=3306 --user=root --password --single-transaction --routines --triggers --events --hex-blob --default-character-set=utf8mb4 ajo_db --result-file=.\deployment-backups\ajocircle-mysql-full.sql
+```
+
+Replace `root`, `3306` and `ajo_db` with the actual `DB_USER`, `DB_PORT` and `DB_NAME`. If the `mysqldump` executable is not on PATH, use MySQL Workbench's Data Export tool to create a full backup and save it under `deployment-backups`.
+
+Then create the Django application-data fixture:
 ```powershell
 New-Item -ItemType Directory -Force .\deployment-backups
 python manage.py dumpdata --natural-foreign --indent 2 --exclude contenttypes --exclude auth.permission --exclude admin.logentry --exclude sessions --output .\deployment-backups\ajocircle-data.json
@@ -150,6 +158,15 @@ Preserve primary keys and relationships. If fixture loading fails or constraints
 Create a Vercel project linked to the repository root. Use feature/functional-audit-ui-ux-polish for a Preview deployment first. Do not mark it as the production branch until the feature has been accepted and merged to the intended production branch. Before launching a commercial/public AjoCircle service, confirm the Vercel plan permits the intended commercial use; Hobby is intended for personal, non-commercial projects.
 
 Add these values in Vercel Project Settings for the appropriate Preview/Production environments. Use actual provider values, not placeholders.
+
+Generate two independent random values locally for `SECRET_KEY` and `CRON_SECRET`:
+
+```powershell
+python -c "import secrets; print(secrets.token_urlsafe(64))"
+python -c "import secrets; print(secrets.token_urlsafe(64))"
+```
+
+Copy each result directly into its corresponding secret field. Never reuse the Django secret as the Cron secret.
 
 | Variable | Instruction |
 |---|---|

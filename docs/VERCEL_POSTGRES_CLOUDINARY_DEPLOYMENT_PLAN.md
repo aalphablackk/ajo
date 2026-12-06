@@ -234,3 +234,7 @@ The reference repo's deployment commits are:
 
 The reference repository contains no Vercel Cron configuration. Implement AjoCircle reminders separately through a protected HTTP endpoint plus `vercel.json`. The repository also cannot show the private Vercel dashboard variables or exact database provider, so do not assume those values.
 undefined
+
+## Backup artifact safety — 2026-12-06
+
+Added repository ignore rules for `deployment-backups/`, SQL dumps and database backup extensions, plus a root `.vercelignore` that excludes local media, private evidence directories, static build output and backup artifacts. Database dumps and fixture exports must remain local/off-repository and must not be bundled with Vercel functions.
