@@ -1,46 +1,84 @@
 # AjoCircle — Master Phase Tracker
 
-Last updated: 2026-12-06
-Authorized branch: `feature/functional-audit-ui-ux-polish`
+Last reconciled: 2026-12-06  
+Authorized branch: `feature/functional-audit-ui-ux-polish`  
+Latest branch checkpoint: `706dfaaf9915b6806e04fdc41e58da920474d661`
 
-| Phase | Status | Evidence / acceptance remaining |
+> **How to use this tracker:** This opening dashboard is the current source of truth for what is complete and what remains. The dated sections below are the evidence/history log. Older statements marked pending may be superseded by a later dated verification entry; do not treat an old pending paragraph as a current blocker without checking this dashboard.
+
+## Latest verified checkpoint
+
+- The owner pulled the authorized branch through `706dfaa`; the supplied `git status --short --branch` shows a clean working tree synchronized with `origin/feature/functional-audit-ui-ux-polish`.
+- The owner-reported focused authorization run passed: `MembershipManagementTests.test_membership_decisions_require_post` and `PayoutEndpointTests.test_resolution_endpoint_requires_post` — **2/2 passed in 1.396s**, with a clean Django system check.
+- GitHub Actions [run #63](https://github.com/aalphablackk/ajo/actions/runs/47655802952) passed on the latest branch HEAD `706dfaa`. The run completed dependency auditing, Django system checks, production deployment checks, rejection of non-delivering production email backends, migration-drift checking, the full MariaDB Django suite and the production static-asset build.
+- Previously owner-verified local baseline after Pillow 13.0.0: **653/653 tests passed**, **5/5 MariaDB concurrency scenarios passed**, plus Django check, migration drift, collectstatic and diff checks. Treat 653 as that recorded local checkpoint's count; run #63 is the newer full-suite CI confirmation, but its exact test count is not recorded in this document.
+- Connected lifecycle integration scenario: **2/2 locally passed** for the documented three-participant/three-round scenario.
+- Performance query-growth regression tests for reporting, dashboard actions, historical imports and payout workspace were reported passing. Exact SQL query totals and realistic production-like load results have not been recorded.
+
+## Current phase dashboard
+
+| Workstream | Current status | What is still required |
 |---|---|---|
-| Initial functional/security audit baseline | In progress | Route inventory is now documented in `docs/ROUTE_AUTHORIZATION_MATRIX.md`; remaining work is targeted adversarial authorization verification, admin/staff review and browser acceptance. |
-| Reporting performance optimization | Verified (user-reported) | Batched implementation and query-growth test present; user reports 628/628 full suite and 38/38 focused tests passed. Exact query counts not separately recorded. |
-| Dashboard action performance | Verified (user-reported) | 18/18 focused dashboard tests and 632/632 full-suite tests passed locally; Django check, migration drift check and diff check clean; working tree clean and branch synchronized. Query-growth assertion passed, but exact SQL query totals were not printed. |
-| Historical import performance and validation | Verified (user-reported) | 20/20 focused historical tests and 636/636 full-suite tests passed locally; Django system check, migration drift check and diff check clean; working tree clean and branch synchronized. Query-growth tests passed, but exact SQL counts were not printed. |
-| Group workspace and payout funding performance | Verified (user-reported) | Batched funding summaries, ordered prefetch and one-versus-five-round query-growth regression test are committed; user reports focused 56 tests and full 637 tests passed, with checks clean. |
-| Notification and email reliability | In progress | Registration, unverified-login and resend feedback directs users to Inbox and Spam/Junk; password-reset completion already does. CI run #47 passed the full MariaDB suite including the new registration/login/resend spam-guidance assertions. Live SMTP delivery, durable email retry/outbox and deployed scheduler verification remain open. |
-| Financial invariants and concurrency | Automated scenarios verified | Five MariaDB concurrency races and the connected three-round lifecycle scenario pass locally; deadlock/timeout recovery, transient retries and multi-process traffic remain. |
-| Security and authorization | In progress | Major account, API, group, evidence and financial paths source-reviewed; reconcile the complete route/role/object-scope matrix and close remaining uncovered paths. Production email-backend guard negative test verified locally and in CI run #47. |
-| UI/UX consistency and responsive behaviour | In progress | Public onboarding and auth feedback improved, including Inbox/Spam/Junk guidance. Remaining authenticated/anonymous templates and responsive browser walkthroughs pending. |
-| Accessibility | Not started | Keyboard/focus, labels, contrast, reduced motion and screen-reader review. |
-| End-to-end lifecycle verification | Automated integration verified; browser acceptance pending | Connected three-round integration tests (2/2) and five MariaDB concurrency tests (5/5) are user-verified. Browser owner/member/recipient journeys, responsive checks, start-tracking/basic-migration walkthroughs and staging operations remain. |
-| Production readiness | Partially verified; staging gates open | MariaDB CI run #14 passed the earlier code checkpoint; local 653-test suite, checks, collectstatic and production email-backend negative test now reported. CI run #47 passed dependency audit, Django checks, production deployment checks, email-backend negative assertion, migrations, full MariaDB suite and collectstatic. Live SMTP, scheduler, persistent media, backup/restore, cache table, monitoring, rollback and staging remain. |
-| Final acceptance and release review | Not started | All acceptance gates, tests, documentation and staging/browser checks must pass. |
+| Targeted source/security review | **Source review completed for inspected paths** | Finish adversarial route/object-scope review, staff/admin support permissions and browser authorization walkthroughs. This is not a penetration test or a full line-by-line review of every repository file. |
+| Authorization regression tests | **Focused tests and latest CI suite passed** | Complete the remaining cross-group, pending/removed-member, recipient-only, evidence-download and support/staff/admin test matrix; confirm invitation-page disclosure is intentional. |
+| Financial invariants and lifecycle services | **Automated coverage verified for documented scenarios** | Extend coverage for failure/retry recovery as needed, and complete role-based browser and staging acceptance. |
+| Three-round connected lifecycle | **2/2 integration tests locally verified** | Browser walkthrough for owner/member/recipient; separate start-tracking and basic-migration path verification. Detailed historical import remains optional. |
+| MariaDB concurrency | **5/5 named races locally verified** | Deadlock/lock-timeout recovery, transient-failure idempotency and multi-process web-worker traffic. The five tests do not prove every possible interleaving. |
+| Performance | **Identified query-growth optimizations verified** | Capture actual query counts/query plans and test realistic group/list sizes; review pagination and reminder-generation scale. |
+| UI/UX consistency and responsive behaviour | **Partially reviewed; not accepted** | Browser-check public and authenticated screens, all important role journeys, navigation, forms, upload states, modals, loading/empty/error states and mobile/tablet/desktop layouts. |
+| Accessibility | **Not yet accepted** | Keyboard-only operation, focus visibility/order, semantic labels, contrast, reduced motion and screen-reader checks. |
+| Notifications and email | **Application guard/copy checks passed in CI; operational delivery open** | Real SMTP delivery and SPF/DKIM/DMARC/inbox testing; deploy and verify reminder scheduler; decide/implement durable email outbox and retry. |
+| Database compatibility | **MariaDB verified; PostgreSQL unverified** | Before adopting the intended PostgreSQL service, run migrations, full tests and critical concurrency scenarios against that actual PostgreSQL service. |
+| Production operations | **Not approved** | Persistent private evidence storage, private access after redeploy, encrypted database/file backups and restore drill, production cache table, HTTPS/proxy/CSRF configuration, monitoring and rollback. |
+| Final acceptance/release | **Open** | Complete and sign off the browser, staging, operations and release acceptance checklist. No merge/deployment approval is implied by the automated test results. |
 
-## Current verified test evidence
-The following were reported by the user as executed locally at the 2026-12-05 checkpoint:
-- `python manage.py test groups.tests.ContributionServiceTests` — 38 passed.
-- `python manage.py test` — 628 passed.
-- `python manage.py check` — no issues.
-- `python manage.py makemigrations --check --dry-run` — no changes detected.
-- `git diff --check` — clean.
-- Local working tree was clean and branch synchronized with origin at that checkpoint.
+## Remaining work — controlled execution order
 
-These results apply to the user's reported checkout at that time. Re-run relevant checks after subsequent code changes. Remote documentation-only commits have not been locally tested in this session.
+### A. Close functional and authorization acceptance
 
-## Immediate next milestone
-End-to-end lifecycle assurance (release-critical):
-1. Confirm the product rule for the distinction between rotation completion and financial settlement. Current tests explicitly allow progression with an underfunded round and final cycle completion without payout settlement.
-2. Build the connected multi-round integration test using the existing service and fixture contracts; cover owner/member/recipient roles, partial contributions, rejection/re-submission, verification, payout recording, confirmation, dispute/resolution, advancement and terminal reporting.
-3. Assert all round identities/order/recipients/dates/statuses, financial totals, outstanding balances, payout uniqueness, review history, notifications and final state.
-4. Add negative-path and retry/idempotency assertions for cross-group objects, unauthorized actors, removed/pending members, duplicate references and premature transitions.
-5. Add alternate-path integration coverage for existing-Ajo start-tracking and basic migration; detailed history import remains optional.
-6. Verify browser journeys at mobile/tablet/desktop widths as owner, member and payout recipient.
-7. Verify real MySQL transaction/concurrency behaviour and staging email, scheduler, private evidence access and failure recovery.
-8. Re-run focused tests, the full suite, Django checks, migration drift and diff checks. Keep release blocked until evidence is recorded; do not claim 100% operational readiness.
+1. Complete the residual test matrix for wrong-group object IDs, pending/removed members, non-recipient payout actions, contribution/payout evidence downloads, support-ticket requester isolation and staff/admin support permissions.
+2. Confirm the public invitation page's exposed group name, owner name and contribution terms are an intentional product decision.
+3. Keep state-changing GET requests side-effect-free. The two newly added membership-decision and payout-dispute GET-rejection tests are verified; do not rerun them without a relevant code change.
 
+### B. Resolve lifecycle semantics and verify alternate paths
+
+1. **Product decision required:** current behaviour allows a round to advance while contributions remain outstanding and allows the final scheduled round to complete the rotation cycle while payout settlement may still be open. The service behaviour is covered by existing tests. Confirm the intended wording/state model distinguishes **rotation schedule completed** from **financially settled**; do not change financial semantics without approval.
+2. Walk the connected lifecycle in a browser as owner, member and payout recipient.
+3. Separately verify the existing-Ajo **start tracking** and **basic migration** paths. Detailed historical import remains optional and must not be made a prerequisite for starting to track a group.
+
+### C. Complete rendered UI/UX and accessibility QA
+
+1. Check anonymous and authenticated experiences at phone, tablet and desktop widths.
+2. Exercise registration/email verification/login, group invitation/join, owner membership decisions, cycle setup/activation, contribution upload/review/rejection/resubmission, payout confirmation/dispute/resolution, reports/history and final-cycle views.
+3. Check all links/actions, forms, validation messages, upload feedback, loading/empty/error states, navigation, modal behaviour and browser console/network errors.
+4. Complete keyboard, focus, labels, contrast, reduced-motion and screen-reader checks. Record results in a pass/fail checklist, with screenshots or issue references for failures.
+
+### D. Complete staging and operational verification
+
+1. Send real registration, password-reset and notification emails to controlled inboxes; verify SPF, DKIM and DMARC and confirm inbox delivery.
+2. Deploy and observe the reminder command on the intended schedule; test failures and recovery.
+3. Provision persistent private evidence storage and prove authorized access survives redeploy while unauthorized access remains denied.
+4. Configure encrypted database and evidence backups; restore into a clean staging environment and verify the restored workflow.
+5. Create the production database cache table, validate HTTPS/host/proxy/CSRF settings, and test monitoring, alerting and rollback.
+6. Verify PostgreSQL only when the actual target database is selected; MariaDB results must not be represented as PostgreSQL compatibility evidence.
+
+### E. Record reliability and scale follow-ups
+
+- Test deadlock/lock-timeout and transient retry/idempotency recovery; test multiple web workers.
+- Measure realistic query counts, query plans and page response behaviour; inspect pagination and reminder-generation scale.
+- Plan durable email outbox/retry and stronger PDF parsing/malware controls. Track these as release blockers or post-launch hardening according to the accepted risk decision, not as silently completed work.
+
+## Product roadmap items — keep separate from audit closure
+
+The product audit also lists a fuller dashboard task centre, phone OTP verification, export formats and notification preferences/delivery observability. These are product-scope decisions, not automatically blockers for this functional/security audit. Keep them in the product backlog unless the current MVP or launch requirements explicitly require them.
+
+## Release decision
+
+**AjoCircle is not yet approved for production.** Automated local and CI regression evidence is strong for the documented MariaDB and lifecycle scenarios. Final acceptance still depends on authorization edge-case review, rendered browser/device/accessibility checks, lifecycle alternate-path walkthroughs, the product wording decision, and staging/operational evidence.
+
+The only authorized work branch remains `feature/functional-audit-ui-ux-polish`. Never switch to, merge into, or push to `master` or `main` without explicit authorization.
+
+---
 
 ## Dashboard action performance verification — 2026-12-05
 
