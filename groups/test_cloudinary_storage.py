@@ -49,3 +49,35 @@ class CloudinaryEvidenceStorageTests(SimpleTestCase):
     def test_private_evidence_never_exposes_a_url(self):
         with self.assertRaises(ValueError):
             PrivateEvidenceStorage().url("contribution_evidence/2026/12/receipt.pdf")
+
+    @override_settings(CLOUDINARY_STORAGE_ACTIVE=True)
+    @patch.object(PrivateEvidenceStorage, "_cloudinary_api")
+    def test_exists_and_size_use_explicit_api_module(self, api_factory):
+        api = api_factory.return_value
+        api.resource.return_value = {"bytes": 654}
+        storage = PrivateEvidenceStorage()
+
+        name = "contribution_evidence/2026/12/receipt.pdf"
+        self.assertTrue(storage.exists(name))
+        self.assertEqual(storage.size(name), 654)
+
+        self.assertEqual(api.resource.call_count, 2)
+        api.resource.assert_called_with(
+            "contribution_evidence/2026/12/receipt.pdf",
+            resource_type="raw",
+            type="authenticated",
+        )
+
+    @override_settings(CLOUDINARY_STORAGE_ACTIVE=True)
+    @patch.object(PrivateEvidenceStorage, "_cloudinary_uploader")
+    def test_delete_uses_explicit_uploader_module(self, uploader_factory):
+        storage = PrivateEvidenceStorage()
+
+        storage.delete("contribution_evidence/2026/12/receipt.jpg")
+
+        uploader_factory.return_value.destroy.assert_called_once_with(
+            "contribution_evidence/2026/12/receipt",
+            resource_type="image",
+            type="authenticated",
+            invalidate=True,
+        )
