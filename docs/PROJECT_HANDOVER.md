@@ -377,3 +377,15 @@ The owner clarified the intended later components as Vercel for application host
 3. Close the browser owner/member/recipient UX and accessibility checklist when a local browser environment is available.
 4. Keep all findings, fixes, test output and decisions in the repository documentation.
 5. Before any future edits, verify branch/status/log and fast-forward pull only the authorized branch.
+
+## Follow-up configuration hardening — 2026-12-06
+
+The source audit found that production settings could accept Django's console/dummy/locmem email backend. This is now guarded:
+
+- Production settings reject those three non-delivering backends.
+- CI has a negative check proving the console backend is rejected under production settings.
+- The environment example marks console output as development-only.
+
+Commits: `a67aa01`, `9f686c2`, `0682ebd`, `fef10ff`.
+
+The latest code/config commit has not yet produced an observable push-triggered workflow run. Pull this update and run the standard local checks plus `python manage.py check --deploy` with valid production-like environment variables and the console backend as a negative test. Do not share secrets. Live SMTP delivery is still a staging gate.
