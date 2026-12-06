@@ -464,3 +464,8 @@ The fifth test covers contribution verification racing with payout recording. It
 - Added regression assertions for registration, unverified login and authenticated resend feedback.
 - Implementation commits: `1c1a48f` (registration/login/resend copy), `816729c` (regression assertions), plus the resend-throttle copy follow-up.
 - Verification: pending local focused account tests and full regression suite on the updated branch. GitHub Actions run #42 was observed in progress for the test commit; check its final result before marking CI verified.
+
+
+### CI verification — Spam/Junk guidance and production email guard
+
+GitHub Actions [run #47](https://github.com/aalphablackk/ajo/actions/runs/47648696731) passed for code commit `5c735c424f4bacba8d32804727cf573fe79fd2f8`. The successful MariaDB job included dependency auditing, Django checks, production `check --deploy`, the negative production email-backend assertion, migration drift, the full Django suite and collectstatic. The full suite includes the new Spam/Junk guidance assertions. Real SMTP delivery and inbox placement remain staging checks.
