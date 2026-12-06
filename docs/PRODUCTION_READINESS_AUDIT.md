@@ -162,3 +162,35 @@ The owner pulled through `463ed50`, installed the updated requirements, and conf
 GitHub Actions run #14 for commit `463ed50923a98a97651ee91013d0312616343620` also completed successfully. Its steps passed dependency installation, `pip-audit`, Django system checks, production settings and `check --deploy`, migration drift, the full MariaDB test suite and production static asset build.
 
 This closes the dependency-upgrade regression verification gate. It does not close infrastructure/staging launch gates. Production remains **not approved** pending persistent private evidence storage, backup/restore, live SMTP, scheduler, production cache table, staging owner/member/recipient walkthrough, monitoring and rollback evidence.
+
+## Consolidated current status — 2026-12-06
+
+This checkpoint supersedes earlier statements in this document that described enhanced CI or the Pillow 13 local rerun as pending.
+
+### Latest verified evidence
+
+- Owner-reported local environment uses Pillow **13.0.0**.
+- MariaDB concurrency tests: **5/5 passed** in 2.533s.
+- Full serial Django suite: **653/653 passed** in 35.113s.
+- Django system check: clean.
+- Migration drift check: no changes.
+- `collectstatic --noinput`: successful (0 copied, 174 unchanged, 451 post-processed).
+- `git diff --check`: clean.
+- Owner reported branch clean and synchronized at `463ed50`.
+- GitHub Actions run #14 for commit `463ed50923a98a97651ee91013d0312616343620` passed dependency installation, `pip-audit`, Django checks, production `check --deploy`, migration drift, the full MariaDB suite and collectstatic.
+
+The latest documentation-only commits advanced the branch to `f06fb42). A new CI run for that documentation-only HEAD has not been confirmed; do not attribute run #14 to `f06fb42`.
+
+### Additional source-audit findings
+
+1. **Production email backend guard (P1):** settings currently require `EMAIL_HOST` only when the configured backend is SMTP. They do not explicitly reject console, dummy or locmem email backends when `ENVIRONMENT=production`. Add a fail-fast approved-backend guard and verify real SMTP/provider delivery before launch.
+2. **PostgreSQL compatibility (P1):** the Django settings include a PostgreSQL backend option and the owner intends to use Prisma Console/PostgreSQL later. Current automated regression and concurrency evidence is MariaDB. Before changing `DB_ENGINE`, run migrations, full tests and critical concurrency tests against the actual PostgreSQL service. This is not deployment work for the current audit checkpoint.
+3. **Email retry (P2):** notification email delivery is best-effort after commit. SMTP exceptions are logged; durable outbox/retry is not implemented.
+4. **Upload validation (P2):** PDF validation checks signature/header and trailer markers rather than performing full parser or malware validation. Consider safer attachment defaults and content scanning as part of hardening.
+5. **Scale (P2):** reminder generation performs per-round work; pagination and realistic load checks for potentially large record lists remain outstanding.
+
+### Release decision
+
+The code/automated regression checkpoint is green for the tested MariaDB scenarios, but **AjoCircle is not approved for production**. Persistent private evidence storage, encrypted database/evidence backup and restore, real email delivery, reminder scheduling, production cache-table creation, PostgreSQL compatibility, browser owner/member/recipient and accessibility walkthroughs, staging verification, monitoring and rollback remain open.
+
+The intended later stack is Vercel, Cloudinary and Prisma Console/PostgreSQL. No deployment configuration has been started in this audit. Prisma Console is treated as the database platform/dashboard; this project remains a Django application using Django's ORM unless the owner explicitly approves a different architecture.
