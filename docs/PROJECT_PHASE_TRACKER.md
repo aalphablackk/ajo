@@ -226,3 +226,11 @@ The contribution-arrears implementation/test gate is now locally verified. This 
 - Verified HEAD: `34a4ca9`.
 
 The two new tests are discovered by the full suite; the suite total is now 648, up from 646. Automated local lifecycle verification is complete for the scenario covered. Remaining acceptance gates: MySQL concurrency, browser walkthroughs at mobile/tablet/desktop, staging email and scheduler, private evidence access, backup/restore and production monitoring.
+
+
+## MariaDB concurrency tests — implementation checkpoint (2026-12-06)
+
+- User confirmed MariaDB 12.3.2; READ-COMMITTED isolation; autocommit on; all five inspected financial/lifecycle tables use InnoDB.
+- Added `groups/test_mariadb_concurrency.py` with four concurrent-transaction scenarios using TransactionTestCase and separate worker connections: participant over-contribution cap, duplicate payment reference, single open payout attempt, and no round skipping under competing advance requests.
+- Added `docs/MARIADB_CONCURRENCY_TESTS.md` with commands and explicit verification boundaries.
+- **Tests have not yet been run by the user.** Do not describe concurrency as verified until the focused tests pass against the MariaDB test database. The previous 648-test suite remains the latest verified full-suite result before this new module.
