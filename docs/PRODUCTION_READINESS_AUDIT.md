@@ -194,3 +194,15 @@ The latest documentation-only commits advanced the branch to `f06fb42). A new CI
 The code/automated regression checkpoint is green for the tested MariaDB scenarios, but **AjoCircle is not approved for production**. Persistent private evidence storage, encrypted database/evidence backup and restore, real email delivery, reminder scheduling, production cache-table creation, PostgreSQL compatibility, browser owner/member/recipient and accessibility walkthroughs, staging verification, monitoring and rollback remain open.
 
 The intended later stack is Vercel, Cloudinary and Prisma Console/PostgreSQL. No deployment configuration has been started in this audit. Prisma Console is treated as the database platform/dashboard; this project remains a Django application using Django's ORM unless the owner explicitly approves a different architecture.
+
+## Production email-backend guard — implementation update (2026-12-06)
+
+The earlier P1 finding that production could be configured with a non-delivering Django email backend has been addressed in code:
+
+- `config/settings.py` rejects `console.EmailBackend`, `dummy.EmailBackend` and `locmem.EmailBackend` when `ENVIRONMENT=production`.
+- `.env.example` explains that console email is development-only.
+- CI now contains a negative configuration assertion that production settings fail specifically when the console backend is selected.
+
+Relevant commits: `a67aa01`, `9f686c2`, `0682ebd`, `fef10ff`.
+
+The latest commit did not yet have an observable push-triggered workflow run when checked. The new guard therefore remains **implemented, CI execution pending**. Real SMTP/provider delivery, DNS authentication and inbox acceptance remain separate staging gates.
