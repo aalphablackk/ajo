@@ -585,3 +585,8 @@ Owner tasks remaining:
 5. Deploy a Preview, test all workflows/static files/email/Cron/Cloudinary, perform DB and media restore drills, and cut over only after validation.
 
 No database was migrated, no real provider credentials were supplied, no media was uploaded to Cloudinary, and no Vercel deployment was triggered by this code work.
+
+
+### PostgreSQL transaction-pool compatibility — 2026-12-06
+
+The PostgreSQL URL configuration now includes an explicit `DB_TRANSACTION_POOLING` mode. When enabled, it disables Django server-side cursors and Psycopg automatic prepared statements, which is the safe baseline for transaction-mode PgBouncer pools. It defaults to true in production and false in local development. The local PostgreSQL migration session should use the provider's direct URL with transaction pooling disabled; Vercel should use the provider's pooled URL with it enabled. This setting still requires a staging test against the actual provider.

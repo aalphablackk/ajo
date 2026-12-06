@@ -523,3 +523,11 @@ The six template errors in the preceding CI attempt #76 were caused by putting `
 - Added a protected HTTP endpoint for the existing idempotent reminder service plus a Vercel Cron schedule at 19:00 UTC each day.
 - Added the owner deployment runbook with Windows commands, environment settings, MySQL fixture export, PostgreSQL import, Cloudinary media migration, Preview tests and cutover checks.
 - CI on the exact implementation commit is still a release gate. Live Cloudinary, PostgreSQL provider, Vercel runtime, SMTP and data/media cutover remain unverified.
+
+
+### Transaction-mode PostgreSQL pool compatibility — 2026-12-06
+
+- Production URL connections default to transaction-pool-compatible mode: `DISABLE_SERVER_SIDE_CURSORS=True`, Psycopg `prepare_threshold=None`, and zero persistent connection lifetime.
+- The PostgreSQL CI job now exercises the `DATABASE_URL` parsing branch and transaction-pool compatibility options.
+- Local development defaults to direct/unpooled mode, appropriate for the owner's local database migration/import session.
+- Validate against the selected managed provider's actual pooler before production cutover.

@@ -550,3 +550,8 @@ GitHub Actions [run #47](https://github.com/aalphablackk/ajo/actions/runs/476486
 - Added protected Vercel Cron endpoint and schedule (daily 19:00 UTC), reusing the existing idempotent reminder service.
 - Added `.python-version`, `vercel.json`, updated `.env.example`, CI production-check fixtures and `docs/VERCEL_DEPLOYMENT_RUNBOOK.md`.
 - No user secrets, provider accounts, production database, Cloudinary assets or Vercel deployments were changed. CI and provider-backed Preview verification are pending.
+
+
+### Pooled PostgreSQL settings — 2026-12-06
+
+Added explicit transaction-pool compatibility for the production serverless connection: disable server-side cursors and Psycopg auto-prepared statements unless the provider confirms support. PostgreSQL CI now exercises the database URL parsing branch with pooling compatibility enabled. Local direct migrations use unpooled mode. Actual managed-provider verification remains open.

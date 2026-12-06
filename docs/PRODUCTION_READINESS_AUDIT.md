@@ -371,3 +371,8 @@ Outstanding release gates:
 5. PostgreSQL and Cloudinary backups restore successfully and rollback is documented.
 
 Production is not approved until these steps are evidenced.
+
+
+### PostgreSQL pooler compatibility — 2026-12-06
+
+Production pooled connections default to transaction-pool-safe settings (no server-side cursors, no Psycopg auto-prepared statements, no persistent Django connection age). Direct migration/backup connections are used locally with pooling compatibility disabled. CI now tests the URL-based PostgreSQL config path; live provider validation remains a launch gate.

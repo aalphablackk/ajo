@@ -147,7 +147,7 @@ Preserve primary keys and relationships. If fixture loading fails or constraints
 
 ## 7. Vercel project and environment variables
 
-Create a Vercel project linked to the repository root. Use feature/functional-audit-ui-ux-polish for a Preview deployment first. Do not mark it as the production branch until the feature has been accepted and merged to the intended production branch.
+Create a Vercel project linked to the repository root. Use feature/functional-audit-ui-ux-polish for a Preview deployment first. Do not mark it as the production branch until the feature has been accepted and merged to the intended production branch. Before launching a commercial/public AjoCircle service, confirm the Vercel plan permits the intended commercial use; Hobby is intended for personal, non-commercial projects.
 
 Add these values in Vercel Project Settings for the appropriate Preview/Production environments. Use actual provider values, not placeholders.
 
@@ -199,7 +199,7 @@ Before production:
 12. Inspect logs, function duration, Cloudinary usage and database connection behaviour.
 
 Cron path: /api/cron/contribution-reminders/  
-Schedule: 0 19 * * * UTC (20:00 Nigeria time; Hobby execution may occur within the scheduled hour).
+Schedule: 0 19 * * * UTC (20:00 Nigeria time; on Hobby, Cron execution has hour-level precision and may occur any time within that hour).
 
 ## 9. Backup and cutover
 
