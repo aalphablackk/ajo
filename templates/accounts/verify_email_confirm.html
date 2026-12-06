@@ -1,0 +1,53 @@
+{% extends "public_base.html" %}
+{% load static %}
+
+{% block title %}Verify your email | AjoCircle{% endblock %}
+
+{% block content %}
+<section class="auth-section">
+    <div class="container">
+        <div class="auth-layout">
+            <div class="auth-introduction">
+                <span class="section-eyebrow">ACCOUNT VERIFICATION</span>
+                <h1>One last step.</h1>
+                <p>
+                    Confirm that you can access this email address to protect
+                    your AjoCircle account and keep your group updates secure.
+                </p>
+                <div class="auth-benefit-list">
+                    <div><span aria-hidden="true">✓</span> Protect your account</div>
+                    <div><span aria-hidden="true">✓</span> Receive important group updates</div>
+                    <div><span aria-hidden="true">✓</span> Keep your account details trustworthy</div>
+                </div>
+            </div>
+
+            <div class="auth-card">
+                <div class="auth-card-heading">
+                    <div class="auth-icon">
+                        <img src="{% static 'images/ajocircle-logo.svg' %}" alt="AjoCircle logo">
+                    </div>
+                    <h2>Confirm your email address</h2>
+                    <p>
+                        Select the button below to complete verification.
+                        Opening this page does not verify your email by itself.
+                    </p>
+                </div>
+
+                <form method="post">
+                    {% csrf_token %}
+                    {% if next %}
+                        <input type="hidden" name="next" value="{{ next }}">
+                    {% endif %}
+                    <button type="submit" class="btn btn-brand w-100 mt-3">
+                        Verify email address
+                        <span aria-hidden="true">&rarr;</span>
+                    </button>
+                </form>
+                <p class="small text-muted mt-3 mb-0">
+                    Did not request this? You can safely close this page.
+                </p>
+            </div>
+        </div>
+    </div>
+</section>
+{% endblock %}
