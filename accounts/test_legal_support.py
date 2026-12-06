@@ -77,6 +77,39 @@ class SupportTicketWorkflowTests(TestCase):
         ))
         self.assertEqual(response.status_code, 404)
 
+    def test_member_sees_public_staff_reply_but_not_internal_staff_note(self):
+        ticket = SupportTicket.objects.create(
+            requester=self.member,
+            subject="Support privacy check",
+            category=SupportTicket.Category.OTHER,
+            description="This is a sufficiently detailed support request.",
+        )
+        SupportMessage.objects.create(
+            ticket=ticket,
+            author=self.other_member,
+            message="This is a public response from support.",
+            is_staff_reply=True,
+            is_internal=False,
+        )
+        SupportMessage.objects.create(
+            ticket=ticket,
+            author=self.other_member,
+            message="Internal note: investigate account history privately.",
+            is_staff_reply=True,
+            is_internal=True,
+        )
+
+        response = self.client.get(
+            reverse(
+                "accounts:support_ticket_detail",
+                kwargs={"reference": ticket.reference},
+            )
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "This is a public response from support.")
+        self.assertNotContains(response, "Internal note: investigate account history privately.")
+
     def test_member_can_reply_to_own_open_ticket(self):
         ticket = SupportTicket.objects.create(
             requester=self.member,
