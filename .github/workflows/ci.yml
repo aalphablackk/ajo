@@ -74,8 +74,31 @@ jobs:
           pip install -r requirements.txt
           pip check
 
+      - name: Audit Python dependencies
+        run: |
+          pip install pip-audit
+          pip-audit -r requirements.txt
+
       - name: Django system checks
         run: python manage.py check
+
+      - name: Production settings and deployment checks
+        env:
+          ENVIRONMENT: production
+          DEBUG: "False"
+          SECRET_KEY: ci-only-production-check-secret
+          ALLOWED_HOSTS: ajocircle.example
+          CSRF_TRUSTED_ORIGINS: https://ajocircle.example
+          SITE_URL: https://ajocircle.example
+          PRIVATE_MEDIA_ROOT: /tmp/ajocircle-private-media
+          EMAIL_BACKEND: django.core.mail.backends.smtp.EmailBackend
+          EMAIL_HOST: smtp.example.invalid
+          EMAIL_PORT: "587"
+          EMAIL_HOST_USER: ci@example.invalid
+          EMAIL_HOST_PASSWORD: ci-only-not-a-real-password
+          DEFAULT_FROM_EMAIL: AjoCircle <ci@example.invalid>
+          TRUST_PROXY_SSL_HEADER: "True"
+        run: python manage.py check --deploy
 
       - name: Check migration drift
         run: python manage.py makemigrations --check --dry-run
