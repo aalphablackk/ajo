@@ -234,3 +234,14 @@ The two new tests are discovered by the full suite; the suite total is now 648, 
 - Added `groups/test_mariadb_concurrency.py` with four concurrent-transaction scenarios using TransactionTestCase and separate worker connections: participant over-contribution cap, duplicate payment reference, single open payout attempt, and no round skipping under competing advance requests.
 - Added `docs/MARIADB_CONCURRENCY_TESTS.md` with commands and explicit verification boundaries.
 - **Tests have not yet been run by the user.** Do not describe concurrency as verified until the focused tests pass against the MariaDB test database. The previous 648-test suite remains the latest verified full-suite result before this new module.
+
+
+## MariaDB concurrency regression — locally verified (2026-12-06)
+
+- Environment reported by user: MariaDB 12.3.2 through Django's MySQL backend; READ-COMMITTED; autocommit enabled; InnoDB on the five inspected group/cycle/round/contribution/payout tables.
+- Focused module `groups.test_mariadb_concurrency`: **4/4 passed** in 2.826s. Django found four tests and all four passed (no skips shown).
+- Full serial Django suite: **652/652 passed** in 58.380s; 62.353s total including test DB setup/teardown.
+- Python compilation, `manage.py check`, migration drift check and `git diff --check`: passed.
+- Git status clean and synchronized on `feature/functional-audit-ui-ux-polish`; verified HEAD before this docs update: `be7042a`.
+- The four covered races are now locally verified: contribution cap, duplicate payment reference, one open payout attempt, and competing round advancement.
+- This supersedes the preceding pending-execution note for the concurrency module. Remaining work: contribution-verification/payout race, deadlock/timeout and retry recovery, multi-process traffic, browser role/device walkthroughs, staging notifications/scheduler, private media access, backup/restore and production monitoring.
