@@ -323,3 +323,26 @@ The feature branch is clean locally, has no migration drift, and passes the repo
 - Verify the authorized owner/submitter/recipient evidence views and confirm unrelated users receive 404 responses, for both images and PDFs.
 - Complete and validate a native MySQL backup before the PostgreSQL rehearsal. Keep the local source media and database backups until cutover and restore checks are complete.
 
+## 16. Cloudinary SDK submodule import correction — 6 December 2026
+
+### Issue found during real-account verification
+
+- The operator pulled commit `c543353`; the initial six tests in `accounts.test_cloudinary_media_verification` passed.
+- Running `python manage.py verify_cloudinary_media` against the connected Cloudinary account failed on all 19 assets with `AttributeError: module 'cloudinary' has no attribute 'api'`.
+- This was a Python SDK module-import defect in the storage implementation, not proof that the uploaded Cloudinary assets were missing. The command failed during the SDK metadata lookup before any asset passed the end-to-end check.
+- The same implicit top-level attribute pattern existed for the Cloudinary `api`, `uploader` and `utils` modules in both public profile-image and private evidence storage.
+
+### Correction
+
+- Updated `groups/storage.py` to import the Cloudinary `api`, `uploader` and `utils` submodules explicitly at the point of use. The private-evidence NotFound exception is also imported explicitly.
+- Updated `accounts/storage.py` to use the same explicit SDK submodule imports for profile-image upload, retrieval, URL generation, existence, deletion and size operations.
+- Added `accounts/test_cloudinary_profile_storage.py` for public profile upload, download, metadata, and deletion paths.
+- Expanded `groups/test_cloudinary_storage.py` to cover private evidence metadata and deletion paths.
+- Updated the deployment runbook to require the profile/private storage regression tests before the real Cloudinary retrieval verification.
+
+### Verification status
+
+- The operator-reported six tests from the first version of the verification command passed before this SDK defect was exposed.
+- The corrected storage code and expanded regression tests are committed to the feature branch. Their execution is still pending on the operator workstation and in GitHub Actions.
+- The actual Cloudinary retrieval test must be rerun after pulling the correction. Do not claim that all 19 assets are end-to-end readable until the corrected command reports all assets passed.
+- No database rows or Cloudinary assets were changed by this correction. The earlier 19 uploads remain in place.
