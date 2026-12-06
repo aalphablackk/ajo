@@ -54,7 +54,15 @@ document.addEventListener("DOMContentLoaded", () => {
                 if (control.tagName === "BUTTON") {
                     const label = control.dataset.loadingText || "Processing...";
                     control.dataset.originalHtml = control.innerHTML;
-                    control.innerHTML = '<span class="app-button-loader" aria-hidden="true"></span><span>' + label + '</span>';
+
+                    const loader = document.createElement("span");
+                    loader.className = "app-button-loader";
+                    loader.setAttribute("aria-hidden", "true");
+
+                    const loadingLabel = document.createElement("span");
+                    loadingLabel.textContent = label;
+
+                    control.replaceChildren(loader, loadingLabel);
                 } else {
                     control.dataset.originalValue = control.value;
                     control.value = control.dataset.loadingText || "Processing...";
