@@ -305,6 +305,18 @@ EMAIL_BACKEND = config(
         else "django.core.mail.backends.console.EmailBackend"
     ),
 )
+
+NON_DELIVERING_EMAIL_BACKENDS = {
+    "django.core.mail.backends.console.EmailBackend",
+    "django.core.mail.backends.dummy.EmailBackend",
+    "django.core.mail.backends.locmem.EmailBackend",
+}
+
+if ENVIRONMENT == "production" and EMAIL_BACKEND in NON_DELIVERING_EMAIL_BACKENDS:
+    raise ImproperlyConfigured(
+        "Production must use a real email delivery backend; console, dummy, "
+        "and locmem backends are not allowed."
+    )
 EMAIL_HOST = config("EMAIL_HOST", default="")
 EMAIL_PORT = config("EMAIL_PORT", default=587, cast=int)
 EMAIL_HOST_USER = config("EMAIL_HOST_USER", default="")
