@@ -251,7 +251,26 @@ STATIC_ROOT = BASE_DIR / 'staticfiles'
 MEDIA_URL = '/media/'
 MEDIA_ROOT = BASE_DIR / 'media'
 
-PRIVATE_MEDIA_ROOT = BASE_DIR / "private_media"
+PRIVATE_MEDIA_ROOT = Path(
+    config(
+        "PRIVATE_MEDIA_ROOT",
+        default=str(BASE_DIR / "private_media"),
+    )
+).expanduser()
+
+if ENVIRONMENT == "production":
+    configured_private_media_root = config(
+        "PRIVATE_MEDIA_ROOT",
+        default="",
+    ).strip()
+    if not configured_private_media_root:
+        raise ImproperlyConfigured(
+            "PRIVATE_MEDIA_ROOT must point to persistent private storage in production."
+        )
+    if not PRIVATE_MEDIA_ROOT.is_absolute():
+        raise ImproperlyConfigured(
+            "PRIVATE_MEDIA_ROOT must be an absolute path in production."
+        )
 
 # Use regular static storage during Django tests because tests do not
 # normally run collectstatic or generate the production manifest.
