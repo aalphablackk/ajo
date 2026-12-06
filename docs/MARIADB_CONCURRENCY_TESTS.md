@@ -68,3 +68,19 @@ The project owner reports the following commands completed successfully on the a
 This is successful local concurrency regression evidence for the four specified races using the configured MariaDB-backed Django test setup. It does not prove every production interleaving or establish production readiness.
 
 The implementation and focused-test gate is now **locally verified**. Remaining concurrency/reliability work includes contribution-verification racing with payout recording, deadlock and lock-timeout recovery, transient-failure retry/idempotency, and multi-process web-server traffic. Browser role/device walkthroughs and staging/production operational checks also remain open.
+
+
+## Additional race coverage — pending local verification
+
+After the four-test checkpoint above, added a fifth scenario:
+5. Contribution verification racing with payout recording. The test starts with one pending contribution and two verified contributions. Depending on which transaction acquires the shared group/cycle/round locks first, payout recording must either observe the fully verified pool and create one valid payout, or reject the still-underfunded round. It must never create a payout against an underfunded pool.
+
+The original four scenarios remain locally verified (4/4; full suite 652/652). The new fifth test has **not yet been run**. After pulling the latest branch, run:
+
+```powershell
+python -m py_compile groups\test_mariadb_concurrency.py
+python manage.py test groups.test_mariadb_concurrency
+python manage.py test --timing
+```
+
+Expected discovery is now five focused concurrency tests and 653 total Django tests, subject to actual discovery and results. Do not count the fifth test as verified until the user reports a successful MariaDB-backed run.
