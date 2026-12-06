@@ -71,7 +71,15 @@ The command preserves existing names stored in MySQL. It uses public upload deli
 
 Cloudinary PDF note: confirm PDF/raw delivery is enabled for the Cloudinary product environment, and verify an authenticated PDF receipt can be streamed through AjoCircle. Do not make receipts public to work around an account-level PDF delivery restriction.
 
-After upload:
+After the upload command reports success, run the application-level retrieval verification:
+
+```powershell
+python manage.py verify_cloudinary_media
+```
+
+This read-only command opens every distinct referenced profile image, contribution receipt and payout receipt through its configured Django storage backend. It reads each complete object, checks its non-empty content and known PDF/image signature, then compares the downloaded byte count with Cloudinary's stored byte count. It does not upload, delete or modify media or database records. A successful result ends with `ALL REFERENCED CLOUDINARY MEDIA WAS RETRIEVED AND SIZE-VERIFIED.`; any failed object causes a non-zero command failure. Signed delivery URLs are redacted from error output.
+
+After retrieval verification:
 - Sign in locally and verify profile pictures load.
 - As a group owner, open a member's contribution receipt.
 - As the submitting member, open their own contribution receipt.
