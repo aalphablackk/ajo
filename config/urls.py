@@ -19,6 +19,7 @@ from django.urls import path, include
 from .views import home, custom_404
 from django.conf import settings
 from django.conf.urls.static import static
+from api.cron import contribution_reminders_cron
 
 urlpatterns = [
     path("", home, name="home"),
@@ -26,6 +27,7 @@ urlpatterns = [
     path('accounts/', include('accounts.urls')),
     path("groups/", include("groups.urls")),
     path("api/v1/", include("api.urls")),
+    path("api/cron/contribution-reminders/", contribution_reminders_cron, name="vercel_contribution_reminders"),
 ]
 
 

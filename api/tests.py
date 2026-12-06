@@ -466,3 +466,66 @@ class PayoutApiWorkflowTests(ContributionApiWorkflowTests):
         self.assertEqual(listing.status_code, 200)
         self.assertEqual(len(listing.data["data"]), 1)
         self.assertEqual(listing.data["data"][0]["recipient_id"], self.member.pk)
+
+
+from unittest.mock import patch
+
+from django.test import SimpleTestCase, override_settings
+from django.urls import reverse
+
+
+class ContributionReminderCronTests(SimpleTestCase):
+    url = reverse("vercel_contribution_reminders")
+    token = "test-only-cron-secret-with-more-than-32-characters"
+
+    @override_settings(CRON_SECRET=token)
+    @patch("api.cron.send_due_contribution_reminders")
+    def test_valid_bearer_token_runs_existing_reminder_service(self, run_reminders):
+        from datetime import date
+
+        run_reminders.return_value = {
+            "checked_on": date(2026, 12, 6),
+            "created": 3,
+            "skipped": 2,
+        }
+        response = self.client.get(
+            self.url,
+            HTTP_AUTHORIZATION=f"Bearer {self.token}",
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(
+            response.json(),
+            {
+                "ok": True,
+                "checked_on": "2026-12-06",
+                "created": 3,
+                "skipped": 2,
+            },
+        )
+        run_reminders.assert_called_once_with()
+
+    @override_settings(CRON_SECRET=token)
+    @patch("api.cron.send_due_contribution_reminders")
+    def test_invalid_bearer_token_is_rejected(self, run_reminders):
+        response = self.client.get(
+            self.url,
+            HTTP_AUTHORIZATION="Bearer incorrect-token",
+        )
+        self.assertEqual(response.status_code, 403)
+        run_reminders.assert_not_called()
+
+    @override_settings(CRON_SECRET="")
+    @patch("api.cron.send_due_contribution_reminders")
+    def test_missing_cron_secret_fails_closed(self, run_reminders):
+        response = self.client.get(self.url)
+        self.assertEqual(response.status_code, 403)
+        run_reminders.assert_not_called()
+
+    @override_settings(CRON_SECRET=token)
+    def test_cron_endpoint_accepts_get_only(self):
+        response = self.client.post(
+            self.url,
+            HTTP_AUTHORIZATION=f"Bearer {self.token}",
+        )
+        self.assertEqual(response.status_code, 405)
