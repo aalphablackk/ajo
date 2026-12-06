@@ -298,3 +298,12 @@ The remaining production gates are infrastructure and operational acceptance: ac
 - GitHub Actions run #11 for `a17fcc3` passed all steps: dependency audit, Django checks, production `check --deploy`, migration drift, full MariaDB suite and collectstatic.
 - Local test rerun after installing Pillow 13 remains pending; do not conflate the earlier 653-test run with the upgraded dependency.
 - Production readiness remains blocked on provider/persistent private storage, backup and restore, live SMTP, reminder scheduler, cache-table setup, staging role walkthrough, monitoring and rollback.
+
+
+## Pillow 13 upgrade — locally and remotely verified (2026-12-06)
+
+The owner pulled the update and installed Pillow 13.0.0. User-reported local results: MariaDB concurrency 5/5; full Django suite 653/653 in 35.113s; Django check clean; migration drift none; collectstatic successful (174 unchanged, 451 post-processed); diff check clean; branch clean and synchronized at `463ed50`.
+
+GitHub Actions run #14 for commit `463ed50923a98a97651ee91013d0312616343620` passed all steps, including `pip-audit`, production `check --deploy`, migration drift, the full MariaDB suite and collectstatic.
+
+The Pillow security-update verification gate is now closed. This is not production approval: provider/persistent private media, backup/restore, live SMTP, reminder scheduler, cache-table setup, staging role walkthroughs, monitoring and rollback remain open.
