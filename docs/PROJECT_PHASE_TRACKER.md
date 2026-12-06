@@ -1,6 +1,6 @@
 # AjoCircle — Master Phase Tracker
 
-Last updated: 2026-12-05
+Last updated: 2026-12-06
 Authorized branch: `feature/functional-audit-ui-ux-polish`
 
 | Phase | Status | Evidence / acceptance remaining |
@@ -346,3 +346,9 @@ The production email-backend configuration gap found in the source audit has bee
 Commits: `a67aa01`, `9f686c2`, `0682ebd`, `fef10ff`.
 
 Status: **implemented; latest CI execution pending**. Do not mark the guard verified until CI and owner-side checks run. Live provider delivery remains a staging requirement.
+
+## Final branch and CI status — 2026-12-06
+
+Latest inspected branch checkpoint: `bec9d5e95815cbfcb4babbab3dc0b3ab07c4fdec` on `feature/functional-audit-ui-ux-polish`. The production email-backend fail-fast guard and its CI negative configuration check are now committed. CI run #29 was cancelled by a subsequent push; run #34 for the latest checkpoint was pending at the time of review. No CI pass is claimed for this change yet.
+
+The owner-reported 653/653 local suite and CI run #14 remain valid evidence for the preceding Pillow 13 code checkpoint, but must not be attributed to the newly changed settings/CI files. Re-run the relevant local checks and wait for a successful workflow before closing this small configuration-hardening verification item.
