@@ -289,3 +289,12 @@ Owner-run local verification after pulling the production storage guard and CI w
 GitHub Actions run #6 passed on MariaDB for the original CI workflow. Follow-up run #7 on commit `a9d9ce5` adds `pip-audit` and a production-like `check --deploy`; result is pending at this checkpoint.
 
 The remaining production gates are infrastructure and operational acceptance: actual host/domain, persistent private volume, SMTP delivery, scheduler, cache-table provisioning, backup/restore, staging browser lifecycle walkthrough, monitoring and rollback. See `docs/PRODUCTION_READINESS_AUDIT.md`.
+
+
+## Production-readiness CI and dependency update — 2026-12-06
+
+- User-reported local verification on the pre-Pillow-update checkout (`c710a9d`): MariaDB concurrency 5/5; full suite 653/653; Python compilation, Django check, migration drift check, collectstatic and diff check passed.
+- CI dependency audit found known vulnerabilities in resolved Pillow 12.3.0. Requirement changed to `Pillow>=13,<14` in commit `a17fcc3eeb74e82091dab1d80ef26d5ae1743ba5`.
+- GitHub Actions run #11 for `a17fcc3` passed all steps: dependency audit, Django checks, production `check --deploy`, migration drift, full MariaDB suite and collectstatic.
+- Local test rerun after installing Pillow 13 remains pending; do not conflate the earlier 653-test run with the upgraded dependency.
+- Production readiness remains blocked on provider/persistent private storage, backup and restore, live SMTP, reminder scheduler, cache-table setup, staging role walkthrough, monitoring and rollback.
