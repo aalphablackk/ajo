@@ -1,6 +1,6 @@
 # AjoCircle — Project Handover
 
-Last updated: 2026-12-05
+Last updated: 2026-12-06
 
 ## Product and architecture
 AjoCircle is a Nigerian-first digital rotational savings record-keeping platform. It helps groups organise memberships, cycles, contribution rounds, contribution evidence/reviews, manual payouts, historical records, notifications and reports. Group members transfer money directly; AjoCircle does not receive or hold group funds.
@@ -389,3 +389,12 @@ The source audit found that production settings could accept Django's console/du
 Commits: `a67aa01`, `9f686c2`, `0682ebd`, `fef10ff`.
 
 The latest code/config commit has not yet produced an observable push-triggered workflow run. Pull this update and run the standard local checks plus `python manage.py check --deploy` with valid production-like environment variables and the console backend as a negative test. Do not share secrets. Live SMTP delivery is still a staging gate.
+
+## Final audit branch checkpoint — 2026-12-06
+
+- Latest inspected authorized-branch commit: `bec9d5e95815cbfcb4babbab3dc0b3ab07c4fdec`.
+- Recent code/config commits: `a67aa01` adds the production email-backend guard; `9f686c2` and `0682ebd` add its CI negative test; `fef10ff` documents the environment requirement.
+- Documentation updates after `f06fb42` reconcile the security audit, lifecycle audit, phase tracker, production readiness, test evidence and worklog.
+- GitHub Actions run #29 for the new configuration commit was cancelled by a later push. Run #34 for the latest branch checkpoint was pending when checked; no pass is claimed.
+- No local test output has yet been supplied after the email-backend settings change. The prior 653/653 local and run #14 CI results apply to the earlier code checkpoint, before this guard.
+- Pull the latest authorized branch and verify the guard and full checks before treating this final code/config change as verified.
