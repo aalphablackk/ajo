@@ -513,3 +513,29 @@ A PostgreSQL 16 CI job has been added beside the existing MariaDB job. It runs t
 The test module filename `groups/test_mariadb_concurrency.py` is intentionally retained so previously documented commands continue to work; its test class and docstring now describe relational backend locking semantics.
 
 **Next:** verify the new PostgreSQL job on the current branch head. Diagnose and fix any backend-specific issues with regression tests. Do not state that PostgreSQL or Prisma Postgres is verified until the workflow passes and a later staging run against the actual chosen managed service is successful. The MariaDB CI job remains required.
+
+
+## Owner decision and deployment continuation — 2026-12-06
+
+The owner has selected **Vercel + managed PostgreSQL + Cloudinary**. This supersedes the earlier Railway/R2 deployment recommendation. Read `docs/VERCEL_POSTGRES_CLOUDINARY_DEPLOYMENT_PLAN.md` before starting deployment work.
+
+### Latest verified tests supplied by owner
+- Local: `python manage.py check` clean; `makemigrations --check --dry-run` no changes; relational concurrency module 5/5; full suite 658/658; `git diff --check` clean; branch clean/synchronized at `26b7bda`.
+- CI run #90 for the same commit: PostgreSQL 16 658/658 and MariaDB 11.4 658/658; both jobs green.
+- Product owner confirms end-to-end functional flows remain operational.
+
+### README
+Root `README.md` is now a customer/user-facing product walkthrough. It explains AjoCircle's purpose, account entry, creating/joining groups, membership approvals, cycle setup, payout order, direct contributions, manual evidence verification, payouts, disputes, notifications, reports and optional existing-Ajo onboarding. It deliberately contains no cloning, installation or developer run commands.
+
+### Deployment guardrails
+- Current app is a Django WSGI project. Vercel's Python runtime supports Django but is documented as Beta; test on a Vercel preview before production.
+- Vercel local filesystem is not durable. Move profile photos and private evidence to Cloudinary, with distinct public-vs-authenticated delivery policies.
+- Cloudinary financial evidence must use authenticated delivery and remain behind Django's existing owner/submitter/recipient access checks. Never expose the API secret or use unsigned public upload presets for payment evidence.
+- Current DB defaults to MySQL and uses `DB_*` settings; PostgreSQL support exists and now passes CI, but Prisma pooled/direct connection URL parsing is not implemented.
+- Do not restore a MySQL SQL dump directly into PostgreSQL. Build schema via Django migrations, use a rehearsed portable fixture/ETL for rows, migrate each media file separately and verify financial totals/relationships.
+- The reminder management command must be called by a protected Vercel Cron HTTP endpoint; use 19:00 UTC for the existing 20:00 Africa/Lagos target.
+
+### Merge and next development
+The feature branch is 256 commits ahead of `master` and has no divergence. A pull request to the default branch will be created after the product README/deployment-plan commit, and merge only after the pull-request CI is green. The current local checkout should remain on `feature/functional-audit-ui-ux-polish` until the owner pulls the merged default branch using their agreed branch workflow; no local branch switch is required for GitHub's PR merge.
+
+Next work after merge: implement PostgreSQL connection URL support, then the Cloudinary storage adapter and data/file migration tools as separate reviewed slices. Only after those pass should we add Vercel-specific build/cron configuration and deploy a preview. Never perform the production database cutover before a rehearsal and rollback test.

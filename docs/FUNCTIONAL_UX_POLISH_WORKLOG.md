@@ -513,3 +513,15 @@ GitHub Actions [run #47](https://github.com/aalphablackk/ajo/actions/runs/476486
 - Updated the locking/concurrency test module documentation and class naming because its `skipUnlessDBFeature("has_select_for_update")` guard is not MariaDB-specific; these scenarios can also execute on PostgreSQL.
 - No production database, hosting provider, credentials, object bucket or user data was changed.
 - PostgreSQL CI result is pending; database compatibility must not be claimed until that exact job passes, followed by staging validation against the chosen managed PostgreSQL service.
+
+
+## 2026-12-06 — product README, local acceptance and owner-selected deployment stack
+
+- Owner-reported local verification after pulling `26b7bda`: system check clean; migration drift none; five concurrency tests passed in 9.964s; full Django suite 658/658 passed in 174.243s (186.842s including DB setup/teardown); diff check clean; branch clean and synchronized.
+- GitHub Actions run #90 passed both database jobs for `26b7bda`: PostgreSQL 16 658/658 (17.203s) and MariaDB 11.4 658/658 (19.670s). MariaDB job also passed pip-audit, production checks, email backend negative guard, migration drift and collectstatic; PostgreSQL job passed system checks, migration drift, full suite and collectstatic.
+- Added root `README.md` as a user-facing product walkthrough, not a developer setup/clone guide.
+- Owner selected Vercel + managed PostgreSQL + Cloudinary. The former Railway + Prisma/R2 proposal is superseded.
+- Added `docs/VERCEL_POSTGRES_CLOUDINARY_DEPLOYMENT_PLAN.md` to cover serverless constraints, pooled/direct PostgreSQL URLs, MySQL migration, file migration, Cloudinary authenticated financial evidence, Vercel Cron, staging and rollback.
+- Reaffirmed that financial evidence must remain authenticated/private and continue to be protected by existing Django owner/submitter/recipient authorization. Cloudinary default public delivery is unsuitable for payment evidence.
+- Reaffirmed that MySQL SQL dumps are backups, not directly portable PostgreSQL restore artifacts; data migration needs a rehearsed Django fixture/ETL into a schema created by Django migrations.
+- No provider credentials, Vercel project, Cloudinary media, target database or production deployment was created during this documentation stage.

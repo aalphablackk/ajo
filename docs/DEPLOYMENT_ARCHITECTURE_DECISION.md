@@ -156,3 +156,24 @@ The PostgreSQL job:
 The concurrency test module's docstring and class name were updated to reflect that the locking scenarios are relational-backend tests, not MariaDB-exclusive tests. The module path is retained so existing commands and documentation remain stable.
 
 **Status: CI implementation committed; PostgreSQL execution result pending.** A successful PostgreSQL job is required before claiming database compatibility. Even after the job passes, test against the actual chosen Prisma Postgres service before production cutover, including its pooled/direct connection behaviour, TLS, migrations, critical transactions and restore procedures.
+
+
+## Owner-selected deployment direction — Vercel + PostgreSQL + Cloudinary (2026-12-06)
+
+The product owner has now selected **Vercel for the Django application, managed PostgreSQL for the database, and Cloudinary for uploaded files**. This supersedes the earlier Railway + Prisma Postgres + R2 recommendation. Prisma Postgres remains the previously discussed PostgreSQL candidate, but the actual provider/connection credentials and region will be supplied by the owner.
+
+Added `docs/VERCEL_POSTGRES_CLOUDINARY_DEPLOYMENT_PLAN.md` with the current Vercel/Python runtime constraints, connection-string requirements, MySQL-to-PostgreSQL migration sequence, Cloudinary access policy, Vercel Cron adaptation, environment variables, staging, backup and rollback plan.
+
+Critical qualification: Cloudinary must not mean every asset is public. Profile images may use public delivery if that is the intended product behaviour. Contribution and payout evidence contain sensitive financial information and must use Cloudinary's **authenticated** delivery type, server-side signed access and the existing Django owner/submitter/recipient authorization checks. Do not use unsigned public upload presets for financial evidence. Cloudinary notes that a signed URL remains usable by anyone who obtains it while it is valid; prefer proxying access through the authorised Django view and keep any temporary signed URL short-lived.
+
+The current project is not yet ready for a Vercel deployment:
+- Vercel's Python runtime is documented as Beta and uses a read-only filesystem apart from temporary `/tmp`; current `PrivateEvidenceStorage` still uses local FileSystemStorage.
+- PostgreSQL support is present and tested in CI, but the current settings use separate `DB_*` values and do not parse pooled/direct Prisma `DATABASE_URL` values.
+- Existing MySQL data and local/private files have not been migrated.
+- Cloudinary is installed but not configured as a Django storage backend.
+- The reminder command exists, but Vercel Cron needs an authenticated HTTP endpoint that invokes it.
+- No Vercel deployment configuration, preview deployment, database import, real SMTP test or Cloudinary upload/download acceptance has been completed.
+
+The owner's migration idea is valid at the data-movement level but a MySQL `mysqldump` must not be restored directly into PostgreSQL. Use the dump as a consistent source backup, create the target schema using Django migrations, then use a rehearsed portable Django fixture or purpose-built ETL to move application rows. Migrate every referenced uploaded file separately and preserve row-to-file references. Freeze writes during final cutover and validate counts, relationships and financial totals before switching users.
+
+The previous green local run (658 tests) and CI run #90 (658 PostgreSQL + 658 MariaDB) remain the current regression evidence. Production is not yet approved; see the deployment plan for the staged implementation sequence.

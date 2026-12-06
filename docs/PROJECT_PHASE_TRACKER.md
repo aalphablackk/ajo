@@ -489,3 +489,16 @@ The six template errors in the preceding CI attempt #76 were caused by putting `
 - Renamed/documented the locking race test class as database-agnostic; it runs on backends supporting `select_for_update`, including PostgreSQL, and skips SQLite-like backends without that feature.
 - **Status: implemented; CI result pending.** Do not mark PostgreSQL support verified until the new job passes against the exact branch-head commit.
 - This is platform-neutral preparation; no provider was selected, no production DB was provisioned and no data was migrated.
+
+
+## Local and CI acceptance checkpoint — 2026-12-06
+
+- Owner-reported local checks on `26b7bda`: Django check clean; migration drift none; MariaDB concurrency suite 5/5; full suite 658/658; collectstatic was not rerun in this local report; diff check clean; branch clean and synchronized.
+- GitHub Actions run [#90](https://github.com/aalphablackk/ajo/actions/runs/47666795286): PostgreSQL 16 full suite 658/658 and MariaDB 11.4 full suite 658/658; all jobs green.
+- Owner confirms the end-to-end product workflows have been exercised and are still functioning normally.
+- Added a product-facing root README that walks users through owner/member workflows. It is not a developer installation guide.
+- Owner selected Vercel + managed PostgreSQL + Cloudinary. The earlier Railway/R2 direction is superseded.
+- New implementation runbook: `docs/VERCEL_POSTGRES_CLOUDINARY_DEPLOYMENT_PLAN.md`.
+- **Current phase:** product functional acceptance and cross-database CI baseline green; deployment engineering remains open.
+- Remaining: Vercel serverless/WSGI/static validation, PostgreSQL URL handling, MySQL data/file migration rehearsal, Cloudinary authenticated evidence storage, protected Vercel Cron endpoint, real SMTP, restore testing, monitoring and rollback.
+- Do not mark production ready or cut over until all of these have evidence.

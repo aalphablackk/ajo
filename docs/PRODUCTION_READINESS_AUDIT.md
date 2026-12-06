@@ -297,3 +297,44 @@ A separate PostgreSQL 16 service job has been added to `.github/workflows/ci.yml
 The concurrency regression module now documents and names its tests as relational database locking tests. It runs when the active backend advertises `has_select_for_update`, which allows the same five transaction-race scenarios to execute under both MariaDB and PostgreSQL; SQLite-like backends skip them.
 
 **Status: implementation committed; PostgreSQL CI execution pending.** Do not claim PostgreSQL compatibility until the exact branch-head PostgreSQL job completes successfully. If Prisma Postgres is selected, still perform a staging test against that actual service using its connection settings and run migrations, all tests, transaction/concurrency scenarios and restore drills there.
+
+
+## Owner-reported local verification and product-readme checkpoint — 2026-12-06
+
+After pulling commit `26b7bda1eefa531b2b41d9cf8add5ed916a1c0f3` on `feature/functional-audit-ui-ux-polish`, the owner supplied these local results:
+
+- `python manage.py check`: clean.
+- `python manage.py makemigrations --check --dry-run`: no changes detected.
+- `python manage.py test groups.test_mariadb_concurrency`: **5/5 passed** in 9.964s.
+- `python manage.py test --timing`: **658/658 passed** in 174.243s; total run 186.842s including test database setup/teardown.
+- `git diff --check`: clean.
+- `git status --short --branch`: clean and synchronized with origin at `26b7bda`.
+
+GitHub Actions run [#90](https://github.com/aalphablackk/ajo/actions/runs/47666795286) passed both complete database jobs for the same commit:
+- PostgreSQL 16: **658 tests passed** in 17.203s.
+- MariaDB 11.4: **658 tests passed** in 19.670s.
+- The MariaDB job also passed dependency auditing, Django checks, production `check --deploy`, production rejection of non-delivering email backends, migration drift and collectstatic.
+- The PostgreSQL job passed Django checks, migration drift, full-suite execution and collectstatic.
+
+The test output validates the existing code against the tested MariaDB and PostgreSQL CI services. It does not prove the actual managed PostgreSQL provider, Vercel functions, Cloudinary storage, real SMTP, scheduled production execution or MySQL-to-PostgreSQL data conversion.
+
+## User-facing product walkthrough
+
+Added a root `README.md` written for prospective users and group members. It explains the product, owner/member journeys, group creation and invitations, cycle and payout-order setup, direct contribution transfers, contribution review, payout recording/confirmation/disputes, reports/notifications and optional existing-Ajo onboarding. It is not a cloning, installation or developer setup guide.
+
+The README explicitly states that AjoCircle does not hold or transfer group funds, distinguishes pending submissions from owner-verified contributions, and distinguishes completion of the scheduled rotation from proof of full financial settlement.
+
+
+## Deployment direction confirmed by owner — 2026-12-06
+
+The owner has selected Vercel + managed PostgreSQL + Cloudinary as the deployment direction. The previous Railway/R2 proposal is superseded. The implementation plan is in `docs/VERCEL_POSTGRES_CLOUDINARY_DEPLOYMENT_PLAN.md`.
+
+Do not treat this as deployment completion. Current launch gates:
+1. PostgreSQL URL parsing and connection behaviour on Vercel, including pooled app traffic vs direct migration/backup connection.
+2. Rehearsed MySQL data export/ETL into a Django-migrated PostgreSQL schema, with a consistent database backup and file inventory.
+3. Cloudinary integration that separates profile media from authenticated private financial evidence; preserve evidence authorization and signed access.
+4. Migration of existing media/private evidence and verified object-to-row mapping.
+5. Vercel Django build/WSGI/static settings and a protected Cron HTTP endpoint invoking the existing reminder workflow daily at 19:00 UTC.
+6. Preview/staging workflows, live SMTP, backups/restores, monitoring and rollback.
+
+**Production remains not approved** until these conditions are tested against the actual Vercel project, managed PostgreSQL database and Cloudinary environment.
