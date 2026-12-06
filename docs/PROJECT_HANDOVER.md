@@ -339,7 +339,7 @@ This section supersedes earlier pending notes where later verified evidence is r
 - Repository: `aalphablackk/ajo`.
 - Authorized branch: `feature/functional-audit-ui-ux-polish`.
 - Latest local code-verification checkpoint reported by the owner: `463ed50`.
-- Latest documentation checkpoint: `f06fb42`.
+- The documentation has since been reconciled through the current audit/handover updates; pull the current authorized branch head.
 - The owner has pulled `f06fb42`; local status is clean and synchronized with origin.
 - No work is authorized on `master` or `main`. Do not switch, merge or push there.
 
@@ -392,9 +392,9 @@ The latest code/config commit has not yet produced an observable push-triggered 
 
 ## Final audit branch checkpoint — 2026-12-06
 
-- Latest inspected authorized-branch commit: `bec9d5e95815cbfcb4babbab3dc0b3ab07c4fdec`.
+- Latest application/configuration checkpoint: `fef10ff5d7e099fc6a4e246236e8aa28e13a1d90`; subsequent branch commits are documentation-only audit and handover updates.
 - Recent code/config commits: `a67aa01` adds the production email-backend guard; `9f686c2` and `0682ebd` add its CI negative test; `fef10ff` documents the environment requirement.
 - Documentation updates after `f06fb42` reconcile the security audit, lifecycle audit, phase tracker, production readiness, test evidence and worklog.
-- GitHub Actions run #29 for the new configuration commit was cancelled by a later push. Run #34 for the latest branch checkpoint was pending when checked; no pass is claimed.
+- GitHub Actions run #29 for the new configuration commit was cancelled by a later push. No successful workflow run has been confirmed for the subsequent documentation-only branch head; no pass is claimed for the new email-backend guard.
 - No local test output has yet been supplied after the email-backend settings change. The prior 653/653 local and run #14 CI results apply to the earlier code checkpoint, before this guard.
 - Pull the latest authorized branch and verify the guard and full checks before treating this final code/config change as verified.
