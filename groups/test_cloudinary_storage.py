@@ -81,3 +81,10 @@ class CloudinaryEvidenceStorageTests(SimpleTestCase):
             type="authenticated",
             invalidate=True,
         )
+
+    def test_cloudinary_sdk_submodules_are_explicitly_importable(self):
+        from cloudinary import api, uploader, utils
+
+        self.assertIs(PrivateEvidenceStorage._cloudinary_api(), api)
+        self.assertIs(PrivateEvidenceStorage._cloudinary_uploader(), uploader)
+        self.assertIs(PrivateEvidenceStorage._cloudinary_utils(), utils)
