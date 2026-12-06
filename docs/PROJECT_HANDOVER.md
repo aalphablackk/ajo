@@ -300,3 +300,12 @@ Latest audit commits on the authorized branch:
 - `2db4c498744cb6b3fe873a58bf78b475319712a5` — add production-readiness audit.
 
 No local execution or successful CI run has yet been reported for these latest changes. Keep the branch on `feature/functional-audit-ui-ux-polish`; do not merge or deploy until the audit's P0/P1 gates have evidence.
+
+
+## Production readiness — latest verification
+
+The owner has rerun the new settings guard and workflow locally. Results: compile passed; `manage.py check` clean; migration check clean; MariaDB concurrency 5/5; full suite 653/653; collectstatic successful; `git diff --check` clean.
+
+GitHub Actions run #6 passed the initial MariaDB CI workflow. Run #7 adds dependency vulnerability audit and production-mode Django deployment checks and is pending. The release source of truth is `docs/PRODUCTION_READINESS_AUDIT.md`.
+
+Do not mark the phase complete or production approved until actual persistent storage, host/domain, live SMTP, scheduled reminders, backup/restore, staging user journey, monitoring and rollback have been verified. The latest repository changes remain on `feature/functional-audit-ui-ux-polish`; no merge to master/main or production deployment has been authorized.
