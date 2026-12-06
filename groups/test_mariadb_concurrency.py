@@ -11,13 +11,13 @@ from decimal import Decimal
 from threading import Barrier
 
 from django.core.exceptions import ValidationError
-from django.db import close_old_connections, connection, connections
+from django.db import close_old_connections, connections
+from django.db.models import Sum
 from django.test import TransactionTestCase, skipUnlessDBFeature
 from django.utils import timezone
 
 from .models import (
     AjoCycle,
-    AjoGroup,
     AjoRound,
     ContributionSubmission,
     CycleParticipant,
@@ -116,7 +116,7 @@ class MariaDBLifecycleConcurrencyTests(TransactionTestCase):
 
         today = timezone.localdate()
         for index, ajo_round in enumerate(self.rounds):
-            ajo_round.scheduled_date = today + timedelta(days=index)
+            ajo_round.scheduled_date = today + timedelta(days=max(index - 1, 0))
             ajo_round.save(update_fields=["scheduled_date", "updated_at"])
         self.first_round = self.rounds[0]
 
@@ -186,7 +186,7 @@ class MariaDBLifecycleConcurrencyTests(TransactionTestCase):
         )
         self.assertEqual(accepted.count(), 1)
         self.assertEqual(
-            accepted.aggregate(total=__import__("django.db.models").db.models.Sum("amount"))["total"],
+            accepted.aggregate(total=Sum("amount"))["total"],
             Decimal("6000.00"),
         )
 
