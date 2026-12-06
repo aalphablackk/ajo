@@ -194,6 +194,30 @@ class MembershipManagementTests(GroupTestBase):
 
         self.assertEqual(response.status_code, 404)
 
+    def test_membership_decisions_require_post(self):
+        for action in ("approve_member", "reject_member"):
+            with self.subTest(action=action):
+                response = self.client.get(
+                    reverse(
+                        f"groups:{action}",
+                        args=[self.group.id, self.member_membership.id],
+                    )
+                )
+                self.assertEqual(response.status_code, 405)
+
+                self.member_membership.refresh_from_db()
+                self.assertEqual(
+                    self.member_membership.status,
+                    GroupMembership.Status.PENDING,
+                )
+
+                self.assertFalse(
+                    CycleParticipant.objects.filter(
+                        cycle=self.cycle,
+                        membership=self.member_membership,
+                    ).exists()
+                )
+
     def test_owner_can_approve_member(self):
         response = self.client.post(
             reverse(
@@ -6522,6 +6546,22 @@ class PayoutEndpointTests(GroupTestBase):
         )
 
         self.assertEqual(response.status_code, 405)
+
+    def test_resolution_endpoint_requires_post(self):
+        self.client.force_login(self.member)
+        self.client.post(
+            self.payout_url("dispute_round_payout"),
+            {"reason": "The transfer has not reflected in my account."},
+        )
+        self.client.force_login(self.owner)
+
+        response = self.client.get(
+            self.payout_url("resolve_round_payout_dispute")
+        )
+
+        self.assertEqual(response.status_code, 405)
+        self.payout.refresh_from_db()
+        self.assertEqual(self.payout.status, Payout.Status.DISPUTED)
 
     def attach_test_evidence(self):
         self.payout.evidence.save(
