@@ -184,7 +184,7 @@ def login_view(request):
                 else:
                     messages.warning(
                         request,
-                        "Your email address is not verified. Check your inbox for the verification link or wait a minute before requesting another.",
+                        "Your email address is not verified. Check your inbox and Spam/Junk folder for the verification link, or wait a minute before requesting another.",
                     )
                 form.add_error(None, "Verify your email address before signing in.")
             else:
