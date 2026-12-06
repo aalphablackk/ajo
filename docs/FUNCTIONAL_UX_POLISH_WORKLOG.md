@@ -432,3 +432,15 @@ The user reports successful local execution after pulling `a30cee6`:
 - Working tree clean and synchronized on the authorized feature branch.
 
 The fifth test covers contribution verification racing with payout recording. It verifies that the payout transaction cannot create a payout against a pool that is not yet fully verified. All five current concurrency scenarios are now locally verified. Remaining reliability investigation: deadlock/lock-timeout recovery, retry/idempotency under transient failures and multi-process behaviour; browser/staging/production acceptance remains separate.
+
+## 2026-12-06 — consolidated audit and handover reconciliation
+
+- Re-inspected current-branch account/group/API routes, object-scope checks, API permissions and serializers, evidence storage/validation/download paths, lifecycle services, notification/reminder code, production settings and CI workflow.
+- Confirmed the inspected API uses authenticated, active, email-verified session users; group/cycle/financial records are scoped by owner, approved membership, active participation or designated recipient as appropriate.
+- Confirmed evidence downloads are authenticated and role-scoped; private evidence storage does not expose public URLs.
+- Reconciled historical pending notes against the owner-reported 653/653 local suite, 5/5 MariaDB concurrency run, Pillow 13.0.0 and CI run #14.
+- Recorded open findings: production email backend should fail fast for console/dummy/locmem; PostgreSQL must be tested before adoption; email retry/outbox, PDF hardening, reminder/list scale and browser accessibility remain follow-up gates.
+- Updated the functional/security audit, lifecycle audit, test harness notes, MariaDB concurrency notes, production audit, phase tracker and project handover. Existing historical entries were retained; new sections explicitly supersede stale pending statements.
+- No application code or financial behaviour was changed in this documentation checkpoint.
+- Deployment remains out of scope. Owner's intended later stack is Vercel, Cloudinary and Prisma Console/PostgreSQL; do not add Prisma ORM to Django by assumption.
+- Authorized branch only: `feature/functional-audit-ui-ux-polish`.
