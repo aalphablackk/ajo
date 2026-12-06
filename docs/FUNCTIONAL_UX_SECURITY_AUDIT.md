@@ -347,3 +347,16 @@ This section supersedes earlier pending-status notes in this document where late
 - Rendered UI, browser/device, accessibility, PostgreSQL, staging and production acceptance: **not verified**.
 
 The audit is therefore a completed source-review and automated-regression checkpoint with explicit remaining acceptance gates. It is not a claim that every template has been reviewed line by line, that the application has passed a penetration test, or that it is production-ready.
+
+## Production email-backend guard — implementation checkpoint (2026-12-06)
+
+The P1 configuration gap identified in the consolidated source audit has been addressed:
+
+- `config/settings.py` now rejects Django's console, dummy and locmem email backends whenever `ENVIRONMENT=production`.
+- A production deployment must select a real delivery backend; SMTP configuration checks remain in place when SMTP is selected.
+- `.env.example` now documents that local console output is development-only.
+- `.github/workflows/ci.yml` includes a negative configuration check that expects production settings to reject the console backend.
+
+Commits: `a67aa01` (settings guard), `9f686c2` and `0682ebd` (CI assertion), `fef10ff` (.env example).
+
+**Verification status:** implementation is committed; no push-triggered workflow run has yet been returned for the latest code/config commit. Treat the new CI negative test as pending until an actual workflow result and owner-side local checks are supplied. This closes the source/config implementation finding, not live SMTP delivery.
