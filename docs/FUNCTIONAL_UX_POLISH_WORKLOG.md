@@ -489,3 +489,18 @@ GitHub Actions [run #47](https://github.com/aalphablackk/ajo/actions/runs/476486
 - Static review covered all 68 templates and the principal production Python modules; no missing POST CSRF tokens, broken named template route references or listed dangerous dynamic execution/raw-SQL patterns were found in the inspected scope.
 - GitHub Actions run #77 passed 658/658 tests in 18.813s against MariaDB; dependency audit, Django checks, production deployment checks, email-backend guard, migration drift and collectstatic also passed.
 - Scope limitation: no live browser/device, screen-reader, SMTP/provider, scheduler, PostgreSQL, persistent media, backup/restore, monitoring or rollback test was available in this source-only audit pass. Overall release approval remains open.
+
+
+## 2026-12-06 — deployment architecture assessment
+
+- Owner confirmed end-to-end application workflows have been exercised and remain operational; no current functional issue reported. Existing manual workflows are not being repeated without a new defect.
+- Reviewed current `config/settings.py`, `requirements.txt`, `groups/storage.py`, evidence download views and account/group upload fields on the authorized feature branch.
+- Confirmed the current private evidence implementation is local FileSystemStorage rooted at `PRIVATE_MEDIA_ROOT`; evidence views authorize owner/submitter/recipient before opening files and returning FileResponse.
+- Confirmed Cloudinary is installed but not configured as default storage; profile pictures still use a normal Django ImageField and local default storage.
+- Confirmed Django PostgreSQL backend/psycopg are present, but the current settings read individual DB_* variables rather than Prisma's pooled/direct connection strings.
+- Evaluated Railway, Vercel, Prisma Postgres and Cloudflare R2 using current official provider documentation.
+- Recommended (pending owner approval): Railway Django web service + Cron in Singapore; Prisma Postgres in Singapore; private R2 object storage for contribution/payout evidence; Cloudinary only as a separate optional profile-image integration.
+- Calculated the existing 20:00 Africa/Lagos reminder target as 19:00 UTC for Railway Cron.
+- Documented the full proposal, alternatives, security constraints, current repository gaps and implementation sequence in `docs/DEPLOYMENT_ARCHITECTURE_DECISION.md`.
+- No provider accounts were provisioned, no deployment code was written, no secrets were collected and no production data/storage was migrated.
+- Production remains not approved until provider choice, PostgreSQL/storage migration, live email, scheduler, backup/restore, staging, monitoring and rollback are evidenced.
