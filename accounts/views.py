@@ -72,7 +72,7 @@ def register_view(request):
                 queue_email_verification(user, next_url=next_url)
                 messages.success(
                     request,
-                    "Your account has been created. Verify your email address before signing in. Check your inbox for the verification link."
+                    "Your account has been created. Verify your email address before signing in. Check your inbox and Spam/Junk folder for the verification link. If it lands in Spam/Junk, mark it as Not spam so future AjoCircle emails reach your inbox."
                 )
 
                 return redirect(f"{reverse('accounts:login')}?{urlencode({'next': next_url})}" if next_url else "accounts:login")
@@ -173,7 +173,7 @@ def login_view(request):
                     if send_email_verification(user, next_url=next_url):
                         messages.warning(
                             request,
-                            "Your email address is not verified yet. We have sent you a fresh verification link. Check your inbox and spam folder.",
+                            "Your email address is not verified yet. We have sent you a fresh verification link. Check your inbox and Spam/Junk folder. If it lands in Spam/Junk, mark it as Not spam so future AjoCircle emails reach your inbox.",
                         )
                     else:
                         cache.delete(key)
@@ -238,9 +238,9 @@ def resend_email_verification(request):
         key = f"ajo:verification-resend:{request.user.pk}"
         if cache.add(key, 1, timeout=60):
             queue_email_verification(request.user)
-            messages.success(request, "A new verification link has been sent to your email address.")
+            messages.success(request, "A new verification link has been sent to your email address. Check your inbox and Spam/Junk folder. If it lands in Spam/Junk, mark it as Not spam so future AjoCircle emails reach your inbox.")
         else:
-            messages.info(request, "Please wait a minute before requesting another verification email.")
+            messages.info(request, "Please wait a minute before requesting another verification email. Check your inbox and Spam/Junk folder for the latest link.")
     return redirect("accounts:profile_edit")
 
 
