@@ -100,6 +100,33 @@ jobs:
           TRUST_PROXY_SSL_HEADER: "True"
         run: python manage.py check --deploy
 
+      - name: Ensure production rejects non-delivering email backends
+        env:
+          ENVIRONMENT: production
+          DEBUG: "False"
+          SECRET_KEY: ci-only-production-check-secret
+          ALLOWED_HOSTS: ajocircle.example
+          SITE_URL: https://ajocircle.example
+          PRIVATE_MEDIA_ROOT: /tmp/ajocircle-private-media
+          EMAIL_BACKEND: django.core.mail.backends.console.EmailBackend
+          DEFAULT_FROM_EMAIL: AjoCircle <ci@example.invalid>
+          TRUST_PROXY_SSL_HEADER: "True"
+        run: |
+          set +e
+          output="$(python manage.py check --deploy 2>&1)"
+          status=$?
+          set -e
+          if [ "$status" -eq 0 ]; then
+            echo "Production unexpectedly accepted the console email backend."
+            exit 1
+          fi
+          if ! printf '%s' "$output" | grep -Fq "Production must use a real email delivery backend"; then
+            printf '%s\\n' "$output"
+            echo "Production failed for an unexpected reason."
+            exit 1
+          fi
+          echo "Production email-backend guard rejected the console backend as expected."
+
       - name: Check migration drift
         run: python manage.py makemigrations --check --dry-run
 
