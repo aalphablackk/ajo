@@ -320,3 +320,12 @@ The owner reports the pre-Pillow-update local checkout passed MariaDB concurrenc
 Next local step: pull the latest feature branch, install requirements, confirm the Pillow version, then rerun concurrency tests, the full suite and standard checks. The earlier local 653/653 result predates this dependency update.
 
 Production launch is still gated by real persistent private evidence storage, backups/restore, live SMTP, scheduled reminders, production cache table, staging owner/member/recipient walkthrough, monitoring and rollback. Audit source of truth: `docs/PRODUCTION_READINESS_AUDIT.md`.
+
+
+## Latest verified local and CI checkpoint — 2026-12-06
+
+The owner has now installed and confirmed Pillow 13.0.0 on the authorized feature branch. Local results supplied by the owner: MariaDB concurrency tests 5/5; full Django suite 653/653; Django system check clean; migration drift none; collectstatic successful; diff check clean; branch clean and synchronized at `463ed50`.
+
+GitHub Actions run #14 for commit `463ed50923a98a97651ee91013d0312616343620` passed dependency auditing, production deployment checks, migration drift, the full MariaDB test suite and static asset build.
+
+The dependency upgrade is verified both locally and in CI. Production deployment is still not approved. Remaining gates: persistent private evidence storage, tested encrypted database/evidence backup and restore, real SMTP delivery, daily reminder scheduling, production cache table, owner/member/recipient staging walkthrough, monitoring and rollback.
