@@ -81,3 +81,20 @@ API writes delegate to the shared group services for contribution, review, payou
 - Staging-test SMTP, scheduler, private evidence persistence, backups/restore, monitoring and rollback.
 
 This inventory narrows the remaining source-review work. It does not replace the outstanding automated, browser or staging acceptance gates.
+
+## Focused authorization follow-up — 2026-12-06
+
+A second source pass checked the state-changing HTML handlers that are intentionally not decorated globally with `require_POST`. The following form handlers perform writes only inside explicit `request.method == "POST"` branches: group creation/editing, next-cycle creation, rotation management, existing-Ajo participant setup, historical-import setup/recording, participant historical review/dispute resolution, and cycle activation. Their GET paths render forms or redirect without performing the corresponding write.
+
+The dedicated state-changing endpoints inspected in this pass have explicit POST protection, including membership approval/rejection/removal/re-addition, invitation and group status changes, contribution review, payout recording/confirmation/dispute/resolution, notification read actions, and round ending. The approval endpoint was specifically rechecked after an initial incomplete source excerpt; it already has `@require_POST`.
+
+Existing automated coverage in `groups/tests.py` and `api/tests.py` includes:
+- owner/member/outsider boundaries for group, cycle, contribution and payout data;
+- wrong-group contribution review and non-recipient payout actions;
+- evidence access for contribution submitter/group owner and payout recipient/group owner, with unrelated-user denial;
+- GET rejection for contribution review, payout confirmation/dispute, and notification read-all;
+- requester scoping for support ticket detail/replies, documented in the account route review.
+
+Additional regression tests were added in this follow-up to assert that membership approve/reject and payout-dispute resolution reject GET requests with HTTP 405 and leave the underlying records unchanged. These new tests still require execution locally or in CI before they can be marked passed.
+
+No new authorization defect was confirmed by this source pass. Remaining boundaries are still the manual browser checks, staff/admin support review, and staging checks listed above. This is targeted source review plus regression coverage, not a claim of exhaustive penetration testing.
