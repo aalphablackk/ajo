@@ -16,9 +16,19 @@ class CloudinaryPublicMediaStorage(Storage):
         return settings.CLOUDINARY_STORAGE_ACTIVE
 
     @staticmethod
-    def _cloudinary():
-        import cloudinary
-        return cloudinary
+    def _cloudinary_api():
+        from cloudinary import api
+        return api
+
+    @staticmethod
+    def _cloudinary_uploader():
+        from cloudinary import uploader
+        return uploader
+
+    @staticmethod
+    def _cloudinary_utils():
+        from cloudinary import utils
+        return utils
 
     def get_available_name(self, name, max_length=None):
         if not self._active():
@@ -38,7 +48,6 @@ class CloudinaryPublicMediaStorage(Storage):
             from django.core.files.storage import FileSystemStorage
             return FileSystemStorage().save(name, content)
 
-        cloudinary = self._cloudinary()
         path = PurePosixPath(name)
         suffix = path.suffix.lower()
         public_id = path.with_suffix("").as_posix() if suffix else path.as_posix()
@@ -46,7 +55,7 @@ class CloudinaryPublicMediaStorage(Storage):
         if hasattr(content, "seek"):
             content.seek(0)
 
-        result = cloudinary.uploader.upload(
+        result = self._cloudinary_uploader().upload(
             content,
             public_id=public_id,
             resource_type="image",
@@ -67,11 +76,10 @@ class CloudinaryPublicMediaStorage(Storage):
         if mode not in ("rb", "r"):
             raise ValueError("Cloudinary profile images are read-only.")
 
-        cloudinary = self._cloudinary()
         path = PurePosixPath(name)
         suffix = path.suffix.lower()
         public_id = path.with_suffix("").as_posix() if suffix else path.as_posix()
-        url = cloudinary.utils.cloudinary_url(
+        url = self._cloudinary_utils().cloudinary_url(
             public_id,
             format=suffix.lstrip(".") or None,
             resource_type="image",
@@ -91,11 +99,10 @@ class CloudinaryPublicMediaStorage(Storage):
             from django.core.files.storage import FileSystemStorage
             return FileSystemStorage().url(name)
 
-        cloudinary = self._cloudinary()
         path = PurePosixPath(name)
         suffix = path.suffix.lower()
         public_id = path.with_suffix("").as_posix() if suffix else path.as_posix()
-        return cloudinary.utils.cloudinary_url(
+        return self._cloudinary_utils().cloudinary_url(
             public_id,
             format=suffix.lstrip(".") or None,
             resource_type="image",
@@ -109,13 +116,16 @@ class CloudinaryPublicMediaStorage(Storage):
             from django.core.files.storage import FileSystemStorage
             return FileSystemStorage().exists(name)
 
-        cloudinary = self._cloudinary()
         path = PurePosixPath(name)
         suffix = path.suffix.lower()
         public_id = path.with_suffix("").as_posix() if suffix else path.as_posix()
+        from cloudinary.exceptions import NotFound
+
         try:
-            cloudinary.api.resource(public_id, resource_type="image", type="upload")
-        except cloudinary.exceptions.NotFound:
+            self._cloudinary_api().resource(
+                public_id, resource_type="image", type="upload"
+            )
+        except NotFound:
             return False
         return True
 
@@ -124,11 +134,10 @@ class CloudinaryPublicMediaStorage(Storage):
             from django.core.files.storage import FileSystemStorage
             return FileSystemStorage().delete(name)
 
-        cloudinary = self._cloudinary()
         path = PurePosixPath(name)
         suffix = path.suffix.lower()
         public_id = path.with_suffix("").as_posix() if suffix else path.as_posix()
-        cloudinary.uploader.destroy(
+        self._cloudinary_uploader().destroy(
             public_id,
             resource_type="image",
             type="upload",
@@ -140,11 +149,10 @@ class CloudinaryPublicMediaStorage(Storage):
             from django.core.files.storage import FileSystemStorage
             return FileSystemStorage().size(name)
 
-        cloudinary = self._cloudinary()
         path = PurePosixPath(name)
         suffix = path.suffix.lower()
         public_id = path.with_suffix("").as_posix() if suffix else path.as_posix()
-        result = cloudinary.api.resource(
+        result = self._cloudinary_api().resource(
             public_id,
             resource_type="image",
             type="upload",
