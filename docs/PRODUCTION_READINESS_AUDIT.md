@@ -145,3 +145,20 @@ GitHub Actions run #11 for that exact commit completed successfully. All job ste
 **Local post-upgrade verification is still outstanding.** The owner must pull the Pillow update, install the new requirement and rerun the focused concurrency suite, full suite and standard checks. Do not attribute the earlier 653/653 local result to Pillow 13 until that rerun is supplied.
 
 The release remains **not approved for production**. CI success does not verify a real hosting provider, persistent private media volume, live SMTP deliverability, production reminder scheduler, database cache table, backup/restore, browser role journeys, monitoring or rollback.
+
+
+## Local verification after Pillow 13 upgrade — 2026-12-06
+
+The owner pulled through `463ed50`, installed the updated requirements, and confirmed `Pillow 13.0.0`. User-reported local checks on the upgraded environment:
+
+- MariaDB concurrency module: **5/5 passed** in 2.533s.
+- Full Django suite: **653/653 passed** in 35.113s (38.579s including database setup/teardown).
+- Django system check: no issues.
+- Migration drift check: no changes detected.
+- `collectstatic --noinput`: completed; 0 copied, 174 unchanged, 451 post-processed.
+- `git diff --check`: clean.
+- Branch/status: clean and synchronized with `origin/feature/functional-audit-ui-ux-polish`; HEAD `463ed50`.
+
+GitHub Actions run #14 for commit `463ed50923a98a97651ee91013d0312616343620` also completed successfully. Its steps passed dependency installation, `pip-audit`, Django system checks, production settings and `check --deploy`, migration drift, the full MariaDB test suite and production static asset build.
+
+This closes the dependency-upgrade regression verification gate. It does not close infrastructure/staging launch gates. Production remains **not approved** pending persistent private evidence storage, backup/restore, live SMTP, scheduler, production cache table, staging owner/member/recipient walkthrough, monitoring and rollback evidence.
