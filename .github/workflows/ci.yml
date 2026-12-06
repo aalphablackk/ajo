@@ -125,20 +125,25 @@ jobs:
           DEFAULT_FROM_EMAIL: AjoCircle <ci@example.invalid>
           TRUST_PROXY_SSL_HEADER: "True"
         run: |
-          set +e
-          output="$(python -c 'from decouple import config; print("EMAIL_BACKEND=" + repr(config("EMAIL_BACKEND", default="")))' && python manage.py check --deploy 2>&1)"
-          status=$?
-          set -e
-          if [ "$status" -eq 0 ]; then
-            echo "Production unexpectedly accepted the console email backend."
-            exit 1
-          fi
-          if ! printf '%s' "$output" | grep -Fq "Production must use a real email delivery backend"; then
-            printf '%s\n' "$output"
-            echo "Production failed for an unexpected reason."
-            exit 1
-          fi
-          echo "Production email-backend guard rejected the console backend as expected."
+          python - <<'PY'
+          import os
+          from django.core.exceptions import ImproperlyConfigured
+
+          expected = "Production must use a real email delivery backend"
+          try:
+              import config.settings
+          except ImproperlyConfigured as exc:
+              if expected not in str(exc):
+                  raise
+              print("Production email-backend guard rejected the console backend as expected.")
+          else:
+              raise SystemExit(
+                  "Production unexpectedly accepted EMAIL_BACKEND="
+                  + repr(os.environ.get("EMAIL_BACKEND"))
+                  + " with ENVIRONMENT="
+                  + repr(os.environ.get("ENVIRONMENT"))
+              )
+          PY
 
       - name: Check migration drift
         run: python manage.py makemigrations --check --dry-run
