@@ -523,3 +523,32 @@ Create `deployment-backups/ajocircle-mariadb-full-20261207.sql` using the absolu
 ### Deployment decision
 
 - A Vercel Preview build can be prepared separately, but do not perform production cutover yet. First rerun the corrected verifier tests and resolve the one real `last_login` discrepancy. Then execute the full Django suite and PostgreSQL application smoke tests.
+
+## 25. PostgreSQL fixture precision, login metadata and dependency split — 7 December 2026
+
+### CI review
+
+- The latest push run before this correction was run #136 on commit `ed5c465`.
+- Both database jobs completed dependency installation, Django system checks and migration-drift checks; both failed at their full Django test-suite step. The CI run therefore does not provide a green merge gate.
+- The verifier test exposed a fixture precision defect: Django's JSON serializer preserves DateTimeField values to milliseconds, whereas MariaDB/PostgreSQL can retain additional microsecond precision. Calling `refresh_from_db()` does not remove that representational difference.
+- The verifier now compares DateTimeField values at the precision represented in the fixture. A real difference beyond that precision remains detectable and is covered by a regression test. The branch CI must rerun before merge.
+
+### Login timestamp distinction
+
+- The PostgreSQL fixture check found a difference in `accounts.User pk=1 last_login`; all model counts matched and no other field or many-to-many mismatch was reported in the operator's prior run.
+- `last_login` is Django authentication metadata recording the last successful sign-in. It is not the password hash, login credential, user activation flag or authorization state. A successful login against the PostgreSQL rehearsal database can update this timestamp after the MariaDB fixture was exported.
+- The verifier now supports a repeated, explicitly named `--ignore-field APP_LABEL.MODEL.FIELD` option for a confirmed, non-primary concrete field that legitimately changes after export. It validates the model and field, reports each ignored field, and still checks primary keys, all other concrete fields and many-to-many relations. It does not ignore `last_login` by default.
+- The runbook instructs the operator to compare source and target values first and to use `--ignore-field accounts.User.last_login` only when the target value is confirmed to have changed due to a post-export rehearsal login. No timestamp or account record is overwritten.
+
+### Dependency separation for Vercel
+
+- Removed `mysqlclient` from root `requirements.txt`, which is the runtime dependency file Vercel installs for the PostgreSQL deployment.
+- Added `requirements-mariadb.txt`, which includes the root requirements and adds `mysqlclient` for local development against MariaDB.
+- Updated CI so the MariaDB job installs and audits `requirements-mariadb.txt`, while the PostgreSQL job installs the PostgreSQL-only `requirements.txt` and no longer installs MariaDB system headers.
+- Updated the deployment runbook with the correct local install command and the production/runtime dependency boundary. Django's MySQL backend remains available for local use when the optional MariaDB requirements are installed.
+
+### Release decision
+
+- No merge was performed. PR #7 had already been merged on 6 December 2026; the subsequent 44 commits on this feature branch contain the Vercel, Cloudinary, PostgreSQL rehearsal and deployment work and are not yet merged.
+- The previous `ed5c465` CI run is red. The new commit's MariaDB and PostgreSQL suites must both pass before a new PR is merged.
+- The imported PostgreSQL rehearsal still needs the full user/workflow/financial-total/browser validation described above. Production cutover remains blocked until those checks and a backup restore rehearsal are complete. A Vercel Preview can be used for controlled staging validation with a non-production database and restricted email delivery.
