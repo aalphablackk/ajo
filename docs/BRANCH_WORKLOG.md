@@ -433,3 +433,17 @@ The feature branch is clean locally, has no migration drift, and passes the repo
 - Locate a current MariaDB 12.3-compatible client/server utility or confirm the installed MySQL 8.4 client can connect to the MariaDB server.
 - Restore the SQL file into a new, separate scratch database (never overwrite `ajo_db`) and compare restored table count and representative row counts.
 - Keep the source database unchanged. Do not start PostgreSQL import or cutover until the restore rehearsal succeeds.
+
+## 20. Matching MariaDB 12.3 client located — 7 December 2026
+
+### Client/server identification
+
+- MariaDB server reports `@@basedir = C:\\Program Files\\MariaDB 12.3\\`, `@@datadir = C:\\Program Files\\MariaDB 12.3\\data\\`, product comment `MariaDB Server`, and server collation `utf8mb4_uca1400_ai_ci`.
+- Matching backup executable: `C:\\Program Files\\MariaDB 12.3\\bin\\mariadb-dump.exe`.
+- Matching command-line client: `C:\\Program Files\\MariaDB 12.3\\bin\\mariadb.exe`.
+- Separate MySQL 8.4.9 client/server tools and XAMPP MariaDB 10.4.32 tools are also installed; they must not be confused with the active MariaDB 12.3.2 server.
+- Runbook updated to use the matching MariaDB 12.3 backup executable and a new backup filename, preserving the earlier provisional SQL export.
+
+### Next operator action
+
+Create `deployment-backups/ajocircle-mariadb-full-20261207.sql` using the absolute path and password prompt in the deployment runbook. Check exit code and file structure. Then create a separate scratch database and restore that dump with the matching `mariadb.exe` client. Never overwrite or restore into the live `ajo_db` source.
