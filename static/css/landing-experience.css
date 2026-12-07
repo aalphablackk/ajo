@@ -1,0 +1,193 @@
+/*
+ * AjoCircle landing-page experience refinements.
+ * Loaded only by templates/core/home.html so the authenticated application
+ * and other public pages retain their existing motion and layout behaviour.
+ */
+
+.tour-guide-section { background: #f7f7f1; }
+
+.tour-guide-section .tour-section-heading {
+    max-width: 790px;
+    margin: 0 0 30px;
+    text-align: left;
+}
+
+.tour-guide-section .tour-section-heading h2 {
+    max-width: 760px;
+    font-size: clamp(2rem, 4.1vw, 3.05rem);
+    line-height: 1.06;
+}
+
+.tour-guide-section .tour-section-heading > p { max-width: 650px; }
+
+.tour-journey-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 0 28px;
+    margin-top: 34px;
+    border-top: 1px solid #dbe4dc;
+}
+
+.tour-guide-section .tour-journey-grid .journey-step {
+    display: grid;
+    grid-template-columns: 44px minmax(0, 1fr);
+    grid-template-rows: auto auto 1fr;
+    align-content: start;
+    align-items: start;
+    column-gap: 14px;
+    row-gap: 0;
+    min-height: 0;
+    padding: 24px 8px 27px 0;
+    border: 0;
+    border-bottom: 1px solid #dbe4dc;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+    transform: none;
+}
+
+.tour-guide-section .tour-journey-grid .journey-step:hover {
+    border-color: #a8cbb4;
+    background: transparent;
+    box-shadow: none;
+    transform: none;
+}
+
+.tour-guide-section .tour-journey-grid .journey-step-number {
+    grid-column: 1;
+    grid-row: 1 / span 3;
+    display: inline-flex;
+    width: 40px;
+    height: 40px;
+    align-items: center;
+    justify-content: center;
+    margin: 0;
+    border: 1px solid #d6e8da;
+    border-radius: 50%;
+    color: #075f3b;
+    background: #eaf3e9;
+    font-size: .77rem;
+    font-weight: 850;
+}
+
+.tour-guide-section .tour-journey-grid .tour-step-owner {
+    grid-column: 2;
+    grid-row: 1;
+    margin: 2px 0 8px;
+    color: #8a7043;
+    font-size: .61rem;
+    letter-spacing: .095em;
+}
+
+.tour-guide-section .tour-journey-grid .journey-step h3 {
+    grid-column: 2;
+    grid-row: 2;
+    margin: 0 0 8px;
+    font-size: 1rem;
+    line-height: 1.35;
+}
+
+.tour-guide-section .tour-journey-grid .journey-step p {
+    grid-column: 2;
+    grid-row: 3;
+    font-size: .84rem;
+    line-height: 1.68;
+}
+
+.tour-guide-section .tour-start-panel {
+    border-radius: 13px;
+    box-shadow: 0 8px 24px rgba(20, 48, 32, .045);
+}
+
+.tour-guide-section .tour-start-option {
+    border-radius: 10px;
+    background: #f8faf6;
+}
+
+.tour-roles-section { background: #fff; }
+
+.tour-role-card {
+    border: 0;
+    border-top: 2px solid #0a8050;
+    border-radius: 0;
+    background: #f8f8f2;
+    box-shadow: none;
+}
+
+.tour-disclosure-card {
+    border: 0;
+    border-left: 3px solid #c39b42;
+    border-radius: 0 12px 12px 0;
+    background: #f7f7f1;
+    box-shadow: none;
+}
+
+/* Scroll reveals are opt-in, homepage-only, and enabled only after the
+   JavaScript confirms IntersectionObserver and motion preferences. */
+.has-ajo-scroll-motion .public-body [data-scroll-reveal] {
+    opacity: 0;
+    transform: translate3d(0, 18px, 0);
+    transition:
+        opacity 560ms cubic-bezier(.2, .7, .2, 1),
+        transform 560ms cubic-bezier(.2, .7, .2, 1);
+    transition-delay: var(--ajo-reveal-delay, 0ms);
+}
+
+.has-ajo-scroll-motion .public-body [data-scroll-reveal="left"] {
+    transform: translate3d(-20px, 0, 0);
+}
+
+.has-ajo-scroll-motion .public-body [data-scroll-reveal="right"] {
+    transform: translate3d(20px, 0, 0);
+}
+
+.has-ajo-scroll-motion .public-body [data-scroll-reveal].is-revealed {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+}
+
+@media (max-width: 991.98px) {
+    .tour-journey-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 0 22px;
+    }
+}
+
+@media (max-width: 767.98px) {
+    .tour-guide-section .tour-section-heading { margin-bottom: 24px; }
+
+    .tour-journey-grid {
+        grid-template-columns: 1fr;
+        gap: 0;
+    }
+
+    .tour-guide-section .tour-journey-grid .journey-step {
+        padding: 20px 0 22px;
+    }
+
+    .tour-role-card { padding: 23px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .has-ajo-scroll-motion .public-body [data-scroll-reveal],
+    .has-ajo-scroll-motion .public-body [data-scroll-reveal].is-revealed {
+        opacity: 1 !important;
+        transform: none !important;
+        transition: none !important;
+    }
+}
+
+@media (max-width: 575.98px) {
+    .tour-guide-section .tour-section-heading h2 {
+        font-size: clamp(1.85rem, 8vw, 2.45rem);
+    }
+
+    .tour-guide-section .tour-journey-grid .journey-step {
+        grid-template-columns: 42px minmax(0, 1fr);
+        column-gap: 12px;
+    }
+
+    .tour-guide-section .tour-journey-grid .journey-step-number {
+        width: 36px;
+        height: 36px;
+    }
+}
