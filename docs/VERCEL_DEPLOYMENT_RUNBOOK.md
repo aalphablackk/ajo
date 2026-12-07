@@ -108,15 +108,25 @@ if not exist deployment-backups mkdir deployment-backups
 
 The command prompts for the password; do not put the password in the command or shell history. Replace the connection values with the actual `DB_USER`, `DB_PORT` and `DB_NAME` where they differ. For other environments, select a `mariadb-dump` client compatible with the actual server version. Do not select an executable based only on the `mysqldump` filename.
 
-Then create the Django application-data fixture:
-```powershell
-New-Item -ItemType Directory -Force .\deployment-backups
-python manage.py dumpdata --natural-foreign --indent 2 --exclude contenttypes --exclude auth.permission --exclude admin.logentry --exclude sessions --output .\deployment-backups\ajocircle-data.json
+Then create the portable Django application-data fixture while Django is still connected to the source MariaDB database. On Windows, use UTF-8 mode so values such as the Naira symbol serialize correctly:
+
+```cmd
+python -X utf8 manage.py dumpdata --natural-foreign --indent 2 --exclude contenttypes --exclude auth.permission --exclude admin.logentry --exclude sessions --output deployment-backups\\ajocircle-data.json
 ```
 
-Store the native database backup and JSON fixture outside Git. Do not put backups under a public media folder. Confirm the fixture is non-empty and retain the source code revision used for the export. Before starting PostgreSQL import, restore the native dump into a separate scratch MariaDB database and verify its schema and representative row counts. Never restore over the live `ajo_db` source. A successful dump command and basic SQL file inspection are not substitutes for a restore test.
+Validate that it parses as JSON and contains serialized objects:
 
-The fixture is an application-data export, not a replacement for the native MariaDB backup. Framework-owned content types, permissions, admin log entries and sessions are recreated or discarded on the destination.
+```cmd
+python -X utf8 -c "import json,pathlib; p=pathlib.Path('deployment-backups/ajocircle-data.json'); data=json.loads(p.read_text(encoding='utf-8')); print('Fixture records:',len(data)); print('Fixture bytes:',p.stat().st_size); assert data and isinstance(data,list), 'Fixture is empty or invalid'; print('Portable Django fixture validation passed.')"
+```
+
+The JSON fixture is the file we will load into PostgreSQL. It preserves Django model data and primary keys; Django migrations will create the PostgreSQL schema first. Keep the MariaDB-native SQL dump separately for recovery.
+
+Store the native database backup and JSON fixture outside Git. Do not put backups under a public media folder. Confirm the fixture is non-empty and retain the source code revision used for the export.
+
+**Important format distinction:** `ajocircle-mariadb-full-20261207.sql` is the native MariaDB disaster-recovery backup. Do not pass this MariaDB SQL dump directly to PostgreSQL's `psql`; the DDL, data types, engine clauses and SQL dialect are not a portable PostgreSQL import format. Use the Django JSON fixture as the data-transfer file for the PostgreSQL rehearsal. A separate scratch MariaDB restore test is a valuable backup/restore confidence check, but it does not need to block an isolated PostgreSQL migration rehearsal while the source `ajo_db` remains unchanged. It must be completed before relying on the native dump as a proven recovery artifact and before final production cutover.
+
+The fixture is an application-data export, not a replacement for the native MariaDB backup. Framework-owned content types, permissions, admin log entries and sessions are excluded from the transfer fixture and recreated or discarded on the destination.
 
 ## 6. Create and prepare managed PostgreSQL
 
