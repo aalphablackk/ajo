@@ -481,3 +481,29 @@ Create `deployment-backups/ajocircle-mariadb-full-20261207.sql` using the absolu
 - Keep profile/evidence filenames in the fixture unchanged; Cloudinary objects have already been retrieved and size-verified from the source environment.
 - Compare users, memberships, groups, cycles, rounds, contributions, payouts, evidence references, audit/review history, notifications and financial totals before considering cutover.
 - Do not switch production traffic or allow both databases to accept independent writes until PostgreSQL has passed the complete validation and a cutover plan is approved.
+## 23. PostgreSQL schema creation and initial fixture import — 7 December 2026
+
+### Operator-reported target database result
+
+- Confirmed the active Django database engine was `django.db.backends.postgresql` before migration.
+- `python manage.py check`: passed with no issues.
+- `python manage.py migrate --noinput`: all migrations for `accounts`, `admin`, `auth`, `contenttypes`, `groups` and `sessions` applied successfully.
+- `python manage.py createcachetable django_cache`: completed without error.
+- `python manage.py loaddata deployment-backups\\ajocircle-data.json`: Django reported **565 objects installed** from one fixture.
+- Post-import `python manage.py check`: passed.
+- `python manage.py makemigrations --check --dry-run`: reported `No changes detected`.
+- These results establish that the schema was created and 565 serialized objects were accepted by PostgreSQL. They do not alone prove that the target data matches the source fixture field-for-field or that the application workflows work against PostgreSQL.
+
+### Read-only fixture reconciliation added
+
+- Added `accounts/management/commands/verify_migration_fixture.py`.
+- It deserializes the same UTF-8 JSON fixture, checks primary-key sets for every model represented, compares each concrete field value and each serialized many-to-many relation, and reports missing/unexpected records and mismatches.
+- The command performs no inserts, updates or deletes. It is intended to run with Django connected to the PostgreSQL target immediately after fixture loading.
+- Added `accounts/test_migration_fixture_verification.py` covering exact match, field mismatch, missing row, unexpected row, many-to-many mismatch and empty fixture cases.
+- Updated `docs/VERCEL_DEPLOYMENT_RUNBOOK.md` to make fixture reconciliation a required post-import gate.
+
+### Current migration position
+
+- PostgreSQL schema and first data fixture load have completed on the operator's workstation.
+- Field-by-field fixture reconciliation, complete Django tests against the imported PostgreSQL data, key financial-total checks and browser workflows remain pending.
+- Source MariaDB `ajo_db` remains unchanged and is still the source of truth. Do not cut over production traffic or permit independent writes to both databases.
