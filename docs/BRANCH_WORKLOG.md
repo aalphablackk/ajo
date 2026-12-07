@@ -507,3 +507,19 @@ Create `deployment-backups/ajocircle-mariadb-full-20261207.sql` using the absolu
 - PostgreSQL schema and first data fixture load have completed on the operator's workstation.
 - Field-by-field fixture reconciliation, complete Django tests against the imported PostgreSQL data, key financial-total checks and browser workflows remain pending.
 - Source MariaDB `ajo_db` remains unchanged and is still the source of truth. Do not cut over production traffic or permit independent writes to both databases.
+## 24. PostgreSQL reconciliation review and verifier-test correction — 7 December 2026
+
+### Operator-reported results
+
+- `python manage.py test accounts.test_migration_fixture_verification`: six tests were discovered; the nominal matching-fixture test errored because `date_joined` and `updated_at` values on the newly created in-memory test user did not match values read back from the test database. Other tests intentionally reported expected mismatches for their negative cases.
+- `python manage.py verify_migration_fixture deployment-backups\\ajocircle-data.json`: 565 objects across 22 models were compared. Every model's fixture/target object counts matched; one field-level difference was reported: `accounts.User pk=1`, field `last_login`. All other checked fields and serialized many-to-many relationships matched.
+- The reported `last_login` difference must be investigated by comparing its exact fixture value with the PostgreSQL value, and then, if needed, with the current MariaDB source value. Do not silently exclude the field or overwrite it without determining which snapshot should be authoritative.
+
+### Test correction
+
+- Updated `accounts/test_migration_fixture_verification.py` to call `refresh_from_db()` after creating its test user, so the passing case serializes database-round-tripped field values rather than transient in-memory timestamp values.
+- This correction is committed; focused tests and CI need to be rerun. It does not change verifier comparison rules or relax checks on business/financial fields.
+
+### Deployment decision
+
+- A Vercel Preview build can be prepared separately, but do not perform production cutover yet. First rerun the corrected verifier tests and resolve the one real `last_login` discrepancy. Then execute the full Django suite and PostgreSQL application smoke tests.
