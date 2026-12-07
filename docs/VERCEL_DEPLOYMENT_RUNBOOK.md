@@ -1,6 +1,6 @@
 # AjoCircle — Owner Deployment Runbook
 
-Updated: 2026-12-06  
+Updated: 2026-12-07  
 Working branch: feature/functional-audit-ui-ux-polish  
 Target: Vercel + managed PostgreSQL + Cloudinary + production SMTP
 
@@ -14,6 +14,7 @@ This runbook separates application preparation from the account, data and deploy
 - DATABASE_URL is parsed as PostgreSQL. Production enforces TLS and transaction-pool compatibility (server-side cursors and Psycopg automatic prepared statements are disabled). The provider's pooled URL is for Vercel application traffic; the direct URL is for local migration and backup work.
 - Profile pictures use public Cloudinary image delivery. Contribution and payout evidence use Cloudinary authenticated delivery and are streamed by Django only after the existing owner/submitter/recipient permission checks.
 - Local development and the standard automated test process continue to use filesystem storage unless Cloudinary is explicitly enabled outside the test process.
+- `requirements.txt` is the PostgreSQL/Vercel runtime dependency set. `requirements-mariadb.txt` adds `mysqlclient` for local MariaDB development and the MariaDB CI job; Vercel installs only `requirements.txt`.
 
 ## 2. Pull and install
 
@@ -25,9 +26,11 @@ git status --short --branch
 git pull --ff-only origin feature/functional-audit-ui-ux-polish
 git log -1 --oneline
 venv\Scripts\activate
-python -m pip install -r requirements.txt
+python -m pip install -r requirements-mariadb.txt
 python -m pip check
 ```
+
+Use `requirements-mariadb.txt` on the workstation while `.env` points to the existing MariaDB database. Vercel uses the root `requirements.txt`, which contains the PostgreSQL driver but not `mysqlclient`.
 
 Remain on feature/functional-audit-ui-ux-polish. Do not switch to master or main during this work.
 
@@ -163,7 +166,15 @@ Then reconcile every imported fixture object against PostgreSQL:
 python manage.py verify_migration_fixture deployment-backups\\ajocircle-data.json
 ```
 
-This read-only check compares each fixture model's primary-key set, every concrete field value, and every serialized many-to-many relationship with the connected database. It detects missing records, unexpected records and field/relationship mismatches. The command must finish with `FIXTURE AND CONNECTED DATABASE MATCH FOR ALL CHECKED OBJECTS.` before proceeding. It never writes to the database.
+This read-only check compares each fixture model's primary-key set, every concrete field value, and every serialized many-to-many relationship with the connected database. It detects missing records, unexpected records and field/relationship mismatches. DateTimeField comparisons normalize to the millisecond precision preserved by Django's JSON fixtures; a difference of one second or more remains a mismatch. It never writes to the database.
+
+A successful login on the PostgreSQL rehearsal database updates Django's `accounts.User.last_login` timestamp. This is sign-in metadata, not the user's password, credential hash or permission state, and it does not cause an authentication failure. If the target database was used for sign-in testing after the fixture was exported, compare the source and target values first. Only when the newer target value is confirmed to be from a post-export rehearsal login, run the verifier with this explicit, narrowly scoped exception:
+
+```cmd
+python manage.py verify_migration_fixture deployment-backups\\ajocircle-data.json --ignore-field accounts.User.last_login
+```
+
+The command prints every explicitly ignored field. Do not use this option to hide unexplained differences or ignore business/financial fields. Without the option, the verifier continues to compare `last_login` normally.
 
 Then run:
 
