@@ -20,6 +20,9 @@ class MigrationFixtureVerificationTests(TestCase):
             full_name="Fixture Audit User",
             password="test-only-password",
         )
+        # Compare values read back from the database, not in-memory defaults.
+        # This avoids backend timestamp precision/round-trip differences.
+        self.user.refresh_from_db()
 
     def write_fixture(self, objects):
         directory = TemporaryDirectory()
