@@ -50,7 +50,7 @@ If Prisma Postgres is the selected managed service, it supplies:
 
 Both Prisma Postgres TCP connection strings require TLS (`sslmode=require`). Implement explicit URL parsing in Django settings (or use a maintained database-URL parser) and validate that the username, password, host, database and SSL requirements are applied correctly. Do not place a connection string in source control or chat.
 
-The application setting should use the pooled URL. Controlled migration and backup commands should use the direct URL. Do not run long-running backup/migration commands through the pooled endpoint.
+The application setting should use the pooled URL. Controlled migration and backup commands should use the direct URL. Do not run long-running backup/migration commands through the pooled endpoint. For transaction-mode PgBouncer pools, set Django's `DISABLE_SERVER_SIDE_CURSORS=True` and Psycopg's `prepare_threshold=None` unless the provider explicitly documents compatible session/prepared-statement support. AjoCircle now enables these settings with `DB_TRANSACTION_POOLING=True` (defaults to true in production); local direct-connection work defaults to false.
 
 Official references:
 - [Prisma Postgres connection strings](https://www.prisma.io/docs/postgres/database/connecting-to-your-database)
@@ -134,7 +134,7 @@ Vercel Cron calls an HTTP GET path; it does not directly execute this Django man
 - Preserves the reminder command's duplicate protection and repeat-safe behaviour.
 - Cannot be triggered by unauthenticated visitors.
 
-The target schedule is 20:00 Africa/Lagos, which is 19:00 UTC:
+The target schedule is 20:00 Africa/Lagos, which is 19:00 UTC. Vercel Cron entries execute only on Production deployments; manually test the authenticated route from Preview and verify the scheduled execution only after Production is deployed. On the Hobby plan, scheduled jobs have hour-level precision, so execution may occur any time within the configured hour:
 
 ```json
 {
@@ -208,3 +208,33 @@ Still open:
 - No live SMTP, backup/restore or staging cutover has been verified.
 
 **Release decision: not approved for production yet.** The remaining work is now a bounded deployment implementation and migration project, not another broad feature-development cycle. Keep the current tested product behaviour and financial rules unchanged during this work.
+
+
+## Reference implementation review — CineFlow (2026-12-06)
+
+The owner asked for a review of [aalphablackk/Cineflow](https://github.com/aalphablackk/Cineflow) to learn from the Vercel deployment. The detailed source comparison is recorded in `docs/CINEFLOW_VERCEL_DEPLOYMENT_REVIEW.md`.
+
+The important pattern is that CineFlow's repository has no committed `vercel.json` or `api/index.py`. Vercel's current Django detection locates root `manage.py`, reads `WSGI_APPLICATION`/ `ASGI_APPLICATION`, and runs `collectstatic` when `STATIC_ROOT` is configured. AjoCircle already has root `manage.py`, `config.wsgi.application`, `STATIC_ROOT` and a root `requirements.txt`. Start with Vercel's built-in Django detection and do not add custom web routing unless a preview deployment demonstrates a need. A `vercel.json` is still needed to register the Ajo contribution reminder Cron schedule.
+
+CineFlow's database settings use `dj_database_url.parse(DATABASE_URL, conn_max_age=600, ssl_require=True)`; its requirements include `dj-database-url` and psycopg. AjoCircle should adopt URL parsing and SSL but **must not blindly copy `conn_max_age=600`**. Use the selected provider's pooled URL for Vercel traffic and direct URL for migrations/backups, then validate connection counts and concurrency under Vercel/Fluid Compute.
+
+CineFlow configures Cloudinary through `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET` and a custom storage class used for profile images and movie posters. The storage uploads `resource_type="image"` with no explicit delivery `type`, so assets use Cloudinary's default public `upload` delivery. That is not safe for AjoCircle payment evidence.
+
+AjoCircle must have separate storage policies:
+- Public profile pictures: Cloudinary `upload` delivery can be acceptable.
+- Contribution and payout evidence: authenticated Cloudinary delivery, never the public `upload` default. Preserve owner/submitter/recipient authorization in Django and implement protected retrieval for PDF/JPG/PNG evidence. The CineFlow storage class is not a drop-in replacement because it is image-oriented, returns public URLs and does not implement remote read/open behaviour.
+
+CineFlow uses `STATIC_ROOT` with Django's normal `StaticFilesStorage` and no WhiteNoise in its inspected settings. AjoCircle currently uses WhiteNoise compressed manifest storage. Retain that until a Vercel Preview confirms whether it needs alteration; test all collected CSS/JS/fonts/images.
+
+The reference repo's deployment commits are:
+- [`b5c14ed`](https://github.com/aalphablackk/Cineflow/commit/b5c14eda0c9a3d7d9717028052f0d179951e5c30) — production settings.
+- [`c09fdeb`](https://github.com/aalphablackk/Cineflow/commit/c09fdeb552f1b1b1e47aace863cc4de3a893ac04) — static files.
+- [`b594522`](https://github.com/aalphablackk/Cineflow/commit/b59452287cb91c13808ab01e1f7b1619746e63a3) — Cloudinary storage.
+- [`0c7b8c0`](https://github.com/aalphablackk/Cineflow/commit/0c7b8c07ede1be1429882f71317c04841e1c818a) — profile image support.
+
+The reference repository contains no Vercel Cron configuration. Implement AjoCircle reminders separately through a protected HTTP endpoint plus `vercel.json`. The repository also cannot show the private Vercel dashboard variables or exact database provider, so do not assume those values.
+undefined
+
+## Backup artifact safety — 2026-12-06
+
+Added repository ignore rules for `deployment-backups/`, SQL dumps and database backup extensions, plus a root `.vercelignore` that excludes local media, private evidence directories, static build output and backup artifacts. Database dumps and fixture exports must remain local/off-repository and must not be bundled with Vercel functions.

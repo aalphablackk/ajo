@@ -338,3 +338,41 @@ Do not treat this as deployment completion. Current launch gates:
 6. Preview/staging workflows, live SMTP, backups/restores, monitoring and rollback.
 
 **Production remains not approved** until these conditions are tested against the actual Vercel project, managed PostgreSQL database and Cloudinary environment.
+
+
+## CineFlow Vercel reference review — 2026-12-06
+
+Reviewed [aalphablackk/Cineflow](https://github.com/aalphablackk/Cineflow) main branch as a reference for the owner's Vercel deployment direction. The source has root `manage.py`, `requirements.txt`, `WSGI_APPLICATION`, `STATIC_ROOT), a `dj-database-url` PostgreSQL URL parser with SSL required, and a custom Cloudinary storage backend. No `vercel.json`, `api/index.py`, `.vercelignore` or GitHub Actions workflow is present in the inspected repository tree.
+
+The findings are documented in `docs/CINEFLOW_VERCEL_DEPLOYMENT_REVIEW.md`. Key guardrails for AjoCircle:
+- The current Vercel Django runtime can detect `manage.py` and WSGI/ASGI settings automatically; AjoCircle already has the required structure. Test Preview before adding custom entrypoint/routing files.
+- Add `DATABASE_URL` parsing with SSL and a pooled runtime URL, while keeping a direct URL for migrations/backups. Do not copy CineFlow's `conn_max_age=600` without testing connection pool behaviour.
+- CineFlow's Cloudinary storage uses public `upload` image delivery. It is appropriate for movie posters/profile photos, not confidential Ajo receipts.
+- AjoCircle needs authenticated Cloudinary evidence storage with protected retrieval and existing Django role checks.
+- CineFlow has no Vercel Cron implementation; AjoCircle still needs a protected endpoint and explicit cron schedule.
+- Keep current WhiteNoise manifest static configuration until a real Vercel Preview confirms whether it should change.
+
+No application code or deployment credentials were modified. This source review does not reveal CineFlow's private Vercel dashboard settings or prove its live deployment health.
+
+## 2026-12-06 — Deployment implementation checkpoint
+
+Implemented on the feature branch:
+- PostgreSQL `DATABASE_URL` parsing and TLS in production. Direct database URL is for operator-run local migration/backup work; pooled URL is for Vercel requests.
+- Cloudinary public profile image storage and authenticated private contribution/payout evidence storage. Evidence bytes are streamed only through existing authorized Django endpoints.
+- Dry-run-first command for moving existing local profile images and receipts to Cloudinary while preserving database file names.
+- Bearer-protected Vercel Cron route for the existing idempotent reminder service plus daily 19:00 UTC schedule.
+- Python 3.12 runtime pin and full owner runbook.
+
+Outstanding release gates:
+1. CI passes on the exact deployment implementation commit.
+2. Owner provisions Cloudinary keys and successfully migrates/validates source media.
+3. Owner rehearses MySQL backup + Django fixture export -> PostgreSQL migrations + fixture import using the direct URL and validates financial totals/relationships.
+4. A Vercel Preview passes static, auth/CSRF, SMTP, profile-image, private evidence, Cron and product workflow tests.
+5. PostgreSQL and Cloudinary backups restore successfully and rollback is documented.
+
+Production is not approved until these steps are evidenced.
+
+
+### PostgreSQL pooler compatibility — 2026-12-06
+
+Production pooled connections default to transaction-pool-safe settings (no server-side cursors, no Psycopg auto-prepared statements, no persistent Django connection age). Direct migration/backup connections are used locally with pooling compatibility disabled. CI now tests the URL-based PostgreSQL config path; live provider validation remains a launch gate.

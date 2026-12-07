@@ -13,6 +13,7 @@ import sys
 from email.utils import parseaddr
 from pathlib import Path
 from decouple import config, Csv
+import dj_database_url
 from django.core.exceptions import ImproperlyConfigured
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
@@ -34,7 +35,46 @@ ALLOWED_HOSTS = config(
     cast=Csv()
 )
 
-ENVIRONMENT = config("ENVIRONMENT", default="development")
+ENVIRONMENT = config("ENVIRONMENT", default="development").strip().lower()
+
+CLOUDINARY_ENABLED = config("CLOUDINARY_ENABLED", default=(ENVIRONMENT == "production"), cast=bool)
+CLOUDINARY_CLOUD_NAME = config("CLOUDINARY_CLOUD_NAME", default="").strip()
+CLOUDINARY_API_KEY = config("CLOUDINARY_API_KEY", default="").strip()
+CLOUDINARY_API_SECRET = config("CLOUDINARY_API_SECRET", default="").strip()
+
+if CLOUDINARY_ENABLED:
+    missing_cloudinary_values = [
+        name for name, value in (
+            ("CLOUDINARY_CLOUD_NAME", CLOUDINARY_CLOUD_NAME),
+            ("CLOUDINARY_API_KEY", CLOUDINARY_API_KEY),
+            ("CLOUDINARY_API_SECRET", CLOUDINARY_API_SECRET),
+        ) if not value
+    ]
+    if missing_cloudinary_values:
+        raise ImproperlyConfigured(
+            "Cloudinary is enabled but these settings are missing: " + ", ".join(missing_cloudinary_values)
+        )
+    import cloudinary
+    cloudinary.config(
+        cloud_name=CLOUDINARY_CLOUD_NAME,
+        api_key=CLOUDINARY_API_KEY,
+        api_secret=CLOUDINARY_API_SECRET,
+        secure=True,
+    )
+
+if ENVIRONMENT == "production" and not CLOUDINARY_ENABLED:
+    raise ImproperlyConfigured(
+        "Cloudinary storage must be enabled in production; local function storage is not durable."
+    )
+
+CLOUDINARY_STORAGE_ACTIVE = CLOUDINARY_ENABLED and "test" not in sys.argv
+CRON_SECRET = config("CRON_SECRET", default="").strip()
+DATABASE_URL = config("DATABASE_URL", default="").strip()
+DB_TRANSACTION_POOLING = config(
+    "DB_TRANSACTION_POOLING",
+    default=(ENVIRONMENT == "production"),
+    cast=bool,
+)
 
 if ENVIRONMENT == "development":
     # Local development configuration
@@ -59,6 +99,14 @@ elif ENVIRONMENT == "production":
     X_FRAME_OPTIONS = "DENY"
 
 if ENVIRONMENT == "production":
+    if not DATABASE_URL:
+        raise ImproperlyConfigured(
+            "DATABASE_URL is required in production. Use the managed PostgreSQL pooled URL."
+        )
+    if len(CRON_SECRET) < 32:
+        raise ImproperlyConfigured(
+            "CRON_SECRET must be set to a random value of at least 32 characters in production."
+        )
     if DEBUG:
         raise ImproperlyConfigured("DEBUG must be False when ENVIRONMENT is production.")
     if not ALLOWED_HOSTS or "*" in ALLOWED_HOSTS:
@@ -101,18 +149,27 @@ PASSWORD_RESET_RATE_LIMIT_WINDOW_SECONDS = config(
     cast=int,
 )
 
-if ENVIRONMENT == "production":
-    CACHE_BACKEND = config("CACHE_BACKEND", default="database")
-    if CACHE_BACKEND != "database":
-        raise ImproperlyConfigured(
-            "Production must use the shared database cache for authentication throttling."
-        )
+CACHE_BACKEND = config(
+    "CACHE_BACKEND",
+    default=("database" if ENVIRONMENT == "production" else "locmem"),
+).strip().lower()
+
+if ENVIRONMENT == "production" and CACHE_BACKEND != "database":
+    raise ImproperlyConfigured(
+        "Production must use the shared database cache for authentication throttling."
+    )
+
+if CACHE_BACKEND == "database":
     CACHES = {
         "default": {
             "BACKEND": "django.core.cache.backends.db.DatabaseCache",
             "LOCATION": "django_cache",
         }
     }
+elif CACHE_BACKEND != "locmem":
+    raise ImproperlyConfigured(
+        "CACHE_BACKEND must be either 'database' or 'locmem'."
+    )
 
 
 
@@ -174,7 +231,26 @@ WSGI_APPLICATION = 'config.wsgi.application'
 
 DB_ENGINE = config("DB_ENGINE", default="mysql")
 
-if DB_ENGINE == "mysql":
+if DATABASE_URL:
+    try:
+        database_config = dj_database_url.parse(
+            DATABASE_URL,
+            conn_max_age=config("DB_CONN_MAX_AGE", default=0, cast=int),
+            ssl_require=(ENVIRONMENT == "production"),
+        )
+        if DB_TRANSACTION_POOLING:
+            # Managed serverless poolers commonly use transaction pooling.
+            # Disable session-bound cursors and Psycopg prepared statements
+            # unless the selected pooler explicitly supports them.
+            database_config["DISABLE_SERVER_SIDE_CURSORS"] = True
+            database_config.setdefault("OPTIONS", {})["prepare_threshold"] = None
+        DATABASES = {"default": database_config}
+    except (TypeError, ValueError) as exc:
+        raise ImproperlyConfigured("DATABASE_URL is not a valid database connection URL.") from exc
+    if DATABASES["default"]["ENGINE"] != "django.db.backends.postgresql":
+        raise ImproperlyConfigured("DATABASE_URL must point to PostgreSQL.")
+
+elif DB_ENGINE == "mysql":
     DATABASES = {
         "default": {
             "ENGINE": "django.db.backends.mysql",
@@ -251,26 +327,14 @@ STATIC_ROOT = BASE_DIR / 'staticfiles'
 MEDIA_URL = '/media/'
 MEDIA_ROOT = BASE_DIR / 'media'
 
+# Used by local storage and the local-media migration command only.
+# Production evidence uses authenticated Cloudinary storage.
 PRIVATE_MEDIA_ROOT = Path(
     config(
         "PRIVATE_MEDIA_ROOT",
         default=str(BASE_DIR / "private_media"),
     )
 ).expanduser()
-
-if ENVIRONMENT == "production":
-    configured_private_media_root = config(
-        "PRIVATE_MEDIA_ROOT",
-        default="",
-    ).strip()
-    if not configured_private_media_root:
-        raise ImproperlyConfigured(
-            "PRIVATE_MEDIA_ROOT must point to persistent private storage in production."
-        )
-    if not PRIVATE_MEDIA_ROOT.is_absolute():
-        raise ImproperlyConfigured(
-            "PRIVATE_MEDIA_ROOT must be an absolute path in production."
-        )
 
 # Use regular static storage during Django tests because tests do not
 # normally run collectstatic or generate the production manifest.
@@ -282,7 +346,11 @@ STATICFILES_BACKEND = (
 
 STORAGES = {
     'default': {
-        'BACKEND': 'django.core.files.storage.FileSystemStorage',
+        'BACKEND': (
+            'accounts.storage.CloudinaryPublicMediaStorage'
+            if CLOUDINARY_STORAGE_ACTIVE
+            else 'django.core.files.storage.FileSystemStorage'
+        ),
     },
     'staticfiles': {
         'BACKEND': STATICFILES_BACKEND,
@@ -304,7 +372,7 @@ EMAIL_BACKEND = config(
         if ENVIRONMENT == "production"
         else "django.core.mail.backends.console.EmailBackend"
     ),
-)
+).strip()
 
 NON_DELIVERING_EMAIL_BACKENDS = {
     "django.core.mail.backends.console.EmailBackend",

@@ -525,3 +525,47 @@ GitHub Actions [run #47](https://github.com/aalphablackk/ajo/actions/runs/476486
 - Reaffirmed that financial evidence must remain authenticated/private and continue to be protected by existing Django owner/submitter/recipient authorization. Cloudinary default public delivery is unsuitable for payment evidence.
 - Reaffirmed that MySQL SQL dumps are backups, not directly portable PostgreSQL restore artifacts; data migration needs a rehearsed Django fixture/ETL into a schema created by Django migrations.
 - No provider credentials, Vercel project, Cloudinary media, target database or production deployment was created during this documentation stage.
+
+
+## 2026-12-06 — CineFlow Vercel deployment reference review
+
+- Reviewed the public `aalphablackk/Cineflow` main branch, including `setup/settings.py`, `setup/wsgi.py`, `setup/storage.py`, `requirements.txt`, root files and every application model module.
+- Reviewed deployment-related history: `b5c14ed` production settings, `c09fdeb` static configuration, `b594522` Cloudinary storage, and `0c7b8c0` profile image support.
+- Confirmed the reference source has root `manage.py`, `WSGI_APPLICATION`, `STATIC_ROOT`, PostgreSQL `DATABASE_URL` parsing through `dj-database-url` with SSL required, and a custom Cloudinary public image storage class.
+- No `vercel.json`, `api/index.py`, `.vercelignore`, `.python-version`, `.env.example` or GitHub Actions workflow was found in CineFlow's inspected `main` tree. Its README lists a Vercel demo URL, but Vercel dashboard configuration and deployment health could not be verified from source.
+- Current Vercel Django guidance supports auto-detection from root `manage.py`, reading `WSGI_APPLICATION`/`ASGI_APPLICATION`, and auto-running `collectstatic` when `STATIC_ROOT` is present. AjoCircle has these root Django/WSGI/static elements already.
+- Confirmed CineFlow's custom storage uploads `resource_type="image"` without authenticated delivery type, so its profile/poster images are public. It does not provide private receipt storage or remote file-open handling.
+- Recommended database URL parsing with pooled runtime URL and direct migration URL; flagged CineFlow's `conn_max_age=600` for explicit testing, not blind reuse.
+- Recommended separate Cloudinary policies: public profile images versus authenticated private contribution/payout evidence with protected retrieval and existing Django role checks. PDF delivery requires explicit account-level testing.
+- Confirmed no Vercel Cron configuration in the reference repository. AjoCircle's protected reminder route and `vercel.json` schedule remain separate work.
+- Added `docs/CINEFLOW_VERCEL_DEPLOYMENT_REVIEW.md` and updated the deployment runbook, handover, phase tracker, production audit and worklog.
+- No AjoCircle application code, cloud resources, environment secrets, uploaded assets or production database was changed.
+
+## 2026-12-06 — Vercel deployment implementation
+
+- Added PostgreSQL URL parsing and production TLS through `dj-database-url`; Vercel should use the provider's pooled `DATABASE_URL`, while local migration/backup sessions use the direct URL.
+- Cloudinary is integrated as two separate storage paths: public profile image delivery and authenticated private contribution/payout evidence. Private evidence is proxied through authorized Django views, which continue to add `Cache-Control: private, no-store` and existing role restrictions.
+- Removed the requirement for a persistent local private-media disk in production.
+- Added the `migrate_local_media_to_cloudinary` management command with dry-run default, path-traversal protection, missing-file preflight, deterministic public IDs, authenticated receipt uploads, Cloudinary byte-size verification and rerun-safe conflict checks.
+- Added protected Vercel Cron endpoint and schedule (daily 19:00 UTC), reusing the existing idempotent reminder service.
+- Added `.python-version`, `vercel.json`, updated `.env.example`, CI production-check fixtures and `docs/VERCEL_DEPLOYMENT_RUNBOOK.md`.
+- No user secrets, provider accounts, production database, Cloudinary assets or Vercel deployments were changed. CI and provider-backed Preview verification are pending.
+
+
+### Pooled PostgreSQL settings — 2026-12-06
+
+Added explicit transaction-pool compatibility for the production serverless connection: disable server-side cursors and Psycopg auto-prepared statements unless the provider confirms support. PostgreSQL CI now exercises the database URL parsing branch with pooling compatibility enabled. Local direct migrations use unpooled mode. Actual managed-provider verification remains open.
+
+
+### Backup artifact protection — 2026-12-06
+
+- Added `deployment-backups/`, `*.sql`, `*.dump` and `*.bak` to `.gitignore`.
+- Added `.vercelignore` to prevent local media/private evidence, deployment backups and build artifacts from entering the Vercel bundle.
+- Expanded the deployment runbook with a password-prompting Windows `mysqldump` command and local secret-generation commands. No backup files or secrets were generated or committed.
+
+
+### Local PostgreSQL cache-table preparation — 2026-12-06
+
+- Made the database cache backend configurable in development as well as production, while preserving production's fail-closed requirement for shared database caching.
+- The PostgreSQL rehearsal runbook now instructs setting `CACHE_BACKEND=database` locally before creating `django_cache`, and specifies `createcachetable django_cache`.
+- Added Cloudinary PDF delivery verification to the media checklist. Keep authenticated evidence protected; do not resolve PDF delivery restrictions by making assets public.

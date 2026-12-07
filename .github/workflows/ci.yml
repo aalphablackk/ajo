@@ -61,7 +61,7 @@ jobs:
         with:
           python-version: "3.12"
           cache: pip
-          cache-dependency-path: requirements.txt
+          cache-dependency-path: requirements-mariadb.txt
 
       - name: Install MariaDB build dependencies
         run: |
@@ -71,13 +71,13 @@ jobs:
       - name: Install Python dependencies
         run: |
           python -m pip install --upgrade pip
-          pip install -r requirements.txt
+          pip install -r requirements-mariadb.txt
           pip check
 
       - name: Audit Python dependencies
         run: |
           pip install pip-audit
-          pip-audit -r requirements.txt
+          pip-audit -r requirements-mariadb.txt
 
       - name: Django system checks
         run: python manage.py check
@@ -90,7 +90,12 @@ jobs:
           ALLOWED_HOSTS: ajocircle.example
           CSRF_TRUSTED_ORIGINS: https://ajocircle.example
           SITE_URL: https://ajocircle.example
-          PRIVATE_MEDIA_ROOT: /tmp/ajocircle-private-media
+          DATABASE_URL: postgresql://ci:ci@127.0.0.1:5432/ajocircle_ci?sslmode=require
+          CLOUDINARY_ENABLED: "True"
+          CLOUDINARY_CLOUD_NAME: ci-cloud
+          CLOUDINARY_API_KEY: "123456"
+          CLOUDINARY_API_SECRET: ci-only-not-a-real-cloudinary-secret
+          CRON_SECRET: ci-only-cron-secret-with-more-than-32-characters
           EMAIL_BACKEND: django.core.mail.backends.smtp.EmailBackend
           EMAIL_HOST: smtp.example.invalid
           EMAIL_PORT: "587"
@@ -107,25 +112,38 @@ jobs:
           SECRET_KEY: ci-only-production-check-secret
           ALLOWED_HOSTS: ajocircle.example
           SITE_URL: https://ajocircle.example
-          PRIVATE_MEDIA_ROOT: /tmp/ajocircle-private-media
+          DATABASE_URL: postgresql://ci:ci@127.0.0.1:5432/ajocircle_ci?sslmode=require
+          CLOUDINARY_ENABLED: "True"
+          CLOUDINARY_CLOUD_NAME: ci-cloud
+          CLOUDINARY_API_KEY: "123456"
+          CLOUDINARY_API_SECRET: ci-only-not-a-real-cloudinary-secret
+          CRON_SECRET: ci-only-cron-secret-with-more-than-32-characters
           EMAIL_BACKEND: django.core.mail.backends.console.EmailBackend
+          EMAIL_HOST: ""
+          EMAIL_HOST_USER: ""
+          EMAIL_HOST_PASSWORD: ""
           DEFAULT_FROM_EMAIL: AjoCircle <ci@example.invalid>
           TRUST_PROXY_SSL_HEADER: "True"
         run: |
-          set +e
-          output="$(python manage.py check --deploy 2>&1)"
-          status=$?
-          set -e
-          if [ "$status" -eq 0 ]; then
-            echo "Production unexpectedly accepted the console email backend."
-            exit 1
-          fi
-          if ! printf '%s' "$output" | grep -Fq "Production must use a real email delivery backend"; then
-            printf '%s\n' "$output"
-            echo "Production failed for an unexpected reason."
-            exit 1
-          fi
-          echo "Production email-backend guard rejected the console backend as expected."
+          python - <<'PY'
+          import os
+          from django.core.exceptions import ImproperlyConfigured
+
+          expected = "Production must use a real email delivery backend"
+          try:
+              import config.settings
+          except ImproperlyConfigured as exc:
+              if expected not in str(exc):
+                  raise
+              print("Production email-backend guard rejected the console backend as expected.")
+          else:
+              raise SystemExit(
+                  "Production unexpectedly accepted EMAIL_BACKEND="
+                  + repr(os.environ.get("EMAIL_BACKEND"))
+                  + " with ENVIRONMENT="
+                  + repr(os.environ.get("ENVIRONMENT"))
+              )
+          PY
 
       - name: Check migration drift
         run: python manage.py makemigrations --check --dry-run
@@ -167,6 +185,8 @@ jobs:
       DB_PASSWORD: root-ci-password
       DB_HOST: 127.0.0.1
       DB_PORT: "5432"
+      DATABASE_URL: postgresql://postgres:root-ci-password@127.0.0.1:5432/ajocircle_ci
+      DB_TRANSACTION_POOLING: "True"
       EMAIL_BACKEND: django.core.mail.backends.locmem.EmailBackend
       DEFAULT_FROM_EMAIL: ci@ajocircle.invalid
       SITE_URL: http://localhost:8000
@@ -182,11 +202,6 @@ jobs:
           python-version: "3.12"
           cache: pip
           cache-dependency-path: requirements.txt
-
-      - name: Install database build dependencies
-        run: |
-          sudo apt-get update
-          sudo apt-get install --yes pkg-config libmariadb-dev
 
       - name: Install Python dependencies
         run: |

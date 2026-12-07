@@ -502,3 +502,32 @@ The six template errors in the preceding CI attempt #76 were caused by putting `
 - **Current phase:** product functional acceptance and cross-database CI baseline green; deployment engineering remains open.
 - Remaining: Vercel serverless/WSGI/static validation, PostgreSQL URL handling, MySQL data/file migration rehearsal, Cloudinary authenticated evidence storage, protected Vercel Cron endpoint, real SMTP, restore testing, monitoring and rollback.
 - Do not mark production ready or cut over until all of these have evidence.
+
+
+## CineFlow Vercel reference analysis — 2026-12-06
+
+- Inspected CineFlow `main` settings, WSGI, storage backend, model upload fields, requirements, root files and deployment-related commit history.
+- Confirmed its code uses the standard Django root layout and does not commit `vercel.json` or `api/index.py`; current Vercel guidance auto-detects Django from `manage.py` / WSGI settings and runs `collectstatic` when `STATIC_ROOT` exists.
+- Confirmed CineFlow uses `dj_database_url` to parse `DATABASE_URL` with SSL and `conn_max_age=600`; AjoCircle should use pooled/direct URLs but evaluate connection lifetime under serverless rather than copying 600 seconds automatically.
+- Confirmed CineFlow's Cloudinary storage uses public image upload delivery; suitable for posters/profile photos but unsafe for AjoCircle payment evidence.
+- AjoCircle should implement separate public profile-picture and authenticated financial-evidence storage; preserve existing Django evidence authorization and remote read/download behaviour.
+- CineFlow repo contains no committed Vercel Cron schedule; AjoCircle needs a protected HTTP reminder endpoint and explicit Cron configuration.
+- Detailed review: `docs/CINEFLOW_VERCEL_DEPLOYMENT_REVIEW.md`.
+- No AjoCircle app code, provider credentials, Cloudinary settings or deployment resources changed in this review. This is an architecture/source-learning checkpoint only.
+
+## 2026-12-06 — Deployment code checkpoint
+
+- Implemented PostgreSQL `DATABASE_URL` parsing, production TLS enforcement, and serverless-safe default connection lifetime. Direct DB connections are reserved for local migrations/backups.
+- Implemented public Cloudinary storage for profile pictures and authenticated Cloudinary storage for financial evidence. Existing evidence download authorization and private/no-store response headers remain in place.
+- Added a dry-run-first legacy media migration command that preserves existing database file names and verifies Cloudinary uploads.
+- Added a protected HTTP endpoint for the existing idempotent reminder service plus a Vercel Cron schedule at 19:00 UTC each day.
+- Added the owner deployment runbook with Windows commands, environment settings, MySQL fixture export, PostgreSQL import, Cloudinary media migration, Preview tests and cutover checks.
+- CI on the exact implementation commit is still a release gate. Live Cloudinary, PostgreSQL provider, Vercel runtime, SMTP and data/media cutover remain unverified.
+
+
+### Transaction-mode PostgreSQL pool compatibility — 2026-12-06
+
+- Production URL connections default to transaction-pool-compatible mode: `DISABLE_SERVER_SIDE_CURSORS=True`, Psycopg `prepare_threshold=None`, and zero persistent connection lifetime.
+- The PostgreSQL CI job now exercises the `DATABASE_URL` parsing branch and transaction-pool compatibility options.
+- Local development defaults to direct/unpooled mode, appropriate for the owner's local database migration/import session.
+- Validate against the selected managed provider's actual pooler before production cutover.
