@@ -1,6 +1,7 @@
 """Tests for read-only data-fixture reconciliation."""
 
 import json
+from datetime import timedelta
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from io import StringIO
@@ -9,6 +10,7 @@ from django.contrib.auth.models import Group
 from django.core import serializers
 from django.core.management import call_command, CommandError
 from django.test import TestCase
+from django.utils import timezone
 
 from accounts.models import User
 
@@ -20,8 +22,10 @@ class MigrationFixtureVerificationTests(TestCase):
             full_name="Fixture Audit User",
             password="test-only-password",
         )
-        # Compare values read back from the database, not in-memory defaults.
-        # This avoids backend timestamp precision/round-trip differences.
+        # Force a sub-millisecond timestamp so the fixture round-trip test
+        # covers Django JSON's millisecond DateTimeField serialization.
+        self.user.date_joined = self.user.date_joined.replace(microsecond=123456)
+        self.user.save(update_fields=["date_joined"])
         self.user.refresh_from_db()
 
     def write_fixture(self, objects):
@@ -46,6 +50,49 @@ class MigrationFixtureVerificationTests(TestCase):
             "FIXTURE AND CONNECTED DATABASE MATCH",
             output.getvalue(),
         )
+
+    def test_detects_datetime_mismatch_beyond_fixture_precision(self):
+        path = self.write_fixture([self.user])
+        self.user.date_joined = self.user.date_joined + timedelta(seconds=2)
+        self.user.save(update_fields=["date_joined"])
+
+        with self.assertRaises(CommandError):
+            call_command("verify_migration_fixture", str(path), stdout=StringIO())
+
+    def test_explicitly_ignores_post_import_login_timestamp(self):
+        path = self.write_fixture([self.user])
+        self.user.last_login = timezone.now()
+        self.user.save(update_fields=["last_login"])
+        output = StringIO()
+
+        call_command(
+            "verify_migration_fixture",
+            str(path),
+            "--ignore-field",
+            "accounts.User.last_login",
+            stdout=output,
+        )
+
+        self.assertIn(
+            "Explicitly ignored fields (not compared): accounts.User.last_login",
+            output.getvalue(),
+        )
+        self.assertIn(
+            "FIXTURE AND CONNECTED DATABASE MATCH",
+            output.getvalue(),
+        )
+
+    def test_rejects_unknown_ignored_field(self):
+        path = self.write_fixture([self.user])
+
+        with self.assertRaises(CommandError):
+            call_command(
+                "verify_migration_fixture",
+                str(path),
+                "--ignore-field",
+                "accounts.User.not_a_real_field",
+                stdout=StringIO(),
+            )
 
     def test_detects_field_value_mismatch(self):
         path = self.write_fixture([self.user])
