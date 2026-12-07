@@ -95,7 +95,7 @@ If the command reports missing files or a Cloudinary ID conflict, stop and resol
 
 ## 5. Export the MariaDB application data
 
-Take a full native MariaDB backup first for disaster recovery. Also create a Django application-data fixture for portable transfer. The repository now ignores the deployment-backups folder, SQL dumps and backup files; keep the artifacts there locally and do not commit them.
+Take a full native MariaDB backup first for disaster recovery. Also create a Django application-data fixture for portable transfer. The source AjoCircle schema was confirmed as MariaDB 12.3.2 with 32 InnoDB tables and no schema-scoped procedures, functions, triggers or events. Django's `django.db.backends.mysql` setting is the shared backend and does not mean the server is Oracle MySQL. The repository now ignores the deployment-backups folder, SQL dumps and backup files; keep the artifacts there locally and do not commit them.
 
 With the local .env still connected to the source MariaDB server, use the database name/user/host/port from your .env. Use a `mariadb-dump`/`mysqldump` client version compatible with the actual server version; do not assume the executable's product name identifies the server. The command prompts for the password (it is not placed in your command history):
 
@@ -112,7 +112,7 @@ New-Item -ItemType Directory -Force .\deployment-backups
 python manage.py dumpdata --natural-foreign --indent 2 --exclude contenttypes --exclude auth.permission --exclude admin.logentry --exclude sessions --output .\deployment-backups\ajocircle-data.json
 ```
 
-Store the native database backup and JSON fixture outside Git. Do not put backups under a public media folder. Confirm the fixture is non-empty and retain the source code revision used for the export.
+Store the native database backup and JSON fixture outside Git. Do not put backups under a public media folder. Confirm the fixture is non-empty and retain the source code revision used for the export. Before starting PostgreSQL import, restore the native dump into a separate scratch MariaDB database and verify its schema and representative row counts. Never restore over the live `ajo_db` source. A successful dump command and basic SQL file inspection are not substitutes for a restore test.
 
 The fixture is an application-data export, not a replacement for the native MySQL backup. Framework-owned content types, permissions, admin log entries and sessions are recreated or discarded on the destination.
 
