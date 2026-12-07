@@ -404,3 +404,32 @@ The feature branch is clean locally, has no migration drift, and passes the repo
 - Run schema-scoped routine checks using `WHERE Db = DATABASE()` and compare routine names with the SQL dump. Confirm table storage engines before relying on `--single-transaction` consistency.
 - Treat the existing dump as provisional until routines are accounted for and a separate-database restore test is completed.
 - Do not use the older XAMPP 10.4.32 client against MariaDB 12.3.2 without compatibility validation.
+
+## 19. MariaDB backup contents and storage-engine audit — 7 December 2026
+
+### Database-object inventory (operator-reported)
+
+- Active source server confirmed as MariaDB 12.3.2; schema is `ajo_db`.
+- `information_schema.TABLES` reports 32 tables, all using InnoDB.
+- `SHOW PROCEDURE STATUS WHERE Db = DATABASE()`: zero schema-scoped stored procedures.
+- `SHOW FUNCTION STATUS WHERE Db = DATABASE()`: zero schema-scoped stored functions.
+- `SHOW TRIGGERS FROM ajo_db`: zero triggers.
+- `SHOW EVENTS FROM ajo_db`: zero scheduled events.
+- Therefore, the earlier server-wide procedure/function counts were unrelated to the AjoCircle schema and must not be included in the application's backup inventory.
+- All tables being InnoDB makes `--single-transaction` an appropriate consistent-read option for the live-table portion of the dump, provided no concurrent DDL is performed during the backup.
+
+### Existing native SQL export
+
+- Backup utility: MySQL `mysqldump` 8.4.9 connected to the MariaDB 12.3.2 server.
+- The command included `--column-statistics=0 --single-transaction --routines --triggers --events --hex-blob --no-tablespaces --default-character-set=utf8mb4`.
+- Operator-reported exit code: `0`.
+- SQL file: `deployment-backups/ajocircle-mysql-full-20261206.sql`; 154,008 bytes; 32 `CREATE TABLE` and 27 `INSERT INTO` statements.
+- `findstr` found no `CREATE PROCEDURE`, `CREATE FUNCTION` or `CREATE DEFINER` statements, consistent with the schema-scoped inventory. No triggers or events exist in this schema.
+- The utility emitted a terminology-mode warning while requesting event metadata, but it completed with exit code zero; the source schema has no events.
+- The file passed basic structural checks. It has **not yet passed an isolated restore test**. Treat it as a provisional native backup until restored successfully into a separate scratch database and checked.
+
+### Next gate
+
+- Locate a current MariaDB 12.3-compatible client/server utility or confirm the installed MySQL 8.4 client can connect to the MariaDB server.
+- Restore the SQL file into a new, separate scratch database (never overwrite `ajo_db`) and compare restored table count and representative row counts.
+- Keep the source database unchanged. Do not start PostgreSQL import or cutover until the restore rehearsal succeeds.
