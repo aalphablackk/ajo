@@ -464,3 +464,20 @@ Create `deployment-backups/ajocircle-mariadb-full-20261207.sql` using the absolu
 - Inspect the dump for a `USE` statement or `CREATE DATABASE` directive before restoring; the restore must not be able to switch into the live `ajo_db` schema.
 - Create `ajo_db_restore_test_20261207` separately, restore only into that scratch schema, and compare table names/counts and representative row counts with the source.
 - Never run a restore against the live `ajo_db` database.
+## 22. Clarified direct MariaDB export → PostgreSQL import workflow — 7 December 2026
+
+### Agreed migration approach
+
+- The native MariaDB SQL export is retained as the source-database disaster-recovery backup.
+- The PostgreSQL data-transfer artifact is a portable Django JSON fixture generated while Django is connected to the source MariaDB database. The fixture is loaded only after Django migrations create the target PostgreSQL schema.
+- Do not feed the MariaDB-native SQL dump directly into PostgreSQL `psql`; it is not a cross-engine portable SQL format.
+- A scratch MariaDB restore test remains a recommended backup/restore confidence check before relying on the dump for disaster recovery and before final production cutover. It is not a prerequisite to beginning an isolated PostgreSQL migration rehearsal as long as the live `ajo_db` remains unchanged and the native backup is retained.
+- The runbook now gives a Windows UTF-8 `dumpdata` command excluding content types, permissions, admin log entries and sessions, followed by JSON validation. It then instructs the operator to point local Django to the PostgreSQL direct URL, run migrations, create the database cache table and `loaddata` the fixture.
+
+### Safety boundaries
+
+- Keep the source MariaDB database unchanged during the rehearsal.
+- Preserve primary keys and relationships; do not edit financial values to make imports pass.
+- Keep profile/evidence filenames in the fixture unchanged; Cloudinary objects have already been retrieved and size-verified from the source environment.
+- Compare users, memberships, groups, cycles, rounds, contributions, payouts, evidence references, audit/review history, notifications and financial totals before considering cutover.
+- Do not switch production traffic or allow both databases to accept independent writes until PostgreSQL has passed the complete validation and a cutover plan is approved.
