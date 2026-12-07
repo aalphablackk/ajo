@@ -61,7 +61,7 @@ jobs:
         with:
           python-version: "3.12"
           cache: pip
-          cache-dependency-path: requirements.txt
+          cache-dependency-path: requirements-mariadb.txt
 
       - name: Install MariaDB build dependencies
         run: |
@@ -71,13 +71,13 @@ jobs:
       - name: Install Python dependencies
         run: |
           python -m pip install --upgrade pip
-          pip install -r requirements.txt
+          pip install -r requirements-mariadb.txt
           pip check
 
       - name: Audit Python dependencies
         run: |
           pip install pip-audit
-          pip-audit -r requirements.txt
+          pip-audit -r requirements-mariadb.txt
 
       - name: Django system checks
         run: python manage.py check
@@ -202,11 +202,6 @@ jobs:
           python-version: "3.12"
           cache: pip
           cache-dependency-path: requirements.txt
-
-      - name: Install database build dependencies
-        run: |
-          sudo apt-get update
-          sudo apt-get install --yes pkg-config libmariadb-dev
 
       - name: Install Python dependencies
         run: |
