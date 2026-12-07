@@ -4,6 +4,10 @@
 {% block title %}AjoCircle — A clear guide for your Ajo group{% endblock %}
 {% block meta_description %}AjoCircle helps Nigerian savings groups organise members, agree payout turns, track contribution records and follow each round with clear shared records.{% endblock %}
 
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'css/landing-experience.css' %}">
+{% endblock %}
+
 {% block content %}
 <section class="hero-section tour-hero">
     <div class="container">
@@ -61,22 +65,22 @@
 
 <section class="benefit-strip tour-benefits">
     <div class="container">
-        <div class="row g-4">
-            <div class="col-md-4"><div class="benefit-item"><span class="benefit-icon">01</span><div><strong>Plan together</strong><p>Set clear group rules, members and payout turns.</p></div></div></div>
-            <div class="col-md-4"><div class="benefit-item"><span class="benefit-icon">02</span><div><strong>Keep clear records</strong><p>Track submitted contributions, reviews and payout history.</p></div></div></div>
-            <div class="col-md-4"><div class="benefit-item"><span class="benefit-icon">03</span><div><strong>Know what comes next</strong><p>Follow round dates, updates and the next action.</p></div></div></div>
+        <div class="row g-4" data-scroll-stagger>
+            <div class="col-md-4" data-scroll-reveal><div class="benefit-item"><span class="benefit-icon">01</span><div><strong>Plan together</strong><p>Set clear group rules, members and payout turns.</p></div></div></div>
+            <div class="col-md-4" data-scroll-reveal><div class="benefit-item"><span class="benefit-icon">02</span><div><strong>Keep clear records</strong><p>Track submitted contributions, reviews and payout history.</p></div></div></div>
+            <div class="col-md-4" data-scroll-reveal><div class="benefit-item"><span class="benefit-icon">03</span><div><strong>Know what comes next</strong><p>Follow round dates, updates and the next action.</p></div></div></div>
         </div>
     </div>
 </section>
 
 <section class="journey-section public-section tour-guide-section" id="how-it-works">
     <div class="container">
-        <div class="section-heading text-center">
+        <div class="section-heading tour-section-heading" data-scroll-reveal="left">
             <span class="section-eyebrow">THE A J O C I R C L E TOUR</span>
-            <h2>Follow the journey from your first group to the last turn.</h2>
+            <h2>Follow your Ajo group from setup to the final payout.</h2>
             <p>Here is what happens, who takes action and what you can expect at each stage.</p>
         </div>
-        <div class="tour-start-panel">
+        <div class="tour-start-panel" data-scroll-reveal="right">
             <div class="tour-start-heading">
                 <span class="tour-guide-intro-number">NEW TO AJOCIRCLE?</span>
                 <h3>There are two ways to get started.</h3>
@@ -101,17 +105,17 @@
                 </article>
             </div>
         </div>
-        <div class="journey-grid tour-journey-grid">
-            <article class="journey-step"><span class="journey-step-number">01</span><span class="tour-step-owner">YOU</span><h3>Create your account</h3><p>Register with your name, email and phone number. Verify your email before signing in.</p></article>
-            <article class="journey-step"><span class="journey-step-number">02</span><span class="tour-step-owner">GROUP OWNER</span><h3>Set up the group</h3><p>Choose a group name, contribution amount, payment frequency and member limit. Share the invite link.</p></article>
-            <article class="journey-step"><span class="journey-step-number">03</span><span class="tour-step-owner">OWNER + MEMBERS</span><h3>Build the group</h3><p>People request to join. The owner reviews requests and approves the members who will take part.</p></article>
-            <article class="journey-step"><span class="journey-step-number">04</span><span class="tour-step-owner">GROUP OWNER</span><h3>Plan the Ajo cycle</h3><p>Select participants, set the payout order and confirm the rotation with the group.</p></article>
-            <article class="journey-step"><span class="journey-step-number">05</span><span class="tour-step-owner">GROUP OWNER</span><h3>Add payment instructions</h3><p>Save the bank details members should use. Members send money directly through their agreed bank or payment channel.</p></article>
-            <article class="journey-step"><span class="journey-step-number">06</span><span class="tour-step-owner">GROUP OWNER</span><h3>Set dates and activate</h3><p>Choose the first payout date and review the setup. Activate the cycle when the group is ready.</p></article>
-            <article class="journey-step"><span class="journey-step-number">07</span><span class="tour-step-owner">MEMBERS + OWNER</span><h3>Submit and review contributions</h3><p>Members record their payment and can attach evidence. The owner checks the transfer and updates its status.</p></article>
-            <article class="journey-step"><span class="journey-step-number">08</span><span class="tour-step-owner">OWNER + RECIPIENT</span><h3>Record each payout and move forward</h3><p>The owner records a payout. The recipient confirms receipt or raises a dispute. The owner advances the round when it is due.</p></article>
+        <div class="journey-grid tour-journey-grid" data-scroll-stagger>
+            <article class="journey-step" data-scroll-reveal><span class="journey-step-number">01</span><span class="tour-step-owner">YOU</span><h3>Create your account</h3><p>Register with your name, email and phone number. Verify your email before signing in.</p></article>
+            <article class="journey-step" data-scroll-reveal><span class="journey-step-number">02</span><span class="tour-step-owner">GROUP OWNER</span><h3>Set up the group</h3><p>Choose a group name, contribution amount, payment frequency and member limit. Share the invite link.</p></article>
+            <article class="journey-step" data-scroll-reveal><span class="journey-step-number">03</span><span class="tour-step-owner">OWNER + MEMBERS</span><h3>Build the group</h3><p>People request to join. The owner reviews requests and approves the members who will take part.</p></article>
+            <article class="journey-step" data-scroll-reveal><span class="journey-step-number">04</span><span class="tour-step-owner">GROUP OWNER</span><h3>Plan the Ajo cycle</h3><p>Select participants, set the payout order and confirm the rotation with the group.</p></article>
+            <article class="journey-step" data-scroll-reveal><span class="journey-step-number">05</span><span class="tour-step-owner">GROUP OWNER</span><h3>Add payment instructions</h3><p>Save the bank details members should use. Members send money directly through their agreed bank or payment channel.</p></article>
+            <article class="journey-step" data-scroll-reveal><span class="journey-step-number">06</span><span class="tour-step-owner">GROUP OWNER</span><h3>Set dates and activate</h3><p>Choose the first payout date and review the setup. Activate the cycle when the group is ready.</p></article>
+            <article class="journey-step" data-scroll-reveal><span class="journey-step-number">07</span><span class="tour-step-owner">MEMBERS + OWNER</span><h3>Submit and review contributions</h3><p>Members record their payment and can attach evidence. The owner checks the transfer and updates its status.</p></article>
+            <article class="journey-step" data-scroll-reveal><span class="journey-step-number">08</span><span class="tour-step-owner">OWNER + RECIPIENT</span><h3>Record each payout and move forward</h3><p>The owner records a payout. The recipient confirms receipt or raises a dispute. The owner advances the round when it is due.</p></article>
         </div>
-        <div class="journey-finish tour-finish">
+        <div class="journey-finish tour-finish" data-scroll-reveal="right">
             <div><strong>At the end of the cycle</strong><p>When the final round is completed, the cycle is marked complete. Its records remain available for the group to review.</p></div>
             <span class="journey-finish-icon" aria-hidden="true">✓</span>
         </div>
@@ -120,26 +124,26 @@
 
 <section class="public-section tour-roles-section" id="roles">
     <div class="container">
-        <div class="section-heading text-center"><span class="section-eyebrow">YOUR ROLE</span><h2>Know what you can do in the group.</h2><p>AjoCircle shows each person the actions and records that match their role.</p></div>
-        <div class="row g-4">
-            <div class="col-md-6"><article class="tour-role-card"><span class="tour-role-kicker">FOR GROUP OWNERS</span><h3>Guide the group</h3><ul><li>Create and update the group</li><li>Review membership requests</li><li>Set participants and confirm payout order</li><li>Review contribution submissions</li><li>Record payouts and resolve disputes</li></ul></article></div>
-            <div class="col-md-6"><article class="tour-role-card"><span class="tour-role-kicker">FOR MEMBERS</span><h3>Stay up to date</h3><ul><li>Join a group by invitation</li><li>View the schedule and payout order</li><li>Submit contribution details and evidence</li><li>Follow updates and contribution status</li><li>Confirm a payout or raise a dispute when you are the recipient</li></ul></article></div>
+        <div class="section-heading text-center" data-scroll-reveal><span class="section-eyebrow">YOUR ROLE</span><h2>Know what you can do in the group.</h2><p>AjoCircle shows each person the actions and records that match their role.</p></div>
+        <div class="row g-4" data-scroll-stagger>
+            <div class="col-md-6" data-scroll-reveal><article class="tour-role-card"><span class="tour-role-kicker">FOR GROUP OWNERS</span><h3>Guide the group</h3><ul><li>Create and update the group</li><li>Review membership requests</li><li>Set participants and confirm payout order</li><li>Review contribution submissions</li><li>Record payouts and resolve disputes</li></ul></article></div>
+            <div class="col-md-6" data-scroll-reveal><article class="tour-role-card"><span class="tour-role-kicker">FOR MEMBERS</span><h3>Stay up to date</h3><ul><li>Join a group by invitation</li><li>View the schedule and payout order</li><li>Submit contribution details and evidence</li><li>Follow updates and contribution status</li><li>Confirm a payout or raise a dispute when you are the recipient</li></ul></article></div>
         </div>
     </div>
 </section>
 
 <section class="features-section" id="features">
     <div class="container">
-        <div class="row align-items-center g-5">
-            <div class="col-lg-5"><span class="section-eyebrow">TOOLS FOR YOUR GROUP</span><h2 class="features-heading">Everything has <span>a place.</span></h2><p class="features-description">Keep group information, schedules, contribution records, payout updates and history together. You choose how much history to bring in when starting an existing Ajo group.</p>
+        <div class="row align-items-center g-5" data-scroll-stagger>
+            <div class="col-lg-5" data-scroll-reveal="left"><span class="section-eyebrow">TOOLS FOR YOUR GROUP</span><h2 class="features-heading">Everything has <span>a place.</span></h2><p class="features-description">Keep group details, schedules, contribution records and payout updates together. For an existing Ajo group, you can choose how much past history to bring in.</p>
                 {% if request.user.is_authenticated %}<a href="{% url 'groups:my_groups' %}" class="btn btn-brand">Go to my groups <span aria-hidden="true">&rarr;</span></a>{% else %}<a href="{% url 'accounts:register' %}" class="btn btn-brand">Get started <span aria-hidden="true">&rarr;</span></a>{% endif %}
             </div>
-            <div class="col-lg-7"><div class="feature-list">
-                <div class="feature-row"><span class="feature-check">✓</span><div><h3>Group and member management</h3><p>Invite people, review requests and manage membership.</p></div></div>
-                <div class="feature-row"><span class="feature-check">✓</span><div><h3>Cycle setup and payout order</h3><p>Set participants, payment instructions, dates and turns.</p></div></div>
-                <div class="feature-row"><span class="feature-check">✓</span><div><h3>Contribution and payout records</h3><p>See submissions, owner reviews, payout confirmations and history.</p></div></div>
-                <div class="feature-row"><span class="feature-check">✓</span><div><h3>Notifications and reminders</h3><p>Get in-app updates and contribution reminders for relevant group activity.</p></div></div>
-                <div class="feature-row"><span class="feature-check">✓</span><div><h3>Existing Ajo groups</h3><p>Start tracking from now, use basic migration for past payout turns, or choose a more detailed history process. Bringing in history is optional.</p></div></div>
+            <div class="col-lg-7" data-scroll-reveal="right"><div class="feature-list" data-scroll-stagger>
+                <div class="feature-row" data-scroll-reveal><span class="feature-check">✓</span><div><h3>Group and member management</h3><p>Invite people, review requests and manage membership.</p></div></div>
+                <div class="feature-row" data-scroll-reveal><span class="feature-check">✓</span><div><h3>Cycle setup and payout order</h3><p>Set participants, payment instructions, dates and turns.</p></div></div>
+                <div class="feature-row" data-scroll-reveal><span class="feature-check">✓</span><div><h3>Contribution and payout records</h3><p>See submissions, owner reviews, payout confirmations and history.</p></div></div>
+                <div class="feature-row" data-scroll-reveal><span class="feature-check">✓</span><div><h3>Notifications and reminders</h3><p>Get in-app updates and contribution reminders for relevant group activity.</p></div></div>
+                <div class="feature-row" data-scroll-reveal><span class="feature-check">✓</span><div><h3>Existing Ajo groups</h3><p>Start tracking from now, use basic migration for past payout turns, or choose a more detailed history process. Bringing in history is optional.</p></div></div>
             </div></div>
         </div>
     </div>
@@ -147,18 +151,22 @@
 
 <section class="public-section tour-transparency-section" id="payments">
     <div class="container">
-        <div class="row align-items-center g-5">
-            <div class="col-lg-6"><span class="section-eyebrow">IMPORTANT TO KNOW</span><h2 class="features-heading">Your group remains <span>in control of its money.</span></h2><p class="features-description">AjoCircle is a group organisation and record-keeping tool. It does not collect, hold, safeguard or transfer contributions or payouts. Members make payments directly using the payment details agreed by their group.</p></div>
-            <div class="col-lg-6"><div class="tour-disclosure-card"><h3>What AjoCircle does</h3><p>Organises group details, schedules, member activity, payment submissions, reviews and payout records.</p><hr><h3>What your group does</h3><p>Agrees on its rules, sends and receives money directly, checks bank transfers and confirms whether payments have been received.</p></div></div>
+        <div class="row align-items-center g-5" data-scroll-stagger>
+            <div class="col-lg-6" data-scroll-reveal="left"><span class="section-eyebrow">IMPORTANT TO KNOW</span><h2 class="features-heading">Your group remains <span>in control of its money.</span></h2><p class="features-description">AjoCircle is a group organisation and record-keeping tool. It does not collect, hold, safeguard or transfer contributions or payouts. Members make payments directly using the payment details agreed by their group.</p></div>
+            <div class="col-lg-6" data-scroll-reveal="right"><div class="tour-disclosure-card"><h3>What AjoCircle does</h3><p>Organises group details, schedules, member activity, payment submissions, reviews and payout records.</p><hr><h3>What your group does</h3><p>Agrees on its rules, sends and receives money directly, checks bank transfers and confirms whether payments have been received.</p></div></div>
         </div>
     </div>
 </section>
 
 <section class="public-section tour-existing-section">
-    <div class="container"><div class="tour-existing-card"><div><span class="section-eyebrow">ALREADY RUNNING AN AJO?</span><h2>Bring your current group in at your own pace.</h2><p>You can start recording from today without entering old payments. If some members have already received their turns, you can use the basic migration option. Detailed history is available only if your group wants it.</p></div><a href="{% url 'accounts:register' %}" class="btn btn-outline-brand">Explore AjoCircle</a></div></div>
+    <div class="container"><div class="tour-existing-card" data-scroll-reveal><div><span class="section-eyebrow">ALREADY RUNNING AN AJO?</span><h2>Bring your current group in at your own pace.</h2><p>You can start recording from today without entering old payments. If some members have already received their turns, you can use the basic migration option. Detailed history is available only if your group wants it.</p></div><a href="{% url 'accounts:register' %}" class="btn btn-outline-brand">Explore AjoCircle</a></div></div>
 </section>
 
-<section class="closing-section"><div class="container"><div class="closing-card"><div><span class="closing-eyebrow">READY WHEN YOUR GROUP IS</span><h2>Make the next Ajo round easier to follow.</h2><p>Create an account, invite your group and use the tour as your guide.</p></div>
+<section class="closing-section"><div class="container"><div class="closing-card" data-scroll-reveal="up"><div><span class="closing-eyebrow">READY WHEN YOUR GROUP IS</span><h2>Make the next Ajo round easier to follow.</h2><p>Create an account, invite your group and use the tour as your guide.</p></div>
 {% if request.user.is_authenticated %}<a href="{% url 'groups:create_group' %}" class="btn btn-light btn-lg">Create a group <span aria-hidden="true">&rarr;</span></a>{% else %}<a href="{% url 'accounts:register' %}" class="btn btn-light btn-lg">Create your account <span aria-hidden="true">&rarr;</span></a>{% endif %}
 </div></div></section>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{% static 'js/landing-motion.js' %}" defer></script>
 {% endblock %}
