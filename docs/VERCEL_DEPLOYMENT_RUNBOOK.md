@@ -99,12 +99,14 @@ Take a full native MariaDB backup first for disaster recovery. Also create a Dja
 
 With the local .env still connected to the source MariaDB server, use the database name/user/host/port from your .env. Use a `mariadb-dump`/`mysqldump` client version compatible with the actual server version; do not assume the executable's product name identifies the server. The command prompts for the password (it is not placed in your command history):
 
-```powershell
-New-Item -ItemType Directory -Force .\deployment-backups
-mariadb-dump --host=127.0.0.1 --port=3306 --user=root --password --single-transaction --routines --triggers --events --hex-blob --default-character-set=utf8mb4 ajo_db --result-file=.\deployment-backups\ajocircle-mysql-full.sql
+The current workstation has the matching MariaDB 12.3 utility installed at `C:\\Program Files\\MariaDB 12.3\\bin\\mariadb-dump.exe`. Use the full path so Windows does not accidentally select the older XAMPP MariaDB 10.4.32 client or the separate MySQL 8.4 client.
+
+```cmd
+if not exist deployment-backups mkdir deployment-backups
+"C:\\Program Files\\MariaDB 12.3\\bin\\mariadb-dump.exe" --host=127.0.0.1 --port=3306 --user=root --password --single-transaction --routines --triggers --events --hex-blob --no-tablespaces --default-character-set=utf8mb4 --result-file=deployment-backups\\ajocircle-mariadb-full-20261207.sql ajo_db
 ```
 
-Replace `root`, `3306` and `ajo_db` with the actual `DB_USER`, `DB_PORT` and `DB_NAME`. If a compatible `mariadb-dump` executable is not on PATH, use a matching MariaDB installation's backup client or a verified database export tool and save the result under `deployment-backups`. Do not use an older bundled client just because it is named `mysqldump`; first confirm its compatibility with the active server.
+The command prompts for the password; do not put the password in the command or shell history. Replace the connection values with the actual `DB_USER`, `DB_PORT` and `DB_NAME` where they differ. For other environments, select a `mariadb-dump` client compatible with the actual server version. Do not select an executable based only on the `mysqldump` filename.
 
 Then create the Django application-data fixture:
 ```powershell
@@ -114,7 +116,7 @@ python manage.py dumpdata --natural-foreign --indent 2 --exclude contenttypes --
 
 Store the native database backup and JSON fixture outside Git. Do not put backups under a public media folder. Confirm the fixture is non-empty and retain the source code revision used for the export. Before starting PostgreSQL import, restore the native dump into a separate scratch MariaDB database and verify its schema and representative row counts. Never restore over the live `ajo_db` source. A successful dump command and basic SQL file inspection are not substitutes for a restore test.
 
-The fixture is an application-data export, not a replacement for the native MySQL backup. Framework-owned content types, permissions, admin log entries and sessions are recreated or discarded on the destination.
+The fixture is an application-data export, not a replacement for the native MariaDB backup. Framework-owned content types, permissions, admin log entries and sessions are recreated or discarded on the destination.
 
 ## 6. Create and prepare managed PostgreSQL
 
