@@ -3,7 +3,6 @@
 from collections import defaultdict
 from pathlib import Path
 
-from django.apps import apps
 from django.core import serializers
 from django.core.management.base import BaseCommand, CommandError
 
