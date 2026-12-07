@@ -151,15 +151,23 @@ python manage.py createcachetable django_cache
 
 If Django reports that the cache table already exists, inspect the table and migration state rather than repeatedly forcing creation.
 
-Load the fixture:
+Load the fixture while Django is connected to the target PostgreSQL database:
 
-```powershell
-python manage.py loaddata .\deployment-backups\ajocircle-data.json
+```cmd
+python manage.py loaddata deployment-backups\\ajocircle-data.json
 ```
+
+Then reconcile every imported fixture object against PostgreSQL:
+
+```cmd
+python manage.py verify_migration_fixture deployment-backups\\ajocircle-data.json
+```
+
+This read-only check compares each fixture model's primary-key set, every concrete field value, and every serialized many-to-many relationship with the connected database. It detects missing records, unexpected records and field/relationship mismatches. The command must finish with `FIXTURE AND CONNECTED DATABASE MATCH FOR ALL CHECKED OBJECTS.` before proceeding. It never writes to the database.
 
 Then run:
 
-```powershell
+```cmd
 python manage.py check
 python manage.py makemigrations --check --dry-run
 python manage.py test --noinput
