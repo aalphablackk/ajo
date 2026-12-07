@@ -24,20 +24,88 @@ class Command(BaseCommand):
             default=100,
             help="Maximum mismatches to print before stopping (default: 100).",
         )
+        parser.add_argument(
+            "--ignore-field",
+            action="append",
+            default=[],
+            metavar="APP_LABEL.MODEL.FIELD",
+            help=(
+                "Explicitly skip a non-primary concrete field during comparison. "
+                "May be repeated; for example accounts.User.last_login."
+            ),
+        )
 
     @staticmethod
     def _related_pk(value):
         return getattr(value, "pk", value)
 
     @classmethod
-    def _field_mismatches(cls, expected, actual):
+    def _field_mismatches(cls, expected, actual, ignored_fields=None):
         mismatches = []
+        ignored_fields = ignored_fields or set()
         for field in expected._meta.concrete_fields:
+            if field.name in ignored_fields:
+                continue
+
             expected_value = getattr(expected, field.attname)
             actual_value = getattr(actual, field.attname)
+
+            # Django's JSON fixture serializer writes DateTimeField values to
+            # millisecond precision. Normalize database values to that same
+            # precision so sub-millisecond storage differences do not create
+            # false mismatches after a dumpdata/loaddata round trip.
+            if field.get_internal_type() == "DateTimeField":
+                if expected_value is not None:
+                    expected_value = expected_value.replace(
+                        microsecond=(expected_value.microsecond // 1000) * 1000
+                    )
+                if actual_value is not None:
+                    actual_value = actual_value.replace(
+                        microsecond=(actual_value.microsecond // 1000) * 1000
+                    )
+
             if expected_value != actual_value:
                 mismatches.append(field.name)
         return mismatches
+
+    @staticmethod
+    def _resolve_ignored_fields(selectors, models):
+        models_by_label = {
+            model._meta.label.lower(): model for model in models
+        }
+        resolved = {}
+
+        for selector in selectors:
+            if "." not in selector:
+                raise CommandError(
+                    "--ignore-field must use APP_LABEL.MODEL.FIELD, "
+                    f"received {selector!r}."
+                )
+
+            model_label, field_name = selector.rsplit(".", 1)
+            model = models_by_label.get(model_label.lower())
+            if model is None:
+                raise CommandError(
+                    "--ignore-field refers to a model not present in the fixture: "
+                    f"{model_label}."
+                )
+
+            try:
+                field = model._meta.get_field(field_name)
+            except Exception as exc:
+                raise CommandError(
+                    f"Unknown field in --ignore-field: {selector}."
+                ) from exc
+
+            if field not in model._meta.concrete_fields or field.primary_key:
+                raise CommandError(
+                    "--ignore-field accepts only non-primary concrete fields: "
+                    f"{selector}."
+                )
+
+            resolved.setdefault(model, set()).add(field.name)
+
+        return resolved
 
     @classmethod
     def _m2m_mismatches(cls, expected_m2m, actual):
@@ -103,11 +171,26 @@ class Command(BaseCommand):
         if not deserialized_count:
             raise CommandError("The fixture contains no application objects.")
 
+        ignored_fields_by_model = self._resolve_ignored_fields(
+            options["ignore_field"],
+            expected_by_model,
+        )
+        ignored_descriptions = [
+            f"{model._meta.label}.{field_name}"
+            for model, field_names in ignored_fields_by_model.items()
+            for field_name in sorted(field_names)
+        ]
+
         self.stdout.write(
             f"Fixture: {fixture_path}\n"
             f"Objects parsed: {deserialized_count}\n"
             f"Models represented: {len(expected_by_model)}"
         )
+        if ignored_descriptions:
+            self.stdout.write(
+                "Explicitly ignored fields (not compared): "
+                + ", ".join(sorted(ignored_descriptions))
+            )
 
         errors = 0
         checked = 0
@@ -165,7 +248,9 @@ class Command(BaseCommand):
                 try:
                     actual = manager.get(pk=pk)
                     field_mismatches = self._field_mismatches(
-                        expected_entry["object"], actual
+                        expected_entry["object"],
+                        actual,
+                        ignored_fields_by_model.get(model, set()),
                     )
                     m2m_mismatches = self._m2m_mismatches(
                         expected_entry["m2m_data"], actual
@@ -227,8 +312,7 @@ class Command(BaseCommand):
                 "Fixture reconciliation failed. Do not cut over to PostgreSQL."
             )
 
-        self.stdout.write(
-            self.style.SUCCESS(
-                "FIXTURE AND CONNECTED DATABASE MATCH FOR ALL CHECKED OBJECTS."
-            )
-        )
+        success_message = "FIXTURE AND CONNECTED DATABASE MATCH FOR ALL CHECKED OBJECTS."
+        if ignored_descriptions:
+            success_message += " Explicitly ignored fields were omitted from comparison."
+        self.stdout.write(self.style.SUCCESS(success_message))
