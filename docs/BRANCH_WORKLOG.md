@@ -447,3 +447,20 @@ The feature branch is clean locally, has no migration drift, and passes the repo
 ### Next operator action
 
 Create `deployment-backups/ajocircle-mariadb-full-20261207.sql` using the absolute path and password prompt in the deployment runbook. Check exit code and file structure. Then create a separate scratch database and restore that dump with the matching `mariadb.exe` client. Never overwrite or restore into the live `ajo_db` source.
+## 21. Fresh MariaDB-native backup created — 7 December 2026
+
+### Operator-reported export
+
+- Used the server-matched MariaDB 12.3 client: `C:\Program Files\MariaDB 12.3\bin\mariadb-dump.exe`.
+- Dumped `ajo_db` to the new file `deployment-backups/ajocircle-mariadb-full-20261207.sql`, using `--single-transaction --routines --triggers --events --hex-blob --no-tablespaces --default-character-set=utf8mb4`.
+- The operator reports exit code `0`.
+- Structural validation: file exists, 157,723 bytes, 32 `CREATE TABLE` statements, 27 `INSERT INTO` statements.
+- All 32 source tables were previously confirmed InnoDB; no schema-scoped routines, functions, triggers or events exist.
+- MariaDB client emitted: `WARNING: option --ssl-verify-server-cert is disabled, because of an insecure passwordless login.` This is a client TLS server-certificate-verification warning, not a dump error. The command exited zero; still, do not use this local connection pattern as a template for remote/production database connections. For remote backups, require TLS with trusted CA and server certificate verification, and use a dedicated least-privilege backup account with secure authentication.
+- The dump has passed structural checks but has not yet passed an isolated restore test. It remains provisional until restored to a separate scratch database and compared.
+
+### Next gate
+
+- Inspect the dump for a `USE` statement or `CREATE DATABASE` directive before restoring; the restore must not be able to switch into the live `ajo_db` schema.
+- Create `ajo_db_restore_test_20261207` separately, restore only into that scratch schema, and compare table names/counts and representative row counts with the source.
+- Never run a restore against the live `ajo_db` database.
