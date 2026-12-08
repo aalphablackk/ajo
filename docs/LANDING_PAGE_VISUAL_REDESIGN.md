@@ -82,3 +82,24 @@ python manage.py test
 ```
 
 Manually verify keyboard tab navigation on both shared layouts and test account-number copy on the contribution page in a secure browser context. Also test the manual fallback where the Clipboard API is unavailable.
+
+
+## 8. Horizontal Ajo journey slider
+
+The eight lifecycle steps now sit in one horizontal track instead of wrapping into a second row.
+
+- Desktop shows up to four steps at a time; tablet shows two; mobile shows one full step with a preview of the next.
+- Visitors can move one step at a time with previous/next controls, horizontal trackpad scrolling, or touch swipes.
+- The track uses scroll snapping so each step settles cleanly into place.
+- A live status indicates which steps are currently in view.
+- The slider supports keyboard focus and left/right arrow navigation.
+- Reduced-motion preferences disable smooth programmatic sliding.
+- Native horizontal scrolling remains available if JavaScript is disabled; navigation buttons appear only when the slider script is active.
+
+No group lifecycle, contribution, payout, membership, account, payment, database, or production configuration logic was changed.
+
+### Verification for the slider
+
+After pulling this commit, review the homepage at desktop, tablet and mobile widths. Confirm the steps remain in one row, the controls disable correctly at either end, touch/trackpad scrolling works, and the journey finish panel remains below the slider. Also check the browser console for JavaScript errors.
+
+The full Django test suite was run by the user before this slider change: 688 tests passed in 108.935 seconds, and `python manage.py check` reported no issues. The slider change is front-end only and has not yet been browser-tested or re-tested locally.
