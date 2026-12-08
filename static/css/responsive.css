@@ -1,7 +1,7 @@
-/* AjoCircle responsive fixes.
+/* AjoCircle responsive and accessibility refinements.
    The main design system in app.css owns the desktop, tablet and mobile
-   breakpoints. Keep this file limited to the profile card fix so it cannot
-   override desktop page layouts or clip wide content. */
+   layouts. Keep this file focused on small cross-page fixes rather than
+   introducing a second set of page layouts. */
 
 @media (max-width: 767.98px) {
     .profile-preview-card {
