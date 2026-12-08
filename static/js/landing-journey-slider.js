@@ -1,9 +1,14 @@
 /*
- * Accessible horizontal slider for the eight-step AjoCircle homepage journey.
- * Native horizontal scrolling remains available when JavaScript is unavailable.
+ * Accessible, looping horizontal slider for the AjoCircle homepage journey.
+ * Motion pauses for hover, keyboard focus, touch interaction, hidden tabs and
+ * reduced-motion preferences. Manual scrolling remains available.
  */
 (() => {
     "use strict";
+
+    const AUTOPLAY_DELAY = 4200;
+    const TOUCH_RESUME_DELAY = 5000;
+    const SCROLL_SETTLE_DELAY = 180;
 
     const initialiseJourneySliders = () => {
         document.querySelectorAll("[data-journey-carousel]").forEach((carousel) => {
@@ -12,76 +17,301 @@
             const status = carousel.querySelector("[data-journey-status]");
             const previous = carousel.querySelector("[data-journey-previous]");
             const next = carousel.querySelector("[data-journey-next]");
-            const steps = track ? Array.from(track.children) : [];
+            const toggle = carousel.querySelector("[data-journey-toggle]");
+            const toggleIcon = carousel.querySelector("[data-journey-toggle-icon]");
+            const originalSteps = track ? Array.from(track.children) : [];
 
-            if (!viewport || !track || !status || !previous || !next || !steps.length) {
+            if (!viewport || !track || !status || !previous || !next ||
+                !toggle || !toggleIcon || originalSteps.length < 2) {
                 return;
             }
 
-            const reducedMotion = window.matchMedia &&
-                window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+            const motionQuery = window.matchMedia
+                ? window.matchMedia("(prefers-reduced-motion: reduce)")
+                : null;
+            let reducedMotion = Boolean(motionQuery && motionQuery.matches);
+            let autoplayEnabled = !reducedMotion;
+            let hovering = false;
+            let focused = false;
+            let touching = false;
+            let inView = !("IntersectionObserver" in window);
+            let cycleWidth = 0;
+            let originalStarts = [];
+            let autoplayTimer = null;
+            let touchResumeTimer = null;
+            let scrollSettleTimer = null;
+            let scrollFramePending = false;
 
-            const getVisibleIndexes = () => {
+            const clearAutoplayTimer = () => {
+                if (autoplayTimer !== null) {
+                    window.clearTimeout(autoplayTimer);
+                    autoplayTimer = null;
+                }
+            };
+
+            const canAutoplay = () =>
+                autoplayEnabled &&
+                !reducedMotion &&
+                !hovering &&
+                !focused &&
+                !touching &&
+                !document.hidden &&
+                inView;
+
+            const updateToggle = () => {
+                toggle.disabled = reducedMotion;
+                toggle.setAttribute("aria-pressed", String(autoplayEnabled && !reducedMotion));
+                if (reducedMotion) {
+                    toggle.setAttribute("aria-label", "Automatic movement disabled by reduced-motion preference");
+                    toggle.title = "Automatic movement is disabled by your motion preference";
+                    toggleIcon.textContent = "Ⅱ";
+                } else if (autoplayEnabled) {
+                    toggle.setAttribute("aria-label", "Pause automatic movement");
+                    toggle.title = "Pause automatic movement";
+                    toggleIcon.textContent = "Ⅱ";
+                } else {
+                    toggle.setAttribute("aria-label", "Play automatic movement");
+                    toggle.title = "Play automatic movement";
+                    toggleIcon.textContent = "▶";
+                }
+            };
+
+            const relativeScrollLeft = (element) => {
                 const viewportRect = viewport.getBoundingClientRect();
-                const visible = [];
+                return element.getBoundingClientRect().left -
+                    viewportRect.left - viewport.clientLeft + viewport.scrollLeft;
+            };
 
-                steps.forEach((step, index) => {
-                    const rect = step.getBoundingClientRect();
-                    if (rect.right > viewportRect.left + 2 &&
-                        rect.left < viewportRect.right - 2) {
-                        visible.push(index);
-                    }
+            const makeClones = () => originalSteps.map((step) => {
+                const clone = step.cloneNode(true);
+                clone.setAttribute("aria-hidden", "true");
+                clone.setAttribute("inert", "");
+                clone.removeAttribute("role");
+                clone.removeAttribute("aria-roledescription");
+                clone.removeAttribute("aria-label");
+                clone.removeAttribute("data-scroll-reveal");
+                clone.setAttribute("data-journey-clone", "");
+                return clone;
+            });
+
+            // Duplicate one full set at each end so the loop can wrap without
+            // a visible jump. Clones are hidden from assistive technology.
+            const leadingClones = makeClones();
+            const trailingClones = makeClones();
+            const leadingFragment = document.createDocumentFragment();
+            leadingClones.forEach((clone) => leadingFragment.appendChild(clone));
+            track.insertBefore(leadingFragment, track.firstChild);
+            trailingClones.forEach((clone) => track.appendChild(clone));
+
+            const measureTrack = () => {
+                const leadingStart = relativeScrollLeft(leadingClones[0]);
+                originalStarts = originalSteps.map(relativeScrollLeft);
+                cycleWidth = originalStarts[0] - leadingStart;
+                return cycleWidth > 0;
+            };
+
+            const normaliseLoopPosition = () => {
+                if (!cycleWidth) return;
+
+                if (viewport.scrollLeft < cycleWidth - 1) {
+                    viewport.scrollLeft += cycleWidth;
+                } else if (viewport.scrollLeft >= (cycleWidth * 2) - 1) {
+                    viewport.scrollLeft -= cycleWidth;
+                }
+            };
+
+            const getCurrentIndex = () => {
+                if (!cycleWidth || !originalStarts.length) return 0;
+
+                let position = viewport.scrollLeft;
+                while (position < cycleWidth) position += cycleWidth;
+                while (position >= cycleWidth * 2) position -= cycleWidth;
+
+                let currentIndex = 0;
+                originalStarts.forEach((start, index) => {
+                    if (start <= position + 3) currentIndex = index;
                 });
-
-                return visible.length ? visible : [0];
+                return currentIndex;
             };
 
             const updateControls = () => {
-                const visible = getVisibleIndexes();
-                const first = visible[0];
-                const last = visible[visible.length - 1];
-
-                status.textContent = `Showing steps ${first + 1}–${last + 1} of ${steps.length}`;
-                previous.disabled = viewport.scrollLeft <= 2;
-                next.disabled = viewport.scrollLeft >=
-                    viewport.scrollWidth - viewport.clientWidth - 2;
+                status.textContent = "Step " + (getCurrentIndex() + 1) +
+                    " of " + originalSteps.length;
+                // The duplicated ends make both directions continuously available.
+                previous.disabled = false;
+                next.disabled = false;
             };
 
             const moveOneStep = (direction) => {
-                const firstStep = steps[0];
-                const stepStyle = window.getComputedStyle(track);
-                const gap = parseFloat(stepStyle.columnGap || stepStyle.gap || "0") || 0;
-                const distance = firstStep.getBoundingClientRect().width + gap;
+                if (!cycleWidth) return;
 
-                viewport.scrollBy({
-                    left: direction * distance,
+                const currentIndex = getCurrentIndex();
+                let target;
+
+                if (direction > 0) {
+                    target = currentIndex === originalSteps.length - 1
+                        ? originalStarts[0] + (cycleWidth * 2)
+                        : originalStarts[currentIndex + 1];
+                } else {
+                    target = currentIndex === 0
+                        ? originalStarts[originalSteps.length - 1] - cycleWidth
+                        : originalStarts[currentIndex - 1];
+                }
+
+                viewport.scrollTo({
+                    left: target,
                     behavior: reducedMotion ? "auto" : "smooth",
                 });
             };
 
-            previous.addEventListener("click", () => moveOneStep(-1));
-            next.addEventListener("click", () => moveOneStep(1));
+            const scheduleAutoplay = () => {
+                clearAutoplayTimer();
+                if (!canAutoplay()) return;
 
-            let scrollUpdatePending = false;
+                autoplayTimer = window.setTimeout(() => {
+                    autoplayTimer = null;
+                    moveOneStep(1);
+                    scheduleAutoplay();
+                }, AUTOPLAY_DELAY);
+            };
+
+            const restartAutoplay = () => {
+                clearAutoplayTimer();
+                scheduleAutoplay();
+            };
+
+            previous.addEventListener("click", () => {
+                clearAutoplayTimer();
+                moveOneStep(-1);
+                scheduleAutoplay();
+            });
+
+            next.addEventListener("click", () => {
+                clearAutoplayTimer();
+                moveOneStep(1);
+                scheduleAutoplay();
+            });
+
+            toggle.addEventListener("click", () => {
+                if (reducedMotion) return;
+                autoplayEnabled = !autoplayEnabled;
+                updateToggle();
+                restartAutoplay();
+            });
+
             viewport.addEventListener("scroll", () => {
-                if (scrollUpdatePending) return;
-                scrollUpdatePending = true;
-                window.requestAnimationFrame(() => {
-                    scrollUpdatePending = false;
+                if (!scrollFramePending) {
+                    scrollFramePending = true;
+                    window.requestAnimationFrame(() => {
+                        scrollFramePending = false;
+                        updateControls();
+                    });
+                }
+
+                if (scrollSettleTimer !== null) {
+                    window.clearTimeout(scrollSettleTimer);
+                }
+                scrollSettleTimer = window.setTimeout(() => {
+                    scrollSettleTimer = null;
+                    normaliseLoopPosition();
                     updateControls();
-                });
+                }, SCROLL_SETTLE_DELAY);
             }, { passive: true });
 
             viewport.addEventListener("keydown", (event) => {
                 if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
                 event.preventDefault();
+                clearAutoplayTimer();
                 moveOneStep(event.key === "ArrowRight" ? 1 : -1);
             });
 
-            window.addEventListener("resize", updateControls, { passive: true });
+            viewport.addEventListener("pointerenter", (event) => {
+                if (event.pointerType !== "mouse") return;
+                hovering = true;
+                clearAutoplayTimer();
+            });
 
-            carousel.classList.add("is-enhanced");
-            updateControls();
+            viewport.addEventListener("pointerleave", (event) => {
+                if (event.pointerType !== "mouse") return;
+                hovering = false;
+                scheduleAutoplay();
+            });
+
+            viewport.addEventListener("focusin", () => {
+                focused = true;
+                clearAutoplayTimer();
+            });
+
+            viewport.addEventListener("focusout", (event) => {
+                if (viewport.contains(event.relatedTarget)) return;
+                focused = false;
+                scheduleAutoplay();
+            });
+
+            viewport.addEventListener("touchstart", () => {
+                touching = true;
+                clearAutoplayTimer();
+                if (touchResumeTimer !== null) window.clearTimeout(touchResumeTimer);
+            }, { passive: true });
+
+            const resumeAfterTouch = () => {
+                if (touchResumeTimer !== null) window.clearTimeout(touchResumeTimer);
+                touchResumeTimer = window.setTimeout(() => {
+                    touching = false;
+                    scheduleAutoplay();
+                }, TOUCH_RESUME_DELAY);
+            };
+            viewport.addEventListener("touchend", resumeAfterTouch, { passive: true });
+            viewport.addEventListener("touchcancel", resumeAfterTouch, { passive: true });
+
+            document.addEventListener("visibilitychange", () => {
+                if (document.hidden) clearAutoplayTimer();
+                else scheduleAutoplay();
+            });
+
+            if (motionQuery) {
+                const handleMotionChange = (event) => {
+                    reducedMotion = event.matches;
+                    if (reducedMotion) autoplayEnabled = false;
+                    updateToggle();
+                    restartAutoplay();
+                };
+                if (typeof motionQuery.addEventListener === "function") {
+                    motionQuery.addEventListener("change", handleMotionChange);
+                } else if (typeof motionQuery.addListener === "function") {
+                    motionQuery.addListener(handleMotionChange);
+                }
+            }
+
+            if ("IntersectionObserver" in window) {
+                const visibilityObserver = new IntersectionObserver((entries) => {
+                    entries.forEach((entry) => {
+                        inView = entry.isIntersecting;
+                        if (inView) scheduleAutoplay();
+                        else clearAutoplayTimer();
+                    });
+                }, { threshold: 0.15 });
+                visibilityObserver.observe(carousel);
+            }
+
+            window.addEventListener("resize", () => {
+                const currentIndex = getCurrentIndex();
+                window.requestAnimationFrame(() => {
+                    if (!measureTrack()) return;
+                    viewport.scrollLeft = originalStarts[currentIndex] || originalStarts[0];
+                    updateControls();
+                });
+            }, { passive: true });
+
+            window.requestAnimationFrame(() => {
+                if (!measureTrack()) return;
+                // Start with the original first step between the two clone sets.
+                viewport.scrollLeft = originalStarts[0];
+                carousel.classList.add("is-enhanced");
+                updateToggle();
+                updateControls();
+                scheduleAutoplay();
+            });
         });
     };
 
