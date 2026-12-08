@@ -1,7 +1,7 @@
 
 {% extends "base.html" %}
 
-{% block title %}Submit Contribution | Digital Ajo{% endblock %}
+{% block title %}Submit Contribution | AjoCircle{% endblock %}
 
 {% block content %}
 
@@ -95,7 +95,8 @@
                 style="width: {{ progress }}%;"
                 aria-valuenow="{{ progress }}"
                 aria-valuemin="0"
-                aria-valuemax="100">
+                aria-valuemax="100"
+                aria-label="Verified contribution progress">
             </div>
         </div>
 
@@ -151,11 +152,13 @@
 
                         <button
                             type="button"
+                            id="copyContributionAccountButton"
                             class="btn btn-sm btn-outline-secondary"
-                            onclick="copyContributionAccount()">
+                            aria-label="Copy account number">
                             Copy
                         </button>
                     </div>
+                    <p id="accountCopyFeedback" class="small text-muted mt-2 mb-0" role="status" aria-live="polite"></p>
                 </div>
 
                 <div class="workspace-notice workspace-notice-warning mt-3">
@@ -347,24 +350,72 @@
 </section>
 
 <script>
-function copyContributionAccount() {
-    const accountNumber = document.getElementById(
-        "paymentAccountNumber"
-    ).textContent.trim();
+(() => {
+    const button = document.getElementById("copyContributionAccountButton");
+    const accountElement = document.getElementById("paymentAccountNumber");
+    const feedback = document.getElementById("accountCopyFeedback");
 
-    navigator.clipboard.writeText(accountNumber).then(() => {
-        const button = document.querySelector(
-            "[onclick='copyContributionAccount()']"
-        );
+    if (!button || !accountElement || !feedback) return;
 
-        const originalText = button.textContent;
-        button.textContent = "Copied";
+    const copyWithFallback = (value) => {
+        const temporaryField = document.createElement("textarea");
+        temporaryField.value = value;
+        temporaryField.setAttribute("readonly", "");
+        temporaryField.style.position = "fixed";
+        temporaryField.style.left = "-9999px";
+        temporaryField.style.opacity = "0";
+        document.body.appendChild(temporaryField);
+        temporaryField.select();
 
-        setTimeout(() => {
-            button.textContent = originalText;
-        }, 1500);
+        let copied = false;
+        try {
+            copied = document.execCommand("copy");
+        } finally {
+            temporaryField.remove();
+        }
+        return copied;
+    };
+
+    button.addEventListener("click", async () => {
+        const accountNumber = accountElement.textContent.trim();
+        if (!accountNumber) {
+            feedback.textContent = "The account number is not available.";
+            return;
+        }
+
+        const originalLabel = button.textContent.trim();
+        button.disabled = true;
+
+        try {
+            let copied = false;
+
+            if (navigator.clipboard && window.isSecureContext) {
+                try {
+                    await navigator.clipboard.writeText(accountNumber);
+                    copied = true;
+                } catch (error) {
+                    copied = copyWithFallback(accountNumber);
+                }
+            } else {
+                copied = copyWithFallback(accountNumber);
+            }
+
+            if (copied) {
+                button.textContent = "Copied";
+                feedback.textContent = "Account number copied.";
+                window.setTimeout(() => {
+                    button.textContent = originalLabel;
+                }, 1500);
+            } else {
+                feedback.textContent = "Copy was unavailable. Select the account number to copy it manually.";
+            }
+        } catch (error) {
+            feedback.textContent = "Copy was unavailable. Select the account number to copy it manually.";
+        } finally {
+            button.disabled = false;
+        }
     });
-}
+})();
 </script>
 
 {% endblock %}
