@@ -104,3 +104,20 @@ No group lifecycle, contribution, payout, membership, account, payment, database
 After pulling, review the journey at desktop, tablet, and mobile widths. Confirm that it glides continuously, the repeated sequence has no visible gap or jump, and hovering over the section pauses the animation. Moving the pointer away should resume movement automatically.
 
 The full Django test suite previously passed 688 tests in 108.935 seconds. That test run predates this CSS/template-only marquee correction; the current change still requires a local browser check.
+
+
+## 10. Journey marquee content-height refinement
+
+The journey marquee no longer forces the cards to fill an oversized shared row.
+
+- The marquee track and each duplicated card group align to the top rather than stretching vertically.
+- Each journey item uses natural content height, with no forced minimum height.
+- The description row sizes to its text instead of expanding to fill unused grid space.
+- Top and bottom marquee padding are reduced.
+- Individual vertical dividers now end with the corresponding card content.
+
+The continuous translate animation and hover-to-pause behavior are unchanged.
+
+### Verification
+
+Review the section on desktop and mobile widths. Confirm the card separators end at their own content height and there is no unnecessary empty space beneath the content. Confirm the marquee continues moving and pauses only while hovered.
