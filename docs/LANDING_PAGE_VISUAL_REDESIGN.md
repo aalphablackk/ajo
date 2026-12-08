@@ -84,41 +84,23 @@ python manage.py test
 Manually verify keyboard tab navigation on both shared layouts and test account-number copy on the contribution page in a secure browser context. Also test the manual fallback where the Clipboard API is unavailable.
 
 
-## 8. Horizontal Ajo journey slider
 
-The eight lifecycle steps now sit in one horizontal track instead of wrapping into a second row.
+## 8. Continuous horizontal Ajo journey marquee
 
-- Desktop shows up to four steps at a time; tablet shows two; mobile shows one full step with a preview of the next.
-- Visitors can move one step at a time with previous/next controls, horizontal trackpad scrolling, or touch swipes.
-- The track uses scroll snapping so each step settles cleanly into place.
-- A live status indicates which steps are currently in view.
-- The slider supports keyboard focus and left/right arrow navigation.
-- Reduced-motion preferences disable smooth programmatic sliding.
-- Native horizontal scrolling remains available if JavaScript is disabled; navigation buttons appear only when the slider script is active.
+The eight lifecycle steps are displayed as a single continuous horizontal track.
+
+- The track translates steadily from right to left using a linear CSS animation.
+- A second identical set of the eight steps follows the first set, allowing the animation to repeat seamlessly.
+- Hovering anywhere over the journey pauses the track; moving the pointer away resumes it.
+- There are no carousel buttons, step controls, manual slide actions, snapping, or JavaScript timers.
+- Card widths adapt for smaller screens while all eight steps remain on the same horizontal line.
+- The duplicate set is hidden from assistive technology so screen readers encounter the eight actual steps only.
+- The movement is isolated to the homepage journey section.
 
 No group lifecycle, contribution, payout, membership, account, payment, database, or production configuration logic was changed.
 
-### Verification for the slider
-
-After pulling this commit, review the homepage at desktop, tablet and mobile widths. Confirm the steps remain in one row, the controls disable correctly at either end, touch/trackpad scrolling works, and the journey finish panel remains below the slider. Also check the browser console for JavaScript errors.
-
-The full Django test suite was run by the user before this slider change: 688 tests passed in 108.935 seconds, and `python manage.py check` reported no issues. The slider change is front-end only and has not yet been browser-tested or re-tested locally.
-
-
-## 9. Automatic journey movement
-
-The horizontal journey now advances automatically, one step at a time, every 4.2 seconds.
-
-- A duplicated set of steps sits before and after the original sequence so automatic movement can loop continuously in either direction without an obvious jump.
-- A pause/play control lets visitors stop or restart automatic movement.
-- Previous and next arrows remain available.
-- Movement pauses while the visitor hovers over or focuses the slider, while touch interaction is taking place, and when the browser tab is hidden or the slider is outside the viewport.
-- Automatic movement is disabled when the visitor has enabled the operating system's reduced-motion preference.
-- The duplicated cards are hidden from assistive technology; the original eight steps remain the accessible sequence.
-- The status shows the leading step number without announcing every automatic movement to screen readers.
-
-The automatic movement is implemented only in the homepage slider. It does not affect application pages or group workflows.
-
 ### Verification
 
-After pulling, check that the slider starts moving when it enters view, advances one step at a time, loops back smoothly, pauses on hover/focus, and responds to the pause/play button. Check reduced-motion behavior and phone touch scrolling as well.
+After pulling, review the journey at desktop, tablet, and mobile widths. Confirm that it glides continuously, the repeated sequence has no visible gap or jump, and hovering over the section pauses the animation. Moving the pointer away should resume movement automatically.
+
+The full Django test suite previously passed 688 tests in 108.935 seconds. That test run predates this CSS/template-only marquee correction; the current change still requires a local browser check.
