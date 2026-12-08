@@ -202,24 +202,66 @@
 @media (max-width: 767.98px) {
     .tour-guide-section .tour-section-heading { margin-bottom: 24px; }
 
+    /* Keep each card inside the phone viewport with room to preview the next. */
+    .tour-journey-marquee {
+        margin-top: 24px;
+    }
+
+    .tour-journey-marquee-track {
+        animation-duration: 92s;
+    }
+
     .tour-journey-marquee .tour-journey-grid {
         align-items: flex-start;
-        gap: 16px;
-        padding: 12px 16px 12px 2px;
+        gap: 14px;
+        padding: 10px 14px 10px 2px;
     }
 
     .tour-guide-section .tour-journey-grid .journey-step {
-        flex-basis: min(82vw, 360px);
+        flex-basis: min(calc(100vw - 64px), 360px);
+        max-width: calc(100vw - 64px);
+        min-width: 0;
         min-height: 0;
         height: fit-content;
         align-self: flex-start;
-        padding: 8px 16px 0 0;
+        grid-template-columns: 38px minmax(0, 1fr);
+        column-gap: 10px;
+        padding: 8px 12px 0 0;
+        overflow-wrap: anywhere;
+    }
+
+    .tour-guide-section .tour-journey-grid .journey-step h3,
+    .tour-guide-section .tour-journey-grid .journey-step p {
+        min-width: 0;
+        max-width: 100%;
+        overflow-wrap: anywhere;
+    }
+
+    .tour-guide-section .tour-journey-grid .journey-step h3 {
+        font-size: .96rem;
+        line-height: 1.32;
+    }
+
+    .tour-guide-section .tour-journey-grid .journey-step p {
+        font-size: .8rem;
+        line-height: 1.58;
     }
 
     .tour-role-card { padding: 23px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
+    .tour-journey-marquee {
+        overflow-x: auto;
+        scrollbar-width: thin;
+    }
+
+    .tour-journey-marquee-track {
+        animation: none !important;
+        transform: none !important;
+        will-change: auto;
+    }
+
     .has-ajo-scroll-motion .public-body [data-scroll-reveal],
     .has-ajo-scroll-motion .public-body [data-scroll-reveal].is-revealed {
         opacity: 1 !important;
