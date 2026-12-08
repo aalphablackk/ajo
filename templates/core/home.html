@@ -107,13 +107,16 @@
         </div>
         <div class="tour-journey-carousel" data-journey-carousel>
             <div class="tour-journey-controls" aria-label="Journey slider controls">
-                <p class="tour-journey-status" data-journey-status aria-live="polite">8 steps in the AjoCircle journey</p>
+                <p class="tour-journey-status" data-journey-status aria-live="off">Step 1 of 8 · moving automatically</p>
                 <div class="tour-journey-control-buttons">
                     <button class="tour-journey-arrow" type="button" data-journey-previous aria-label="Show previous steps" aria-controls="tour-journey-viewport" disabled>
                         <span aria-hidden="true">&larr;</span>
                     </button>
-                    <button class="tour-journey-arrow" type="button" data-journey-next aria-label="Show next steps" aria-controls="tour-journey-viewport">
+                    <button class="tour-journey-arrow" type="button" data-journey-next aria-label="Show next step" aria-controls="tour-journey-viewport">
                         <span aria-hidden="true">&rarr;</span>
+                    </button>
+                    <button class="tour-journey-arrow tour-journey-toggle" type="button" data-journey-toggle aria-label="Pause automatic movement" aria-pressed="true" title="Pause automatic movement">
+                        <span aria-hidden="true" data-journey-toggle-icon>Ⅱ</span>
                     </button>
                 </div>
             </div>
