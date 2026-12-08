@@ -56,3 +56,29 @@ This change has not yet been browser-tested locally or deployed to production. D
 ## 6. Design rollback note
 
 On 2026-12-08, the subsequent template-pattern cleanup was rolled back at the user's request. The homepage, landing styles, and scroll-motion script have been restored to the first redesign pass. The earlier cleanup was considered too far from the previously approved appearance. This restoration is confined to the feature branch; `master` and the production deployment were not changed.
+
+## 7. Shared template and usability pass
+
+A small template-focused pass was added after the visual work:
+
+- Added a keyboard-accessible “Skip to main content” link to both public and authenticated layouts. The link appears only when focused, so it does not change the normal visual design.
+- Added matching main-content targets so keyboard users can bypass repeated navigation.
+- Added a preconnect hint for the existing Bootstrap CDN host.
+- Added explicit dimensions to shared brand-logo images to help reserve their layout space.
+- Updated remaining “Digital Ajo” references on invitation and contribution pages to the AjoCircle brand.
+- Added accessible progress text to the verified-contribution progress bar.
+- Improved the contribution account-number copy button with a Clipboard API path, a fallback copy method, and an accessible success/failure message.
+- Kept Bootstrap and shared app script loading order unchanged because page-specific scripts may depend on Bootstrap being available.
+
+No Django views, models, permissions, payment handling, group lifecycle logic, or database schema were changed.
+
+### Verification
+
+Still required locally on the feature branch:
+
+```powershell
+python manage.py check
+python manage.py test
+```
+
+Manually verify keyboard tab navigation on both shared layouts and test account-number copy on the contribution page in a secure browser context. Also test the manual fallback where the Clipboard API is unavailable.
