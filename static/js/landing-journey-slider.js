@@ -150,7 +150,7 @@
 
                 if (direction > 0) {
                     target = currentIndex === originalSteps.length - 1
-                        ? originalStarts[0] + (cycleWidth * 2)
+                        ? originalStarts[0] + cycleWidth
                         : originalStarts[currentIndex + 1];
                 } else {
                     target = currentIndex === 0
