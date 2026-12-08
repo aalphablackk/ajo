@@ -103,3 +103,22 @@ No group lifecycle, contribution, payout, membership, account, payment, database
 After pulling this commit, review the homepage at desktop, tablet and mobile widths. Confirm the steps remain in one row, the controls disable correctly at either end, touch/trackpad scrolling works, and the journey finish panel remains below the slider. Also check the browser console for JavaScript errors.
 
 The full Django test suite was run by the user before this slider change: 688 tests passed in 108.935 seconds, and `python manage.py check` reported no issues. The slider change is front-end only and has not yet been browser-tested or re-tested locally.
+
+
+## 9. Automatic journey movement
+
+The horizontal journey now advances automatically, one step at a time, every 4.2 seconds.
+
+- A duplicated set of steps sits before and after the original sequence so automatic movement can loop continuously in either direction without an obvious jump.
+- A pause/play control lets visitors stop or restart automatic movement.
+- Previous and next arrows remain available.
+- Movement pauses while the visitor hovers over or focuses the slider, while touch interaction is taking place, and when the browser tab is hidden or the slider is outside the viewport.
+- Automatic movement is disabled when the visitor has enabled the operating system's reduced-motion preference.
+- The duplicated cards are hidden from assistive technology; the original eight steps remain the accessible sequence.
+- The status shows the leading step number without announcing every automatic movement to screen readers.
+
+The automatic movement is implemented only in the homepage slider. It does not affect application pages or group workflows.
+
+### Verification
+
+After pulling, check that the slider starts moving when it enters view, advances one step at a time, loops back smoothly, pauses on hover/focus, and responds to the pause/play button. Check reduced-motion behavior and phone touch scrolling as well.
