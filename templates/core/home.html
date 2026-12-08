@@ -105,31 +105,27 @@
                 </article>
             </div>
         </div>
-        <div class="tour-journey-carousel" data-journey-carousel>
-            <div class="tour-journey-controls" aria-label="Journey slider controls">
-                <p class="tour-journey-status" data-journey-status aria-live="off">Step 1 of 8 · moving automatically</p>
-                <div class="tour-journey-control-buttons">
-                    <button class="tour-journey-arrow" type="button" data-journey-previous aria-label="Show previous steps" aria-controls="tour-journey-viewport" disabled>
-                        <span aria-hidden="true">&larr;</span>
-                    </button>
-                    <button class="tour-journey-arrow" type="button" data-journey-next aria-label="Show next step" aria-controls="tour-journey-viewport">
-                        <span aria-hidden="true">&rarr;</span>
-                    </button>
-                    <button class="tour-journey-arrow tour-journey-toggle" type="button" data-journey-toggle aria-label="Pause automatic movement" aria-pressed="true" title="Pause automatic movement">
-                        <span aria-hidden="true" data-journey-toggle-icon>Ⅱ</span>
-                    </button>
+        <div class="tour-journey-marquee" role="region" aria-label="AjoCircle journey from account creation to final payout">
+            <div class="tour-journey-marquee-track">
+                <div class="journey-grid tour-journey-grid tour-journey-marquee-group">
+                    <article class="journey-step"><span class="journey-step-number">01</span><span class="tour-step-owner">YOU</span><h3>Create your account</h3><p>Register with your name, email and phone number. Verify your email before signing in.</p></article>
+                    <article class="journey-step"><span class="journey-step-number">02</span><span class="tour-step-owner">GROUP OWNER</span><h3>Set up the group</h3><p>Choose a group name, contribution amount, payment frequency and member limit. Share the invite link.</p></article>
+                    <article class="journey-step"><span class="journey-step-number">03</span><span class="tour-step-owner">OWNER + MEMBERS</span><h3>Build the group</h3><p>People request to join. The owner reviews requests and approves the members who will take part.</p></article>
+                    <article class="journey-step"><span class="journey-step-number">04</span><span class="tour-step-owner">GROUP OWNER</span><h3>Plan the Ajo cycle</h3><p>Select participants, set the payout order and confirm the rotation with the group.</p></article>
+                    <article class="journey-step"><span class="journey-step-number">05</span><span class="tour-step-owner">GROUP OWNER</span><h3>Add payment instructions</h3><p>Save the bank details members should use. Members send money directly through their agreed bank or payment channel.</p></article>
+                    <article class="journey-step"><span class="journey-step-number">06</span><span class="tour-step-owner">GROUP OWNER</span><h3>Set dates and activate</h3><p>Choose the first payout date and review the setup. Activate the cycle when the group is ready.</p></article>
+                    <article class="journey-step"><span class="journey-step-number">07</span><span class="tour-step-owner">MEMBERS + OWNER</span><h3>Submit and review contributions</h3><p>Members record their payment and can attach evidence. The owner checks the transfer and updates its status.</p></article>
+                    <article class="journey-step"><span class="journey-step-number">08</span><span class="tour-step-owner">OWNER + RECIPIENT</span><h3>Record each payout and move forward</h3><p>The owner records a payout. The recipient confirms receipt or raises a dispute. The owner advances the round when it is due.</p></article>
                 </div>
-            </div>
-            <div class="tour-journey-viewport" id="tour-journey-viewport" data-journey-viewport tabindex="0" role="region" aria-roledescription="carousel" aria-label="Eight steps from account creation to final payout">
-                <div class="journey-grid tour-journey-grid" data-scroll-stagger data-journey-track>
-            <article class="journey-step" data-scroll-reveal role="group" aria-roledescription="slide" aria-label="Step 01 of 08"><span class="journey-step-number">01</span><span class="tour-step-owner">YOU</span><h3>Create your account</h3><p>Register with your name, email and phone number. Verify your email before signing in.</p></article>
-            <article class="journey-step" data-scroll-reveal role="group" aria-roledescription="slide" aria-label="Step 02 of 08"><span class="journey-step-number">02</span><span class="tour-step-owner">GROUP OWNER</span><h3>Set up the group</h3><p>Choose a group name, contribution amount, payment frequency and member limit. Share the invite link.</p></article>
-            <article class="journey-step" data-scroll-reveal role="group" aria-roledescription="slide" aria-label="Step 03 of 08"><span class="journey-step-number">03</span><span class="tour-step-owner">OWNER + MEMBERS</span><h3>Build the group</h3><p>People request to join. The owner reviews requests and approves the members who will take part.</p></article>
-            <article class="journey-step" data-scroll-reveal role="group" aria-roledescription="slide" aria-label="Step 04 of 08"><span class="journey-step-number">04</span><span class="tour-step-owner">GROUP OWNER</span><h3>Plan the Ajo cycle</h3><p>Select participants, set the payout order and confirm the rotation with the group.</p></article>
-            <article class="journey-step" data-scroll-reveal role="group" aria-roledescription="slide" aria-label="Step 05 of 08"><span class="journey-step-number">05</span><span class="tour-step-owner">GROUP OWNER</span><h3>Add payment instructions</h3><p>Save the bank details members should use. Members send money directly through their agreed bank or payment channel.</p></article>
-            <article class="journey-step" data-scroll-reveal role="group" aria-roledescription="slide" aria-label="Step 06 of 08"><span class="journey-step-number">06</span><span class="tour-step-owner">GROUP OWNER</span><h3>Set dates and activate</h3><p>Choose the first payout date and review the setup. Activate the cycle when the group is ready.</p></article>
-            <article class="journey-step" data-scroll-reveal role="group" aria-roledescription="slide" aria-label="Step 07 of 08"><span class="journey-step-number">07</span><span class="tour-step-owner">MEMBERS + OWNER</span><h3>Submit and review contributions</h3><p>Members record their payment and can attach evidence. The owner checks the transfer and updates its status.</p></article>
-            <article class="journey-step" data-scroll-reveal role="group" aria-roledescription="slide" aria-label="Step 08 of 08"><span class="journey-step-number">08</span><span class="tour-step-owner">OWNER + RECIPIENT</span><h3>Record each payout and move forward</h3><p>The owner records a payout. The recipient confirms receipt or raises a dispute. The owner advances the round when it is due.</p></article>
+                <div class="journey-grid tour-journey-grid tour-journey-marquee-group" aria-hidden="true">
+                    <article class="journey-step"><span class="journey-step-number">01</span><span class="tour-step-owner">YOU</span><h3>Create your account</h3><p>Register with your name, email and phone number. Verify your email before signing in.</p></article>
+                    <article class="journey-step"><span class="journey-step-number">02</span><span class="tour-step-owner">GROUP OWNER</span><h3>Set up the group</h3><p>Choose a group name, contribution amount, payment frequency and member limit. Share the invite link.</p></article>
+                    <article class="journey-step"><span class="journey-step-number">03</span><span class="tour-step-owner">OWNER + MEMBERS</span><h3>Build the group</h3><p>People request to join. The owner reviews requests and approves the members who will take part.</p></article>
+                    <article class="journey-step"><span class="journey-step-number">04</span><span class="tour-step-owner">GROUP OWNER</span><h3>Plan the Ajo cycle</h3><p>Select participants, set the payout order and confirm the rotation with the group.</p></article>
+                    <article class="journey-step"><span class="journey-step-number">05</span><span class="tour-step-owner">GROUP OWNER</span><h3>Add payment instructions</h3><p>Save the bank details members should use. Members send money directly through their agreed bank or payment channel.</p></article>
+                    <article class="journey-step"><span class="journey-step-number">06</span><span class="tour-step-owner">GROUP OWNER</span><h3>Set dates and activate</h3><p>Choose the first payout date and review the setup. Activate the cycle when the group is ready.</p></article>
+                    <article class="journey-step"><span class="journey-step-number">07</span><span class="tour-step-owner">MEMBERS + OWNER</span><h3>Submit and review contributions</h3><p>Members record their payment and can attach evidence. The owner checks the transfer and updates its status.</p></article>
+                    <article class="journey-step"><span class="journey-step-number">08</span><span class="tour-step-owner">OWNER + RECIPIENT</span><h3>Record each payout and move forward</h3><p>The owner records a payout. The recipient confirms receipt or raises a dispute. The owner advances the round when it is due.</p></article>
                 </div>
             </div>
         </div>
@@ -187,5 +183,4 @@
 
 {% block extra_js %}
 <script src="{% static 'js/landing-motion.js' %}" defer></script>
-<script src="{% static 'js/landing-journey-slider.js' %}" defer></script>
 {% endblock %}
