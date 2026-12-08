@@ -1,176 +1,9 @@
 /*
- * AjoCircle landing-page refinements.
- * Homepage only: do not alter authenticated application pages.
- *
- * Design intent:
- * - Use direct product language instead of generic marketing slogans.
- * - Prefer editorial structure and clear dividers over repeated cards.
- * - Avoid decorative gradients, floating UI badges and oversized shadows.
- * - Keep motion restrained and limited to meaningful section entrances.
+ * AjoCircle landing-page experience refinements.
+ * Loaded only by templates/core/home.html so the authenticated application
+ * and other public pages retain their existing motion and layout behaviour.
  */
 
-.tour-hero {
-    padding: clamp(58px, 7vw, 82px) 0;
-    overflow: hidden;
-    background: #f7f7f1;
-}
-
-.tour-hero .hero-content { max-width: 610px; }
-
-.tour-hero .hero-label {
-    display: block;
-    padding: 0;
-    border: 0;
-    border-radius: 0;
-    color: #6b765f;
-    background: transparent;
-    font-size: .7rem;
-    font-weight: 750;
-    letter-spacing: .12em;
-    text-transform: uppercase;
-}
-
-.tour-hero .hero-label-dot { display: none; }
-
-.tour-hero .hero-title {
-    max-width: 620px;
-    margin: 20px 0 18px;
-    font-size: clamp(2.55rem, 4.8vw, 4.15rem);
-    font-weight: 780;
-    letter-spacing: -.06em;
-    line-height: 1.04;
-}
-
-.tour-hero .hero-title span { color: #087448; }
-
-.tour-hero .hero-description {
-    max-width: 530px;
-    color: #59675e;
-    font-size: 1rem;
-    line-height: 1.75;
-}
-
-.tour-hero .hero-actions { gap: 12px; margin-top: 24px; }
-
-.tour-hero .hero-trust-note {
-    display: block;
-    margin-top: 22px;
-    color: #68756c;
-    font-size: .8rem;
-    line-height: 1.6;
-}
-
-.hero-record-board {
-    max-width: 560px;
-    margin-left: auto;
-    padding: 10px 0 10px 30px;
-    border-left: 2px solid #0b7650;
-    color: #1b2b21;
-}
-
-.hero-record-board-top {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 16px;
-    padding-bottom: 13px;
-    border-bottom: 1px solid #d9dfd4;
-    color: #727b6e;
-    font-size: .64rem;
-    font-weight: 750;
-    letter-spacing: .1em;
-}
-
-.hero-record-board-top span:last-child { color: #8b744b; font-size: .6rem; }
-
-.hero-record-board-heading { padding: 24px 0 20px; }
-
-.hero-record-board-heading p {
-    margin: 0 0 8px;
-    color: #087448;
-    font-size: .65rem;
-    font-weight: 800;
-    letter-spacing: .1em;
-}
-
-.hero-record-board-heading h2 {
-    margin: 0 0 5px;
-    color: #1b2b21;
-    font-size: clamp(1.55rem, 2.6vw, 2.05rem);
-    font-weight: 760;
-    letter-spacing: -.045em;
-}
-
-.hero-record-board-heading > span { color: #6c786e; font-size: .84rem; }
-.hero-record-list { border-top: 1px solid #d9dfd4; }
-
-.hero-record-row {
-    display: grid;
-    grid-template-columns: 34px minmax(0, 1fr);
-    gap: 12px;
-    align-items: start;
-    padding: 16px 0;
-    border-bottom: 1px solid #d9dfd4;
-}
-
-.hero-record-index {
-    padding-top: 2px;
-    color: #8a744d;
-    font-size: .72rem;
-    font-weight: 800;
-    font-variant-numeric: tabular-nums;
-}
-
-.hero-record-row strong,
-.hero-record-row small { display: block; }
-
-.hero-record-row strong { color: #223329; font-size: .91rem; font-weight: 750; }
-
-.hero-record-row small {
-    margin-top: 3px;
-    color: #68756c;
-    font-size: .77rem;
-    line-height: 1.5;
-}
-
-.hero-record-footnote {
-    max-width: 450px;
-    margin: 16px 0 0;
-    color: #68756c;
-    font-size: .74rem;
-    line-height: 1.6;
-}
-
-/* Benefits: plain columns, not three decorated feature cards. */
-.tour-benefits {
-    padding: 0;
-    border-top: 1px solid #e3e6de;
-    border-bottom: 1px solid #e3e6de;
-    background: #fff;
-}
-
-.tour-benefits .row { --bs-gutter-x: 0; }
-
-.tour-benefits .benefit-item {
-    height: 100%;
-    padding: 22px 26px 22px 0;
-    border-right: 1px solid #e3e6de;
-}
-
-.tour-benefits .col-md-4:not(:first-child) .benefit-item { padding-left: 26px; }
-.tour-benefits .col-md-4:last-child .benefit-item { border-right: 0; }
-
-.tour-benefits .benefit-item strong { color: #203329; font-size: .9rem; font-weight: 760; }
-
-.tour-benefits .benefit-item p {
-    max-width: 320px;
-    margin-top: 5px;
-    color: #6b776e;
-    font-size: .78rem;
-    line-height: 1.55;
-}
-
-/* Product tour: editorial layout with rules, numbers and whitespace. */
 .tour-guide-section { background: #f7f7f1; }
 
 .tour-guide-section .tour-section-heading {
@@ -182,107 +15,38 @@
 .tour-guide-section .tour-section-heading h2 {
     max-width: 760px;
     font-size: clamp(2rem, 4.1vw, 3.05rem);
-    line-height: 1.08;
+    line-height: 1.06;
 }
 
 .tour-guide-section .tour-section-heading > p { max-width: 650px; }
 
-.tour-guide-section .tour-start-panel {
-    display: grid;
-    grid-template-columns: minmax(220px, .8fr) minmax(0, 1.5fr);
-    gap: 28px;
-    max-width: none;
-    margin: 0 0 36px;
-    padding: 24px 0 28px;
-    border: 0;
-    border-top: 1px solid #d9dfd4;
-    border-bottom: 1px solid #d9dfd4;
-    border-radius: 0;
-    background: transparent;
-    box-shadow: none;
-}
-
-.tour-start-heading { align-self: center; padding: 0 16px 0 0; }
-
-.tour-start-heading h3 {
-    max-width: 340px;
-    color: #203329;
-    font-size: clamp(1.35rem, 2.5vw, 1.8rem);
-    font-weight: 760;
-    letter-spacing: -.04em;
-    line-height: 1.18;
-}
-
-.tour-start-heading p { max-width: 350px; color: #68756c; font-size: .85rem; line-height: 1.65; }
-
-.tour-start-options {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 0;
-}
-
-.tour-start-option {
-    display: flex;
-    align-items: flex-start;
-    gap: 15px;
-    min-width: 0;
-    padding: 12px 22px;
-    border: 0;
-    border-left: 1px solid #d9dfd4;
-    border-radius: 0;
-    background: transparent;
-    transition: none;
-}
-
-.tour-start-option:hover { transform: none; border-color: #d9dfd4; box-shadow: none; }
-
-.tour-start-option-icon {
-    display: block;
-    width: auto;
-    height: auto;
-    flex: 0 0 auto;
-    padding-top: 2px;
-    border: 0;
-    border-radius: 0;
-    color: #8a744d;
-    background: transparent;
-    font-size: .78rem;
-    font-weight: 800;
-}
-
-.tour-start-option h4 { color: #203329; font-size: .94rem; font-weight: 760; }
-.tour-start-option p { color: #68756c; font-size: .8rem; line-height: 1.6; }
-.tour-start-option a { color: #087448; font-size: .8rem; font-weight: 750; }
-
-/* Eight-step journey: no floating cards, pills or hover choreography. */
 .tour-journey-grid {
     grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: 0 28px;
-    margin-top: 32px;
-    border-top: 1px solid #d9dfd4;
+    margin-top: 34px;
+    border-top: 1px solid #dbe4dc;
 }
 
 .tour-guide-section .tour-journey-grid .journey-step {
     display: grid;
-    grid-template-columns: 30px minmax(0, 1fr);
+    grid-template-columns: 44px minmax(0, 1fr);
     grid-template-rows: auto auto 1fr;
     align-content: start;
     align-items: start;
-    column-gap: 12px;
+    column-gap: 14px;
     row-gap: 0;
     min-height: 0;
-    padding: 22px 8px 25px 0;
+    padding: 24px 8px 27px 0;
     border: 0;
-    border-bottom: 1px solid #d9dfd4;
+    border-bottom: 1px solid #dbe4dc;
     border-radius: 0;
     background: transparent;
     box-shadow: none;
     transform: none;
-    transition: none;
 }
 
 .tour-guide-section .tour-journey-grid .journey-step:hover {
-    border-color: #d9dfd4;
+    border-color: #a8cbb4;
     background: transparent;
     box-shadow: none;
     transform: none;
@@ -291,213 +55,116 @@
 .tour-guide-section .tour-journey-grid .journey-step-number {
     grid-column: 1;
     grid-row: 1 / span 3;
-    display: inline;
-    width: auto;
-    height: auto;
-    margin: 1px 0 0;
-    padding: 0;
-    border: 0;
-    border-radius: 0;
-    color: #8a744d;
-    background: transparent;
-    font-size: .75rem;
-    font-weight: 800;
-    font-variant-numeric: tabular-nums;
+    display: inline-flex;
+    width: 40px;
+    height: 40px;
+    align-items: center;
+    justify-content: center;
+    margin: 0;
+    border: 1px solid #d6e8da;
+    border-radius: 50%;
+    color: #075f3b;
+    background: #eaf3e9;
+    font-size: .77rem;
+    font-weight: 850;
 }
 
 .tour-guide-section .tour-journey-grid .tour-step-owner {
     grid-column: 2;
     grid-row: 1;
     margin: 2px 0 8px;
-    color: #7b806f;
-    font-size: .59rem;
-    letter-spacing: .075em;
+    color: #8a7043;
+    font-size: .61rem;
+    letter-spacing: .095em;
 }
 
 .tour-guide-section .tour-journey-grid .journey-step h3 {
     grid-column: 2;
     grid-row: 2;
     margin: 0 0 8px;
-    color: #203329;
-    font-size: .98rem;
-    font-weight: 740;
-    letter-spacing: -.02em;
+    font-size: 1rem;
     line-height: 1.35;
 }
 
 .tour-guide-section .tour-journey-grid .journey-step p {
     grid-column: 2;
     grid-row: 3;
-    color: #68756c;
-    font-size: .82rem;
-    line-height: 1.65;
+    font-size: .84rem;
+    line-height: 1.68;
 }
 
-.tour-guide-section .journey-finish {
-    border: 0;
-    border-top: 1px solid #cfd9cf;
-    border-radius: 0;
-    background: transparent;
+.tour-guide-section .tour-start-panel {
+    border-radius: 13px;
+    box-shadow: 0 8px 24px rgba(20, 48, 32, .045);
 }
 
-/* Roles and features: use content hierarchy rather than nested panels. */
+.tour-guide-section .tour-start-option {
+    border-radius: 10px;
+    background: #f8faf6;
+}
+
 .tour-roles-section { background: #fff; }
 
 .tour-role-card {
-    height: 100%;
-    padding: 25px 10px 12px;
     border: 0;
-    border-top: 1px solid #d9dfd4;
+    border-top: 2px solid #0a8050;
     border-radius: 0;
-    background: transparent;
+    background: #f8f8f2;
     box-shadow: none;
 }
-
-.tour-role-card h3 { color: #203329; font-size: 1.35rem; font-weight: 760; }
-.tour-role-card ul { gap: 10px; color: #68756c; font-size: .86rem; }
-
-.features-section { background: #f7f7f1; }
-
-.features-heading {
-    max-width: 470px;
-    color: #203329;
-    font-size: clamp(2rem, 3.6vw, 2.8rem);
-    font-weight: 760;
-    letter-spacing: -.055em;
-    line-height: 1.08;
-}
-
-.features-heading span { color: #087448; }
-
-.features-section .feature-list {
-    display: block;
-    padding: 0;
-    border: 0;
-    border-top: 1px solid #d9dfd4;
-    border-radius: 0;
-    background: transparent;
-    box-shadow: none;
-}
-
-.features-section .feature-row { padding: 18px 0; border-bottom: 1px solid #d9dfd4; }
-.features-section .feature-row + .feature-row { border-top: 0; }
-
-.features-section .feature-check {
-    flex: 0 0 auto;
-    width: 20px;
-    height: 20px;
-    color: #087448;
-    background: transparent;
-    font-size: .9rem;
-}
-
-/* Financial responsibility remains prominent without another card. */
-.tour-transparency-section { background: #fff; }
 
 .tour-disclosure-card {
-    padding: 6px 0 6px 24px;
     border: 0;
-    border-left: 2px solid #c39b42;
-    border-radius: 0;
-    background: transparent;
+    border-left: 3px solid #c39b42;
+    border-radius: 0 12px 12px 0;
+    background: #f7f7f1;
     box-shadow: none;
 }
 
-.tour-existing-card {
-    align-items: center;
-    padding: 28px 0;
-    border: 0;
-    border-top: 1px solid #d9dfd4;
-    border-bottom: 1px solid #d9dfd4;
-    border-radius: 0;
-    background: transparent;
-}
-
-/* Final CTA: one solid brand surface, not a gradient banner. */
-.closing-section { background: #fff; }
-
-.closing-card {
-    border-radius: 8px;
-    background: #075b3a;
-    box-shadow: none;
-}
-
-.closing-card .btn { border-radius: 6px; }
-
-@media (max-width: 991.98px) {
-    .tour-journey-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 22px; }
-}
-
-@media (max-width: 767.98px) {
-    .tour-benefits .benefit-item,
-    .tour-benefits .col-md-4:not(:first-child) .benefit-item {
-        padding: 18px 0;
-        border-right: 0;
-        border-bottom: 1px solid #e3e6de;
-    }
-
-    .tour-benefits .col-md-4:last-child .benefit-item { border-bottom: 0; }
-    .tour-guide-section .tour-section-heading { margin-bottom: 24px; }
-
-    .tour-guide-section .tour-start-panel {
-        grid-template-columns: 1fr;
-        gap: 14px;
-        padding: 20px 0;
-    }
-
-    .tour-start-options { grid-template-columns: 1fr; gap: 12px; }
-
-    .tour-start-option {
-        padding: 12px 0;
-        border-left: 0;
-        border-top: 1px solid #d9dfd4;
-    }
-
-    .tour-journey-grid { grid-template-columns: 1fr; gap: 0; }
-    .tour-guide-section .tour-journey-grid .journey-step { padding: 18px 0 20px; }
-    .tour-role-card { padding: 22px 0 10px; }
-    .tour-disclosure-card { padding-left: 18px; }
-
-    .tour-existing-card {
-        align-items: flex-start;
-        flex-direction: column;
-        gap: 18px;
-    }
-}
-
-@media (max-width: 575.98px) {
-    .tour-hero { padding-top: 45px; padding-bottom: 48px; }
-
-    .tour-hero .hero-title { font-size: clamp(2.35rem, 10vw, 3.2rem); }
-
-    .hero-record-board {
-        margin-top: 10px;
-        padding-left: 18px;
-    }
-
-    .tour-guide-section .tour-section-heading h2 {
-        font-size: clamp(1.85rem, 8vw, 2.45rem);
-    }
-
-    .tour-guide-section .tour-journey-grid .journey-step {
-        grid-template-columns: 28px minmax(0, 1fr);
-        column-gap: 10px;
-    }
-}
-
-/* Motion reveals substantial sections only; no per-card cascade. */
+/* Scroll reveals are opt-in, homepage-only, and enabled only after the
+   JavaScript confirms IntersectionObserver and motion preferences. */
 .has-ajo-scroll-motion .public-body [data-scroll-reveal] {
     opacity: 0;
-    transform: translate3d(0, 12px, 0);
-    transition: opacity 440ms ease-out, transform 440ms ease-out;
+    transform: translate3d(0, 18px, 0);
+    transition:
+        opacity 560ms cubic-bezier(.2, .7, .2, 1),
+        transform 560ms cubic-bezier(.2, .7, .2, 1);
+    transition-delay: var(--ajo-reveal-delay, 0ms);
 }
 
-.has-ajo-scroll-motion .public-body [data-scroll-reveal="left"] { transform: translate3d(-12px, 0, 0); }
-.has-ajo-scroll-motion .public-body [data-scroll-reveal="right"] { transform: translate3d(12px, 0, 0); }
+.has-ajo-scroll-motion .public-body [data-scroll-reveal="left"] {
+    transform: translate3d(-20px, 0, 0);
+}
+
+.has-ajo-scroll-motion .public-body [data-scroll-reveal="right"] {
+    transform: translate3d(20px, 0, 0);
+}
 
 .has-ajo-scroll-motion .public-body [data-scroll-reveal].is-revealed {
     opacity: 1;
-    transform: none;
+    transform: translate3d(0, 0, 0);
+}
+
+@media (max-width: 991.98px) {
+    .tour-journey-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 0 22px;
+    }
+}
+
+@media (max-width: 767.98px) {
+    .tour-guide-section .tour-section-heading { margin-bottom: 24px; }
+
+    .tour-journey-grid {
+        grid-template-columns: 1fr;
+        gap: 0;
+    }
+
+    .tour-guide-section .tour-journey-grid .journey-step {
+        padding: 20px 0 22px;
+    }
+
+    .tour-role-card { padding: 23px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -506,5 +173,21 @@
         opacity: 1 !important;
         transform: none !important;
         transition: none !important;
+    }
+}
+
+@media (max-width: 575.98px) {
+    .tour-guide-section .tour-section-heading h2 {
+        font-size: clamp(1.85rem, 8vw, 2.45rem);
+    }
+
+    .tour-guide-section .tour-journey-grid .journey-step {
+        grid-template-columns: 42px minmax(0, 1fr);
+        column-gap: 12px;
+    }
+
+    .tour-guide-section .tour-journey-grid .journey-step-number {
+        width: 36px;
+        height: 36px;
     }
 }
