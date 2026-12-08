@@ -2,53 +2,51 @@
 
 **Branch:** `feature/landing-page-visual-redesign-motion`  
 **Base:** `master`  
-**Starting commit:** `e2733de575f2606f41eda414b9da7aa1de6c40fa`  
-**Status:** Initial implementation committed; local browser verification pending.
+**Status:** Visual refinement implemented on the feature branch; local browser verification pending.
 
-## 1. Audit findings
+## Design audit
 
-The landing page is rendered by `templates/core/home.html`, extending `templates/public_base.html`. Its page-specific styles are in `static/css/landing-tour.css`, while the shared visual system is in `static/css/app.css`.
+The initial landing page used several familiar template conventions: a generic stock-style hero photograph, floating promotional cards, many rounded white surfaces, repeated numbered badges, gradient backgrounds, and numerous simultaneous entrance animations.
 
-The original product-tour section used eight repeated white, rounded cards. The roles and feature sections also relied heavily on similar bordered surfaces. This made the page orderly, but visually repetitive.
+These conventions were visually consistent but made the page feel like a generic generated SaaS landing page rather than a product with its own identity.
 
-The shared stylesheet contains older animation keyframes and entrance-animation rules. A later performance-first override intentionally neutralises several page-wide animations and transforms. The shared `static/js/app.js` contains no homepage scroll-reveal implementation. Re-enabling those shared animations would risk changing dashboards and authenticated workflows.
+## Refinement decisions
 
-## 2. Initial implementation
+- Removed the generic hero photograph and floating promotional cards.
+- Replaced the hero visual with a clearly labelled illustrative Ajo group record, using product-specific concepts rather than invented performance metrics or account data.
+- Rewrote the hero message and selected section headings in direct, functional language.
+- Removed the decorative number pills from the benefits strip.
+- Reduced use of rounded cards, nested panels, gradients and heavy shadows.
+- Reworked the product-tour journey as an editorial sequence with simple dividers and plain step numbers.
+- Simplified role, feature and financial-disclosure sections so hierarchy comes from typography and spacing rather than repeated containers.
+- Changed the closing call to action from a gradient banner to one solid brand surface.
+- Reduced scroll motion to a small number of major section reveals. Removed per-card and per-row stagger effects.
+- Preserved reduced-motion and data-saving behaviour.
+- Kept all changes scoped to the public homepage; application dashboards and business logic were not changed.
 
-- Added `static/css/landing-experience.css`, loaded only by the homepage.
-- Reworked the eight-step journey from repeated elevated cards into a lighter editorial grid with numbered markers and restrained dividers.
-- Refined the product-tour heading to describe the full group lifecycle.
-- Reduced the visual weight of the role and financial-disclosure surfaces.
-- Added opt-in scroll-reveal attributes to homepage sections and grouped items.
-- Added `static/js/landing-motion.js` using `IntersectionObserver`.
-- Reveals run once as elements enter the viewport and use short, low-distance transitions.
-- Animation is skipped when reduced motion is requested, data saving is enabled, or `IntersectionObserver` is unavailable.
-- Content remains visible when JavaScript is disabled because the hidden state is activated only after observer setup.
-- Kept the changes isolated from the authenticated application and shared application JavaScript.
+## Files
 
-## 3. Scope deliberately not changed
+- `templates/core/home.html`
+- `static/css/landing-experience.css`
+- `static/js/landing-motion.js`
+- `docs/LANDING_PAGE_VISUAL_REDESIGN.md`
 
-- No group, contribution, payout, membership, notification, account, or payment logic.
-- No changes to Django views, models, URLs, permissions, database schema, or migrations.
-- No global re-enabling of legacy animations.
-- No changes to Vercel or production environment configuration.
+## Scope preserved
 
-## 4. Verification still required
+No changes were made to accounts, authentication, group membership, contribution submission, payout confirmation, disputes, notifications, payments, models, database schema, migrations, or Vercel configuration.
 
-Run locally on this branch:
+The illustrative record in the hero is labelled as an example. It does not claim to display a live user's account or current group data.
+
+## Verification required
+
+On the feature branch, run:
 
 ```powershell
 python manage.py check
 python manage.py test
+python manage.py collectstatic --noinput
 ```
 
-Then review the homepage at desktop, tablet, and mobile widths. Confirm that each reveal happens once, all content remains visible with reduced motion enabled, and the hero and primary calls to action remain immediately available.
+Then inspect the homepage at desktop, tablet and mobile widths. Check that the hero record fits, the eight-step journey remains readable, section reveals happen once, and reduced-motion users see all content immediately.
 
-This change has not yet been browser-tested locally or deployed to production. Do not merge until local tests and visual review are complete.
-
-## 5. Next design work
-
-- Replace generic stock imagery with authentic product UI screenshots where appropriate.
-- Refine the hero composition and typography so the brand feels less template-driven.
-- Add a distinctive product demonstration for contribution review and payout records.
-- Audit remaining spacing, contrast, mobile navigation, and footer destinations.
+This refinement has not yet been locally browser-tested or deployed. Do not merge or redeploy until the visual review and test suite are complete.
