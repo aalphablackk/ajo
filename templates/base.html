@@ -10,16 +10,18 @@
     <link rel="icon" type="image/svg+xml" href="{% static 'images/ajocircle-logo.svg' %}">
     <link rel="shortcut icon" type="image/svg+xml" href="{% static 'images/ajocircle-logo.svg' %}">
 
+    <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/css/bootstrap.min.css" rel="stylesheet">
     <link rel="stylesheet" href="{% static 'css/app.css' %}">
     <link rel="stylesheet" href="{% static 'css/responsive.css' %}">
     {% block extra_css %}{% endblock %}
 </head>
 <body class="app-body" data-unread-notification-count="{{ ajo_unread_notification_count|default:0 }}" data-notification-status-url="{% url 'groups:notification_status' %}">
+<a class="skip-to-content" href="#main-content">Skip to main content</a>
 <div class="app-shell">
     <aside class="app-sidebar d-none d-lg-flex">
         <a class="app-brand" href="{% url 'home' %}" aria-label="AjoCircle home">
-            <img class="app-brand-logo" src="{% static 'images/ajocircle-logo.svg' %}" alt="">
+            <img class="app-brand-logo" src="{% static 'images/ajocircle-logo.svg' %}" alt="" width="40" height="40">
             <span>
                 <span class="app-brand-name">AjoCircle</span>
                 <span class="app-brand-caption">Save together. Grow together.</span>
@@ -34,7 +36,7 @@
                 <button type="button" id="notificationSoundToggle" class="btn btn-outline-secondary btn-sm" aria-pressed="false">Enable notification sound</button>
             </div>
         {% endif %}
-        <main class="app-content">
+        <main class="app-content" id="main-content" tabindex="-1">
             {% include "components/messages.html" %}
             {% block content %}{% endblock %}
         </main>
