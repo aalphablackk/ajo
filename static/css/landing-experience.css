@@ -35,7 +35,7 @@
 .tour-journey-marquee-track {
     display: flex;
     width: max-content;
-    align-items: stretch;
+    align-items: flex-start;
     animation: ajo-journey-marquee 76s linear infinite;
     will-change: transform;
 }
@@ -52,12 +52,12 @@
 .tour-journey-marquee .tour-journey-grid {
     display: flex;
     flex: 0 0 auto;
-    align-items: stretch;
+    align-items: flex-start;
     gap: 28px;
     width: max-content;
     min-width: 0;
     margin: 0;
-    padding: 24px 28px 27px 2px;
+    padding: 12px 28px 12px 2px;
     border: 0;
 }
 
@@ -65,14 +65,16 @@
     display: grid;
     flex: 0 0 clamp(300px, 24vw, 390px);
     grid-template-columns: 44px minmax(0, 1fr);
-    grid-template-rows: auto auto 1fr;
+    grid-template-rows: auto auto auto;
     align-content: start;
     align-items: start;
     column-gap: 14px;
     row-gap: 0;
     min-width: 0;
-    min-height: 220px;
-    padding: 12px 18px 18px 0;
+    min-height: 0;
+    height: fit-content;
+    align-self: flex-start;
+    padding: 12px 18px 0 0;
     border: 0;
     border-right: 1px solid #dbe4dc;
     border-radius: 0;
@@ -187,8 +189,9 @@
 
 @media (max-width: 991.98px) {
     .tour-journey-marquee .tour-journey-grid {
+        align-items: flex-start;
         gap: 22px;
-        padding-right: 22px;
+        padding: 12px 22px 12px 2px;
     }
 
     .tour-guide-section .tour-journey-grid .journey-step {
@@ -200,14 +203,17 @@
     .tour-guide-section .tour-section-heading { margin-bottom: 24px; }
 
     .tour-journey-marquee .tour-journey-grid {
+        align-items: flex-start;
         gap: 16px;
-        padding-right: 16px;
+        padding: 12px 16px 12px 2px;
     }
 
     .tour-guide-section .tour-journey-grid .journey-step {
         flex-basis: min(82vw, 360px);
-        min-height: 230px;
-        padding: 8px 16px 16px 0;
+        min-height: 0;
+        height: fit-content;
+        align-self: flex-start;
+        padding: 8px 16px 0 0;
     }
 
     .tour-role-card { padding: 23px; }
