@@ -20,111 +20,57 @@
 
 .tour-guide-section .tour-section-heading > p { max-width: 650px; }
 
-.tour-journey-carousel {
+/*
+ * Continuous horizontal journey marquee.
+ * Both identical card groups are animated as one track; hovering pauses it.
+ */
+.tour-journey-marquee {
     position: relative;
     margin-top: 34px;
-}
-
-.tour-journey-controls {
-    display: none;
-    align-items: center;
-    justify-content: space-between;
-    gap: 16px;
-    margin-bottom: 14px;
-}
-
-.tour-journey-carousel.is-enhanced .tour-journey-controls {
-    display: flex;
-}
-
-.tour-journey-status {
-    margin: 0;
-    color: #718077;
-    font-size: .78rem;
-    font-weight: 700;
-    font-variant-numeric: tabular-nums;
-}
-
-.tour-journey-control-buttons {
-    display: flex;
-    gap: 8px;
-}
-
-.tour-journey-arrow {
-    display: inline-grid;
-    width: 38px;
-    height: 38px;
-    place-items: center;
-    border: 1px solid #d6e4d9;
-    border-radius: 50%;
-    color: #075f3b;
-    background: #fff;
-    font-size: 1.05rem;
-    line-height: 1;
-    transition: color .18s ease, background-color .18s ease, border-color .18s ease;
-}
-
-.tour-journey-arrow:hover:not(:disabled) {
-    border-color: #0a8050;
-    color: #fff;
-    background: #0a8050;
-}
-
-.tour-journey-arrow:focus-visible {
-    outline: 3px solid rgba(10, 128, 80, .25);
-    outline-offset: 3px;
-}
-
-.tour-journey-arrow:disabled {
-    cursor: not-allowed;
-    opacity: .4;
-}
-
-.tour-journey-toggle {
-    min-width: 38px;
-    font-size: .78rem;
-    font-weight: 850;
-}
-
-.tour-journey-viewport {
-    overflow-x: auto;
-    overflow-y: hidden;
+    overflow: hidden;
     border-top: 1px solid #dbe4dc;
     border-bottom: 1px solid #dbe4dc;
-    overscroll-behavior-x: contain;
-    scroll-snap-type: x mandatory;
-    scroll-padding-inline: 2px;
-    scrollbar-color: #b5cbbb #e9eee8;
-    scrollbar-width: thin;
-    -webkit-overflow-scrolling: touch;
 }
 
-.tour-journey-viewport:focus-visible {
-    outline: 3px solid rgba(10, 128, 80, .2);
-    outline-offset: 4px;
-}
-
-.tour-journey-grid {
+.tour-journey-marquee-track {
     display: flex;
+    width: max-content;
+    align-items: stretch;
+    animation: ajo-journey-marquee 76s linear infinite;
+    will-change: transform;
+}
+
+.tour-journey-marquee:hover .tour-journey-marquee-track {
+    animation-play-state: paused;
+}
+
+@keyframes ajo-journey-marquee {
+    from { transform: translate3d(0, 0, 0); }
+    to { transform: translate3d(-50%, 0, 0); }
+}
+
+.tour-journey-marquee .tour-journey-grid {
+    display: flex;
+    flex: 0 0 auto;
     align-items: stretch;
     gap: 28px;
-    width: 100%;
-    min-width: 100%;
-    margin-top: 0;
-    padding: 24px 2px 27px;
+    width: max-content;
+    min-width: 0;
+    margin: 0;
+    padding: 24px 28px 27px 2px;
     border: 0;
 }
 
 .tour-guide-section .tour-journey-grid .journey-step {
     display: grid;
-    flex: 0 0 calc((100% - 84px) / 4);
+    flex: 0 0 clamp(300px, 24vw, 390px);
     grid-template-columns: 44px minmax(0, 1fr);
     grid-template-rows: auto auto 1fr;
     align-content: start;
     align-items: start;
     column-gap: 14px;
     row-gap: 0;
-    min-width: 250px;
+    min-width: 0;
     min-height: 220px;
     padding: 12px 18px 18px 0;
     border: 0;
@@ -132,7 +78,6 @@
     border-radius: 0;
     background: transparent;
     box-shadow: none;
-    scroll-snap-align: start;
     transform: none;
 }
 
@@ -241,20 +186,26 @@
 }
 
 @media (max-width: 991.98px) {
-    .tour-journey-grid { gap: 22px; }
+    .tour-journey-marquee .tour-journey-grid {
+        gap: 22px;
+        padding-right: 22px;
+    }
 
     .tour-guide-section .tour-journey-grid .journey-step {
-        flex-basis: calc((100% - 22px) / 2);
-        min-width: 0;
+        flex-basis: 340px;
     }
 }
 
 @media (max-width: 767.98px) {
     .tour-guide-section .tour-section-heading { margin-bottom: 24px; }
-    .tour-journey-grid { gap: 16px; }
+
+    .tour-journey-marquee .tour-journey-grid {
+        gap: 16px;
+        padding-right: 16px;
+    }
 
     .tour-guide-section .tour-journey-grid .journey-step {
-        flex-basis: min(86%, 420px);
+        flex-basis: min(82vw, 360px);
         min-height: 230px;
         padding: 8px 16px 16px 0;
     }
