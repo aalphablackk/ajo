@@ -108,3 +108,25 @@
     height: 28px;
     flex-basis: 28px;
 }
+
+/* Keyboard users can jump past repeated navigation on every page. */
+.skip-to-content {
+    position: absolute;
+    top: 8px;
+    left: 8px;
+    z-index: 2100;
+    padding: .65rem .9rem;
+    transform: translateY(calc(-100% - 12px));
+    border: 1px solid var(--ajo-border-strong);
+    border-radius: 8px;
+    color: var(--ajo-primary-deep);
+    background: #fff;
+    box-shadow: var(--ajo-shadow-sm);
+    font-size: .85rem;
+    font-weight: 700;
+}
+
+.skip-to-content:focus,
+.skip-to-content:focus-visible {
+    transform: translateY(0);
+}
