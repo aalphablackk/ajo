@@ -3,7 +3,7 @@
 **Branch:** `feature/landing-page-visual-redesign-motion`  
 **Base:** `master`  
 **Starting commit:** `e2733de575f2606f41eda414b9da7aa1de6c40fa`  
-**Status:** Initial implementation committed; local browser verification pending.
+**Status:** Feature implementation complete on the feature branch. Django checks and the 688-test suite passed locally; final browser review of the marquee spacing remains pending. Not yet deployed from this branch.
 
 ## 1. Audit findings
 
@@ -33,18 +33,23 @@ The shared stylesheet contains older animation keyframes and entrance-animation 
 - No global re-enabling of legacy animations.
 - No changes to Vercel or production environment configuration.
 
-## 4. Verification still required
+## 4. Verification status
 
-Run locally on this branch:
+Local verification completed by the user on 2026-12-08:
 
-```powershell
+```text
 python manage.py check
+System check identified no issues (0 silenced).
+
 python manage.py test
+Found 688 test(s).
+Ran 688 tests in 108.935s
+OK
 ```
 
-Then review the homepage at desktop, tablet, and mobile widths. Confirm that each reveal happens once, all content remains visible with reduced motion enabled, and the hero and primary calls to action remain immediately available.
+The successful full-suite run included the shared-template improvements and preceded the final CSS/template-only marquee and content-height refinements. Those later edits do not change Django models, views, URLs, permissions, database schema, payment processing, or group lifecycle logic, but they still require a final browser check at desktop, tablet, and mobile widths. The branch's Vercel status for the `ajoocircle` project is successful; a separate `ajocircle` project status is failing and its deployment details were not accessible during review.
 
-This change has not yet been browser-tested locally or deployed to production. Do not merge until local tests and visual review are complete.
+This branch has not been deployed to production.
 
 ## 5. Next design work
 
@@ -106,7 +111,7 @@ After pulling, review the journey at desktop, tablet, and mobile widths. Confirm
 The full Django test suite previously passed 688 tests in 108.935 seconds. That test run predates this CSS/template-only marquee correction; the current change still requires a local browser check.
 
 
-## 10. Journey marquee content-height refinement
+## 9. Journey marquee content-height refinement
 
 The journey marquee no longer forces the cards to fill an oversized shared row.
 
@@ -121,3 +126,18 @@ The continuous translate animation and hover-to-pause behavior are unchanged.
 ### Verification
 
 Review the section on desktop and mobile widths. Confirm the card separators end at their own content height and there is no unnecessary empty space beneath the content. Confirm the marquee continues moving and pauses only while hovered.
+
+
+## 10. Pre-merge review — 2026-12-08
+
+- Feature branch: `feature/landing-page-visual-redesign-motion`.
+- Target branch: `master`.
+- The feature branch is based on the current master tip and contains 10 changed files.
+- Pull request: [#9 — Landing page redesign and Ajo journey marquee](https://github.com/aalphablackk/ajo/pull/9).
+- GitHub reports the pull request as mergeable, with no review threads or submitted reviews.
+- No GitHub Actions workflow runs were reported for the branch.
+- Commit status includes a successful Vercel check for `ajoocircle` and a failed check for a separate `ajocircle` project. The failed project's deployment details could not be inspected.
+- Local Django system check and 688-test suite passed before the final presentation-only marquee refinements.
+- Final confirmation of the latest marquee appearance and hover-pause behavior remains a browser-level check.
+
+The merge does not itself deploy the application to Vercel. Review the production deployment separately after merge.
