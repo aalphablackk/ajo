@@ -80,6 +80,12 @@
     opacity: .4;
 }
 
+.tour-journey-toggle {
+    min-width: 38px;
+    font-size: .78rem;
+    font-weight: 850;
+}
+
 .tour-journey-viewport {
     overflow-x: auto;
     overflow-y: hidden;
