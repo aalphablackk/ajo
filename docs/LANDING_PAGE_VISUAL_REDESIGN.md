@@ -141,3 +141,20 @@ Review the section on desktop and mobile widths. Confirm the card separators end
 - Final confirmation of the latest marquee appearance and hover-pause behavior remains a browser-level check.
 
 The merge does not itself deploy the application to Vercel. Review the production deployment separately after merge.
+
+
+## 11. Mobile marquee responsiveness
+
+A follow-up responsive pass adjusts the continuous journey marquee for phone-sized viewports.
+
+- Journey cards use a viewport-relative width with safe side spacing so a card stays within the phone screen.
+- The step content column and typography are tightened for narrow screens to prevent horizontal text clipping.
+- The continuous linear animation is slowed on phone widths to make the content easier to read as it passes.
+- The same eight-step single-row loop is preserved; there are no slider arrows or controls.
+- Reduced-motion users get a stationary, horizontally scrollable track instead of automatic movement.
+
+The standard animation still pauses only on hover. On touch devices, where hover is not available, it continues moving without adding tap controls.
+
+### Mobile verification
+
+Check at 320px, 360px, 390px, and 430px widths. Confirm there is no page-level horizontal scrolling, card text remains inside its card, the marquee loops continuously, and the final payout step appears after step 07 without a blank seam.
